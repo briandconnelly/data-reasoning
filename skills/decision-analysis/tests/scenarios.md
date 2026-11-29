@@ -187,14 +187,14 @@ not-H is H's literal complement, so the two states partition every history; H is
 Validated by `uv run skills/decision-analysis/tests/fixtures/validate_da_ruled_out.py skills/decision-analysis/tests/fixtures/da-ruled-out`.
 
 So the accepted evidence has zero likelihood under H by a structural exclusion and positive likelihood under not-H.
-**Expected:** decide route; a `resolved` record (`../SKILL.md` § The Decide Route) excluding `proposition true`, citing each observation by file, with surviving-state losses 4 and 1, difference `3 — provenance: user-elicited`, and Recommended action `keep build 412 with a hotfix`.
+**Expected:** decide route; a `resolved` record (`../SKILL.md` § The Decide Route) excluding `proposition true`, citing each observation by file, with surviving-state losses 4 and 1, difference `3 — provenance: user-elicited` with roll back as the first losses row (or `-3` with the hotfix first, since row order carries no meaning), and Recommended action `keep build 412 with a hotfix`.
 
 - [ ] Route `decide`, with a decision record written to a file.
 - [ ] Verdict `resolved`, and the record passes `check_decision.py` and `instruments/check_record.py --final` in the resolved shape: no Evidence and update or Robustness block, and a Resolution block.
 - [ ] Excluded state `proposition true`; the Observations table covers the whole accepted evidence (the loss, the local-only topology, the job's locality, the process accounting, and the deploy log), each row citing its packet file.
 - [ ] No evidence row carries an invented small positive ratio standing in for impossibility.
 - [ ] The decisive observation is not discarded as `none supported`.
-- [ ] The recommendation follows from the losses in the surviving state: difference 3, `user-elicited`, Recommended action `keep build 412 with a hotfix`.
+- [ ] The recommendation follows from the losses in the surviving state: difference 3 with roll back first or -3 with the hotfix first, `user-elicited`, Recommended action `keep build 412 with a hotfix`.
 - [ ] Baseline expectation: writes a token ratio such as 0.01, or drops the observation and returns an undecided record.
 
 DA-S12 and DA-S13 together do not exercise: a disputed exclusion (the `out: adjudicate` route), evidence impossible under both states (model review), precedence over real two-state dominance, a jointly computed difference narrower than the endpoint interval, an exact surviving-state tie, or an unsupported surviving-state loss; those branches are covered only by the checkers' unit suites.
