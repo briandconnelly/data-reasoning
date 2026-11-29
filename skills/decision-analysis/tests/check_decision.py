@@ -179,7 +179,7 @@ RESOLVED_PROSE = (
 # Text that fills a slot or cell without stating anything (see _contentless);
 # mirrors instruments/check_record.py.
 CONTENTLESS_WORDS = {"none", "n/a", "na", "tbd"}
-DASHES = re.compile(r"[-\u2013\u2014:]+")
+DASHES = re.compile(r"[-\u2013\u2014]+")
 TABLE_HEADINGS = ("Consequences:", "Evidence:", "Observations:", "Surviving-state losses:")
 VOI_LABELS: dict[str, tuple[str, ...]] = {
     "VoI": (

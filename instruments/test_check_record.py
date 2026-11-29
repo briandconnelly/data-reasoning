@@ -2402,3 +2402,13 @@ def test_resolved_blank_observation_cell_fails_only_in_final_mode():
     blank = RESOLVED_DECISION.replace(row, row + "  |  | packet file: incident timeline |\n")
     assert _says(blank, "row 2 cell states nothing"), cr.check(blank, final=True)
     assert not any("states nothing" in f for f in cr.check(blank, final=False))
+
+
+def test_resolved_blank_observation_row_waits_for_final_mode():
+    row = (
+        "  | the orders partition on db-03 was lost overnight | packet file: incident timeline |\n"
+    )
+    blank = RESOLVED_DECISION.replace(row, row + "  | | |\n")
+    assert not any("states nothing" in f for f in cr.check(blank, final=False))
+    colon = RESOLVED_DECISION.replace(row, row + "  | : | packet file: incident timeline |\n")
+    assert not any("states nothing" in f for f in cr.check(colon, final=True))

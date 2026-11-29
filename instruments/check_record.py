@@ -229,7 +229,7 @@ RESOLVED_PROSE = [
 ]
 # Text that fills a slot or cell without stating anything (see _contentless).
 CONTENTLESS_WORDS = {"none", "n/a", "na", "tbd"}
-DASHES = re.compile(r"[-\u2013\u2014:]+")
+DASHES = re.compile(r"[-\u2013\u2014]+")
 RESOLVED_RECOMMENDATIONS = {"no preference", "returned to owner"}
 VOI_VERDICTS = {"worth-it", "not-worth-it", "sensitive", "break-even-only", "upper-bound-only"}
 VOI_VALUE_BASES = {"signal-model", "upper-bound"}
@@ -1365,7 +1365,8 @@ def _check_resolved(body: str, final: bool, findings: list[str]) -> None:  # noq
     if obs_span is not None:
         table = [ln.strip() for ln in obs_span.splitlines() if ln.strip().startswith("|")]
         for i, line in enumerate(table[2:], 1):
-            if set(line) <= {"|", "-", " ", ":"}:
+            # a blank row is template state, left to the draft/final cell check
+            if "-" in line and set(line) <= {"|", "-", " ", ":"}:
                 findings.append(
                     f"## Resolution: '- Observations:' row {i} cell states nothing: {line!r}"
                 )
