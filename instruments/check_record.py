@@ -227,9 +227,9 @@ RESOLVED_PROSE = [
     "Exclusion assumptions",
     "Surviving-state possibility",
 ]
-# Text that fills a slot or cell without stating anything: `none`, a dash, or
-# `n/a`, read case-insensitively through emphasis and a trailing period.
-CONTENTLESS = {"none", "n/a", "na", "-", "\u2013", "\u2014", "tbd"}
+# Text that fills a slot or cell without stating anything (see _contentless).
+CONTENTLESS_WORDS = {"none", "n/a", "na", "tbd"}
+DASHES = re.compile(r"[-\u2013\u2014:]+")
 RESOLVED_RECOMMENDATIONS = {"no preference", "returned to owner"}
 VOI_VERDICTS = {"worth-it", "not-worth-it", "sensitive", "break-even-only", "upper-bound-only"}
 VOI_VALUE_BASES = {"signal-model", "upper-bound"}
@@ -860,8 +860,13 @@ def _unfilled(value: str) -> bool:
 
 
 def _contentless(value: str) -> bool:
-    """True when `value` fills its slot without stating anything (CONTENTLESS)."""
-    return _normalize(value).rstrip(".").strip().lower() in CONTENTLESS
+    """True when `value` fills its slot or cell without stating anything:
+    `none`, `n/a`, `na`, `tbd`, or a run of dashes, read case-insensitively
+    through any emphasis or code markers, whitespace, and terminal periods."""
+    v = value
+    while (stripped := v.strip().strip("`*_").strip().rstrip(".")) != v:
+        v = stripped
+    return v.lower() in CONTENTLESS_WORDS or bool(DASHES.fullmatch(v))
 
 
 def _check_labels(section: str, heading: str, labels, final: bool, findings: list[str]) -> None:
@@ -1357,6 +1362,13 @@ def _check_resolved(body: str, final: bool, findings: list[str]) -> None:  # noq
 
     obs_span = _nested_span(resolution, "Observations")
     obs = _table_rows(obs_span) if obs_span is not None else []
+    if obs_span is not None:
+        table = [ln.strip() for ln in obs_span.splitlines() if ln.strip().startswith("|")]
+        for i, line in enumerate(table[2:], 1):
+            if set(line) <= {"|", "-", " ", ":"}:
+                findings.append(
+                    f"## Resolution: '- Observations:' row {i} cell states nothing: {line!r}"
+                )
     if obs:
         if [_header_key(h) for h in obs[0]] != ["observation", "source"]:
             findings.append(

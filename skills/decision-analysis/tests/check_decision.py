@@ -176,9 +176,10 @@ RESOLVED_PROSE = (
     "Exclusion assumptions:",
     "Surviving-state possibility:",
 )
-# Text that fills a slot or cell without stating anything; mirrors
-# CONTENTLESS in instruments/check_record.py.
-CONTENTLESS = {"none", "n/a", "na", "-", "\u2013", "\u2014", "tbd"}
+# Text that fills a slot or cell without stating anything (see _contentless);
+# mirrors instruments/check_record.py.
+CONTENTLESS_WORDS = {"none", "n/a", "na", "tbd"}
+DASHES = re.compile(r"[-\u2013\u2014:]+")
 TABLE_HEADINGS = ("Consequences:", "Evidence:", "Observations:", "Surviving-state losses:")
 VOI_LABELS: dict[str, tuple[str, ...]] = {
     "VoI": (
@@ -449,6 +450,16 @@ def _table_rows(section_text: str) -> list[list[str]]:
         if stripped.startswith("|") and stripped.endswith("|"):
             rows.append([c.strip().replace("\\|", "|") for c in _CELL_SPLIT.split(stripped[1:-1])])
     return rows
+
+
+def _contentless(value: str) -> bool:
+    """True when `value` fills its slot or cell without stating anything:
+    `none`, `n/a`, `na`, `tbd`, or a run of dashes, read case-insensitively
+    through any emphasis or code markers, whitespace, and terminal periods."""
+    v = value
+    while (stripped := v.strip().strip("`*_").strip().rstrip(".")) != v:
+        v = stripped
+    return v.lower() in CONTENTLESS_WORDS or bool(DASHES.fullmatch(v))
 
 
 def _data_rows(rows: list[list[str]]) -> list[list[str]]:
@@ -770,7 +781,7 @@ def _check_resolved(sections: dict[str, str], text: str) -> list[str]:  # noqa: 
             failures.append("'- Excluded state:' and '- Surviving state:' must differ")
     for label in RESOLVED_PROSE:
         value = (field(resolution, label) or "").strip()
-        if value.strip("`*").rstrip(".").strip().lower() in CONTENTLESS:
+        if value and _contentless(value):
             failures.append(f"'- {label}' in 'Resolution' must state its content, not {value!r}")
 
     observations = _table_rows(_span(resolution, "Observations:"))
@@ -779,7 +790,11 @@ def _check_resolved(sections: dict[str, str], text: str) -> list[str]:  # noqa: 
     else:
         if [c.lower() for c in observations[0]] != ["observation", "source"]:
             failures.append("'- Observations:' table header must be exactly 'observation | source'")
-        rows = _data_rows(observations)
+        # only the separator directly under the header is markup; a later
+        # separator-shaped row is a row of dashes that states nothing
+        rows = observations[1:]
+        if rows and all(_SEPARATOR_CELL.match(c) for c in rows[0] if c):
+            rows = rows[1:]
         if not rows:
             failures.append("'- Observations:' table must have at least one row")
         for i, row in enumerate(rows, 1):
@@ -788,11 +803,7 @@ def _check_resolved(sections: dict[str, str], text: str) -> list[str]:  # noqa: 
                     f"'- Observations:' row {i} must be exactly two cells; found {row!r}"
                 )
             for cell in row:
-                if (
-                    not cell
-                    or _TEMPLATE_BLANK.search(cell)
-                    or cell.strip("`*").rstrip(".").strip().lower() in CONTENTLESS
-                ):
+                if not cell or _TEMPLATE_BLANK.search(cell) or _contentless(cell):
                     failures.append(f"'- Observations:' row {i} cell still unfilled: {cell!r}")
 
     losses_rows = _table_rows(_span(resolution, "Surviving-state losses:"))
