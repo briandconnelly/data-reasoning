@@ -176,6 +176,9 @@ RESOLVED_PROSE = (
     "Exclusion assumptions:",
     "Surviving-state possibility:",
 )
+# Text that fills a slot or cell without stating anything; mirrors
+# CONTENTLESS in instruments/check_record.py.
+CONTENTLESS = {"none", "n/a", "na", "-", "\u2013", "\u2014", "tbd"}
 TABLE_HEADINGS = ("Consequences:", "Evidence:", "Observations:", "Surviving-state losses:")
 VOI_LABELS: dict[str, tuple[str, ...]] = {
     "VoI": (
@@ -766,8 +769,9 @@ def _check_resolved(sections: dict[str, str], text: str) -> list[str]:  # noqa: 
         elif surviving == excluded:
             failures.append("'- Excluded state:' and '- Surviving state:' must differ")
     for label in RESOLVED_PROSE:
-        if (field(resolution, label) or "").strip().lower() == "none":
-            failures.append(f"'- {label}' in 'Resolution' must state its content, not 'none'")
+        value = (field(resolution, label) or "").strip()
+        if value.strip("`*").rstrip(".").strip().lower() in CONTENTLESS:
+            failures.append(f"'- {label}' in 'Resolution' must state its content, not {value!r}")
 
     observations = _table_rows(_span(resolution, "Observations:"))
     if not observations:
@@ -784,7 +788,11 @@ def _check_resolved(sections: dict[str, str], text: str) -> list[str]:  # noqa: 
                     f"'- Observations:' row {i} must be exactly two cells; found {row!r}"
                 )
             for cell in row:
-                if not cell or _TEMPLATE_BLANK.search(cell):
+                if (
+                    not cell
+                    or _TEMPLATE_BLANK.search(cell)
+                    or cell.strip("`*").rstrip(".").strip().lower() in CONTENTLESS
+                ):
                     failures.append(f"'- Observations:' row {i} cell still unfilled: {cell!r}")
 
     losses_rows = _table_rows(_span(resolution, "Surviving-state losses:"))

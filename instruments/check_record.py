@@ -227,6 +227,9 @@ RESOLVED_PROSE = [
     "Exclusion assumptions",
     "Surviving-state possibility",
 ]
+# Text that fills a slot or cell without stating anything: `none`, a dash, or
+# `n/a`, read case-insensitively through emphasis and a trailing period.
+CONTENTLESS = {"none", "n/a", "na", "-", "\u2013", "\u2014", "tbd"}
 RESOLVED_RECOMMENDATIONS = {"no preference", "returned to owner"}
 VOI_VERDICTS = {"worth-it", "not-worth-it", "sensitive", "break-even-only", "upper-bound-only"}
 VOI_VALUE_BASES = {"signal-model", "upper-bound"}
@@ -856,6 +859,11 @@ def _unfilled(value: str) -> bool:
     return not v or v == "..." or _has_placeholder(v) or bool(PENDING.match(v))
 
 
+def _contentless(value: str) -> bool:
+    """True when `value` fills its slot without stating anything (CONTENTLESS)."""
+    return _normalize(value).rstrip(".").strip().lower() in CONTENTLESS
+
+
 def _check_labels(section: str, heading: str, labels, final: bool, findings: list[str]) -> None:
     """Missing / empty / (final mode) still-unfilled findings for each
     `- label:` bullet in `section`, reported under `heading`."""
@@ -1298,8 +1306,10 @@ def _check_resolution_slots(resolution: str, final: bool, findings: list[str]) -
             )
     for label in RESOLVED_PROSE:
         value = _slot_value(resolution, label)
-        if value is not None and _normalize(value).lower() == "none":
-            findings.append(f"## Resolution: '{label}' must state its content, not 'none'")
+        if value is not None and _normalize(value) and _contentless(value):
+            findings.append(
+                f"## Resolution: '{label}' must state its content, not {value.strip()!r}"
+            )
 
 
 def _check_resolved(body: str, final: bool, findings: list[str]) -> None:  # noqa: PLR0912, PLR0915 -- one pass over the resolved coupling
@@ -1359,6 +1369,11 @@ def _check_resolved(body: str, final: bool, findings: list[str]) -> None:  # noq
                     f"## Resolution: '- Observations:' row {i} must be exactly two cells; "
                     f"found {row!r}"
                 )
+            for cell in row:
+                if (final and _unfilled(cell)) or (_normalize(cell) and _contentless(cell)):
+                    findings.append(
+                        f"## Resolution: '- Observations:' row {i} cell states nothing: {cell!r}"
+                    )
 
     actions_value = _slot_value(frame, "Actions") or ""
     names = [a.strip() for a in re.split(r"\s+vs\s+", _normalize(actions_value))]

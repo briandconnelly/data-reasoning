@@ -176,7 +176,7 @@ Excluded state and Surviving state each read `proposition true` or `proposition 
 The Observations table has exactly the columns `observation` and `source`, one observation per row, every cell filled.
 The Surviving-state losses table has exactly the columns `action`, `loss`, and `provenance`, in that order, one row per action written as Actions writes it; a loss is a nonnegative number or `<low>–<high>` range, and an unsupplied loss writes `none supported` in both its loss and provenance cells.
 The Surviving-state loss difference is a signed decimal (`-1`, `0`, `2.5`) or a `<low> to <high>` range, with an ASCII `-` sign and one provenance suffix, or `none supported` bare; what it is the difference of is `../SKILL.md` § Numeric Policy's.
-The four prose slots never read `none`.
+The four prose slots (Accepted evidence, Structural exclusion, Exclusion assumptions, and Surviving-state possibility) and every Observations cell state their content: none reads `none`, a dash, `n/a`, or `tbd`.
 
 The VoI record's slots are not bare-value slots: `../SKILL.md` § The VoI Route says what each carries, including which VoI numbers carry a provenance class and where a missing input's explanation goes (the Value calculation slot, whose continuation paragraphs may follow the line).
 Those rules are not restated here.

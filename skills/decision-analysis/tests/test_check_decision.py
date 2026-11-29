@@ -2162,6 +2162,22 @@ def test_resolved_without_a_structural_exclusion_fails():
     ):
         nothing = re.sub(rf"- {label}: .*", f"- {label}: none", RESOLVED)
         _both_say(nothing, f"'- {label}:' in 'Resolution' must state", f"'{label}' must state")
+    for filler in ("—", "n/a.", "**TBD**", "-"):
+        nothing = re.sub(r"- Accepted evidence: .*", f"- Accepted evidence: {filler}", RESOLVED)
+        _both_say(
+            nothing,
+            "'- Accepted evidence:' in 'Resolution' must state",
+            "'Accepted evidence' must state",
+        )
+    row = (
+        "  | the orders partition on db-03 was lost overnight | packet file: incident timeline |\n"
+    )
+    assert row in RESOLVED
+    for cells in ("| — | — |", "| n/a | packet file: incident timeline |"):
+        filler = RESOLVED.replace(row, row + f"  {cells}\n")
+        _both_say(
+            filler, "'- Observations:' row 2 cell", "'- Observations:' row 2 cell states nothing"
+        )
     no_table = re.sub(r"(- Observations:\n)\n(  \|.*\n)+", r"\1", RESOLVED)
     _both_say(no_table, "'- Observations:' must head a table", "'- Observations:' has no table")
 

@@ -116,8 +116,8 @@ A measured arm shows agents recording a zero count with no structural exclusion 
 
 ## Where the rules live
 
-Nothing here is a rule yet.
-Once the owner decides, semantics go in `../SKILL.md` § Numeric Policy, routing in § Routing, the record shape and verdict list in § The Decide Route, the representation in `../references/decision-record-template.md` § Slot notes, and enforcement in `tests/check_decision.py` (and `instruments/check_record.py` if the form adds a sentinel, a slot, a verdict, or a verdict-to-slot coupling), each in its one home; this record will point at them.
+Before the decision below, nothing here was a rule.
+The plan was that semantics go in `../SKILL.md` § Numeric Policy, routing in § Routing, the record shape and verdict list in § The Decide Route, the representation in `../references/decision-record-template.md` § Slot notes, and enforcement in `tests/check_decision.py` (and `instruments/check_record.py` if the form adds a sentinel, a slot, a verdict, or a verdict-to-slot coupling), each in its one home; § Decision, 2026-11-25 points at them.
 The paired scenario cells are DA-S12 and DA-S13 in `../tests/scenarios.md`.
 
 ## Decision, 2026-11-25

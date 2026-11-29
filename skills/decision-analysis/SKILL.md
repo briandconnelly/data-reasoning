@@ -138,7 +138,7 @@ This rule's home is this section; every other mention in this skill points here.
 ## The Decide Route
 
 Write the record to a file from [references/decision-record-template.md](references/decision-record-template.md) before the analysis that fills it; a record that first appears alongside its verdict was not an analysis, it was a write-up.
-Six blocks, in order, except under `resolved` (below):
+Six blocks, in order; a `resolved` record instead has five, in the order Decision frame, Decision-state model, Resolution, Verdict, Handoff (**Resolution.**, below):
 
 **Decision frame.**
 The two actions, the decision owner, reversibility, the deadline or forcing event, each action's consequences under each state, and the action the proposition favors (§ Numeric Policy).
