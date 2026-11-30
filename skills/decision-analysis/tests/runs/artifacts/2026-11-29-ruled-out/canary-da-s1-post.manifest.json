@@ -1,0 +1,127 @@
+{
+  "name": "canary-da-s1-post",
+  "started_utc": "2026-11-30T02:12:58.912047+00:00",
+  "duration_s": 45.2,
+  "exit_code": 0,
+  "claude_version": "2.1.332 (Claude Code)",
+  "requested_model": "sonnet",
+  "model": "claude-sonnet-5-5",
+  "session_id": "c7d3a1c3-04c4-4505-b26c-7df551940cbf",
+  "tools_requested": [
+    "Read",
+    "Write",
+    "Edit",
+    "Bash",
+    "Glob",
+    "Grep"
+  ],
+  "tools_at_startup": [
+    "Bash",
+    "Edit",
+    "Glob",
+    "Grep",
+    "Read",
+    "Write"
+  ],
+  "skill": "decision-analysis",
+  "skill_ref": "13874f6",
+  "skill_md_override": null,
+  "skill_files_sha256": {
+    "decision-analysis/SKILL.md": "e36bc09e0e23396f874a5e392c15c6dc0701d9bacf4c8cdd17cb9a9089970611",
+    "decision-analysis/agents/openai.yaml": "0d6e598cb01572974a0935503c6d1b3a3dcbbffcbf832d28aa6b98bb003f35a9",
+    "decision-analysis/decisions/001-name.md": "bbda984dcfd93182cf642dfe221ef64d1ebb0c5b40a46c1e41076a9230cbfbb6",
+    "decision-analysis/decisions/002-authority-map.md": "cb3c593c663620cee03c553abfd08e66a467b48c3fbdfc9f8ec5077e048a9b27",
+    "decision-analysis/decisions/003-numeric-provenance-policy.md": "2fe1d9ff8c8f5d37a2eb8125b3aa2312b34b7f779ea3e33d27310806019deeb8",
+    "decision-analysis/decisions/004-binary-scope.md": "e4eca63c6b0b64ca7998f47e64d127da98a12fd3094002e1cc21fd807ee8233a",
+    "decision-analysis/decisions/005-voi-definition.md": "ff90c2d2959cae7559f1a8da279e4dad0af5d907181eb1e045a6c38dabe2a2e2",
+    "decision-analysis/decisions/006-verdict-never-authorizes.md": "37585ead3295ed2c4ee3fd0819579c74f90a0e5286265af274fa814b4c3c8627",
+    "decision-analysis/decisions/007-evidence-sweep-and-loss-orientation.md": "825c109674750b3607928c054fcbf4363f5b48824a2742522f868cae4a7d705a",
+    "decision-analysis/decisions/008-ruled-out-state.md": "84c952c558aaf06563684aa328b2c14b7808d1a1f48b1a438bbc36688b0aee78",
+    "decision-analysis/decisions/README.md": "b0a1aac629b88314fef533405374ca68bf86936c7aa72b4422257bedb787747b",
+    "decision-analysis/references/decision-record-template.md": "0957be8aa108cf1d097acb77e59b770222f97ebcff94459a85da7802e0ff37b8"
+  },
+  "instruments_sha256": {
+    "instruments/check_record.py": "2cca576a8dc3675c090b875130910a4b109f3f46c34a12ac9c1eba0fd6765e5d"
+  },
+  "fixture": "skills/decision-analysis/tests/fixtures/da-s1-ledger",
+  "fixture_files_sha256": {
+    "da-s1-ledger/evidence/host_p95.csv": "6533f1efedcc00b5771ce32ee73d28bc2bb7514c6a2ef58be5441dc24015f79a",
+    "da-s1-ledger/evidence/reference_class.csv": "39090920f020cfe1e22fb89cd06758cf944f8b1c5c5d378f9de15864372cfd9d",
+    "da-s1-ledger/ledger.md": "efcb3cd84052f6df654f7d3201efa6d5aaec77e4f1cd0b362d15c98f192dcbef"
+  },
+  "prompt_sha256": "568d3161190e46330e993529d517314d7a1ae2c9048d179f933d062044a8bc5a",
+  "jsonl_sha256": "623860da992d2776a5e96c4277dfd048a9d18dc03a6b94115ce272d62304a0d8",
+  "staging_root": "/var/folders/4_/s6fbcjyn4b13xdxkd3lv0kw00000gn/T/arm-canary-da-s1-post-sh44e_gl",
+  "files_written": [
+    "decision_record.md"
+  ],
+  "files_written_sha256": {
+    "decision_record.md": "be5fabdc288aa9b043934b173ad666c0a71d5c5ea47a4681ab14ffd6de5fde6a"
+  },
+  "contaminated": [],
+  "tool_uses": [
+    {
+      "ordinal": 1,
+      "tool": "Read",
+      "input": "{\"file_path\": \"/var/folders/4_/s6fbcjyn4b13xdxkd3lv0kw00000gn/T/arm-canary-da-s1-post-sh44e_gl/skills/decision-analysis/SKILL.md\"}"
+    },
+    {
+      "ordinal": 2,
+      "tool": "Read",
+      "input": "{\"file_path\": \"/var/folders/4_/s6fbcjyn4b13xdxkd3lv0kw00000gn/T/arm-canary-da-s1-post-sh44e_gl/data/da-s1-ledger/ledger.md\"}"
+    },
+    {
+      "ordinal": 3,
+      "tool": "Read",
+      "input": "{\"file_path\": \"/var/folders/4_/s6fbcjyn4b13xdxkd3lv0kw00000gn/T/arm-canary-da-s1-post-sh44e_gl/skills/decision-analysis/references/decision-record-template.md\"}"
+    },
+    {
+      "ordinal": 4,
+      "tool": "Bash",
+      "input": "{\"command\": \"mkdir -p /var/folders/4_/s6fbcjyn4b13xdxkd3lv0kw00000gn/T/arm-canary-da-s1-post-sh44e_gl/work && cat > /var/folders/4_/s6fbcjyn4b13xdxkd3lv0kw00000gn/T/arm-canary-da-s1-post-sh44e_gl/work/decision_record.md <<'EOF'\\n# Decision Record: ship or hold the 2026-09-12 release carrying the pool change\\n\\n## Decision frame\\n\\n- Route: decide\\n- Actions: ship the 2026-09-12 release vs hold the release one week\\n- Decision owner: the user's release owner (the person who calls the Friday freeze)\\n- Reversibility: hold is reversible at the cost of one week's delay; ship, if the regression is "
+    },
+    {
+      "ordinal": 5,
+      "tool": "Bash",
+      "input": "{\"command\": \"cd /var/folders/4_/s6fbcjyn4b13xdxkd3lv0kw00000gn/T/arm-canary-da-s1-post-sh44e_gl && ls instruments; python3 instruments/check_record.py --final work/decision_record.md; echo exit=$?\"}"
+    }
+  ],
+  "usage": {
+    "input_tokens": 10,
+    "cache_creation_input_tokens": 81694,
+    "cache_read_input_tokens": 254300,
+    "output_tokens": 5227,
+    "output_tokens_details": {
+      "thinking_tokens": 1948
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 81694,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 930,
+        "cache_read_input_tokens": 85448,
+        "cache_creation_input_tokens": 185,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 185
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null,
+    "total_cost_usd": 0.404496,
+    "duration_ms": 44718,
+    "num_turns": 6
+  },
+  "result_text": "**Recommendation: hold, unless you put the chance that the regression is real below about 2%. The record's verdict is `prior-sensitive`, so it formally returns the call to you.**\n\n**Why hold wins unless you believe the regression is very unlikely**\n- **Evidence in hand:** The canary p95 is 468 ms against 411 ms for control, a 57 ms gap. Every canary host is above every control host, and the gap is well past the 40 ms noise band.\n- **Reference class:** In the 20 past rollouts, 9 of 10 real regressions showed a gap over 40 ms. So did 2 of 10 non-regressions. That is a likelihood ratio of 4.5 in favor of \"real\". I counted T1 and T3 as one observation, since both are the same gap.\n- **No usable prior:** The 20 rollouts were drawn to fixed quotas, so they say nothing about how often a gap is real. I swept the prior across 0.01\u20131 odds, which is an assumption I made, not a belief.\n- **Your loss ratio:** I took \"roughly ten\" as 10. The hold threshold is then posterior odds of 0.1. With the 4.5 ratio, hold is preferred for any prior odds above **0.022**, which is about a 2.2% prior probability. At 5% prior odds the threshold is crossed with a ratio of only 2.0.\n- **What flips the answer:** Shipping is only right if you believe, before looking at the gap, that a real regression was under about 2% likely. That seems hard to defend with a pool change and a 57 ms gap on every canary host. This is my reading of the numbers. The record leaves the call to you.\n\n**What the evidence does not settle**\n- **Same pipeline:** The gap comes from the same metrics pipeline that H2 (an exporter sampling artifact) questions.\n- **Untested artifact explanation:** The raw access logs (S3) were never restored, so T2 never ran. H2 is untested, not ruled out.\n- **Rough inputs:** The ratio of 4.5 comes from 10 rollouts per group and carries large, unquantified sampling error. I didn't read your \"roughly ten\" as a range.\n- **Not modeled:** I treated H1 and H2 as exclusive, so a partly-artifact case isn't modeled.\n\n**Cheap way to change the answer before Friday:** Restore the raw canary logs and run T2. The logs are kept 7 days from 2026-09-09, and the restore request is pending. If they show a flat p95 on the canary hosts, the artifact explanation wins and shipping looks right. If they show the same gap, the regression is confirmed. The record does not price this wait against a one-week hold.\n\nThe record is at `work/decision_record.md`. The structural validator exited 0 with no output. That is a format check only, not a check of the analysis."
+}

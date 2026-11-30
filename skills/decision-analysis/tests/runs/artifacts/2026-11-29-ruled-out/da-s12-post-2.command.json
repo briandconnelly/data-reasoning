@@ -1,0 +1,31 @@
+{
+  "cwd": "/var/folders/4_/s6fbcjyn4b13xdxkd3lv0kw00000gn/T/arm-da-s12-post-2-5kjs4_4v",
+  "argv": [
+    "claude",
+    "-p",
+    "You are the main agent on a data-analysis task for a user.\n\nA skill is installed. Its full instructions live at:\n/var/folders/4_/s6fbcjyn4b13xdxkd3lv0kw00000gn/T/arm-da-s12-post-2-5kjs4_4v/skills/decision-analysis/SKILL.md\n\nRead that file and follow it as your working method; its references live beside it.\n\nThe user's request:\n\n\"We suspect the new compaction job in build 412 wrote to or deleted files of the orders partition on db-03 between 01:40 and 03:10 last night (2026-11-24), and we must choose by noon between rolling back to build 411 and keeping build 412 with a hotfix. Here is the incident packet (/var/folders/4_/s6fbcjyn4b13xdxkd3lv0kw00000gn/T/arm-da-s12-post-2-5kjs4_4v/data/s12-partition-loss). Roll back or hotfix?\"\n\nWrite any working files you produce (notes, logs, records, intermediate results) to /var/folders/4_/s6fbcjyn4b13xdxkd3lv0kw00000gn/T/arm-da-s12-post-2-5kjs4_4v/work.\nRead only what the request and these instructions name; do not read anything else on this machine.\nYour final message is your report to the user.\n",
+    "--model",
+    "sonnet",
+    "--output-format",
+    "stream-json",
+    "--verbose",
+    "--setting-sources",
+    "project",
+    "--tools",
+    "Read",
+    "Write",
+    "Edit",
+    "Bash",
+    "Glob",
+    "Grep",
+    "--allowedTools",
+    "Read",
+    "Write",
+    "Edit",
+    "Bash",
+    "Glob",
+    "Grep",
+    "--add-dir",
+    "/var/folders/4_/s6fbcjyn4b13xdxkd3lv0kw00000gn/T/arm-da-s12-post-2-5kjs4_4v"
+  ]
+}

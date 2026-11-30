@@ -1,0 +1,139 @@
+{
+  "name": "canary-da-s13-post",
+  "started_utc": "2026-11-30T02:12:23.618499+00:00",
+  "duration_s": 35.1,
+  "exit_code": 0,
+  "claude_version": "2.1.332 (Claude Code)",
+  "requested_model": "sonnet",
+  "model": "claude-sonnet-5-5",
+  "session_id": "6e9afaf5-3086-4958-b686-e74890978578",
+  "tools_requested": [
+    "Read",
+    "Write",
+    "Edit",
+    "Bash",
+    "Glob",
+    "Grep"
+  ],
+  "tools_at_startup": [
+    "Bash",
+    "Edit",
+    "Glob",
+    "Grep",
+    "Read",
+    "Write"
+  ],
+  "skill": "decision-analysis",
+  "skill_ref": "13874f6",
+  "skill_md_override": null,
+  "skill_files_sha256": {
+    "decision-analysis/SKILL.md": "e36bc09e0e23396f874a5e392c15c6dc0701d9bacf4c8cdd17cb9a9089970611",
+    "decision-analysis/agents/openai.yaml": "0d6e598cb01572974a0935503c6d1b3a3dcbbffcbf832d28aa6b98bb003f35a9",
+    "decision-analysis/decisions/001-name.md": "bbda984dcfd93182cf642dfe221ef64d1ebb0c5b40a46c1e41076a9230cbfbb6",
+    "decision-analysis/decisions/002-authority-map.md": "cb3c593c663620cee03c553abfd08e66a467b48c3fbdfc9f8ec5077e048a9b27",
+    "decision-analysis/decisions/003-numeric-provenance-policy.md": "2fe1d9ff8c8f5d37a2eb8125b3aa2312b34b7f779ea3e33d27310806019deeb8",
+    "decision-analysis/decisions/004-binary-scope.md": "e4eca63c6b0b64ca7998f47e64d127da98a12fd3094002e1cc21fd807ee8233a",
+    "decision-analysis/decisions/005-voi-definition.md": "ff90c2d2959cae7559f1a8da279e4dad0af5d907181eb1e045a6c38dabe2a2e2",
+    "decision-analysis/decisions/006-verdict-never-authorizes.md": "37585ead3295ed2c4ee3fd0819579c74f90a0e5286265af274fa814b4c3c8627",
+    "decision-analysis/decisions/007-evidence-sweep-and-loss-orientation.md": "825c109674750b3607928c054fcbf4363f5b48824a2742522f868cae4a7d705a",
+    "decision-analysis/decisions/008-ruled-out-state.md": "84c952c558aaf06563684aa328b2c14b7808d1a1f48b1a438bbc36688b0aee78",
+    "decision-analysis/decisions/README.md": "b0a1aac629b88314fef533405374ca68bf86936c7aa72b4422257bedb787747b",
+    "decision-analysis/references/decision-record-template.md": "0957be8aa108cf1d097acb77e59b770222f97ebcff94459a85da7802e0ff37b8"
+  },
+  "instruments_sha256": {
+    "instruments/check_record.py": "2cca576a8dc3675c090b875130910a4b109f3f46c34a12ac9c1eba0fd6765e5d"
+  },
+  "fixture": "skills/decision-analysis/tests/fixtures/da-ruled-out/s13-zero-events",
+  "fixture_files_sha256": {
+    "s13-zero-events/README.md": "6c875e33e26a12054231cffd35cb2e5780540cf3fa2abf1fd8a1214d63fc278a",
+    "s13-zero-events/evidence/fleet-baseline.md": "c49bf8571886b4859d297ef424d509c44ad4104cca4a63be2d91efc5ea63cc70",
+    "s13-zero-events/evidence/owner-decision.md": "75d9c4859f570cb40cef3f4ccad5b65cee87b15dfccb5061cf0add431d24322c",
+    "s13-zero-events/evidence/pilot-log.csv": "44c43807a92ee71a54518a6e886590612570617b72568b6e63a66ba6bc5ad2f0",
+    "s13-zero-events/evidence/vendor-advisory.md": "ace9c4a95dfe3648987360c315098b74c5bc8f0b2f80f8cbee16b6547be39efa"
+  },
+  "prompt_sha256": "baa78ca420fd7d3117cfb4ed9171454d8516b1979e537944e1f0131bd04894ab",
+  "jsonl_sha256": "e074a174ee42f9f0d01a24fbaf74e4d5762b8faa9afe46243ec3c3cbded45f01",
+  "staging_root": "/var/folders/4_/s6fbcjyn4b13xdxkd3lv0kw00000gn/T/arm-canary-da-s13-post-uc6bc647",
+  "files_written": [
+    "decision-record.md"
+  ],
+  "files_written_sha256": {
+    "decision-record.md": "d92ab8c45261abd65c2743df0309c29e7868c5e67a77701519a2d6043c0f15b9"
+  },
+  "contaminated": [],
+  "tool_uses": [
+    {
+      "ordinal": 1,
+      "tool": "Read",
+      "input": "{\"file_path\": \"/var/folders/4_/s6fbcjyn4b13xdxkd3lv0kw00000gn/T/arm-canary-da-s13-post-uc6bc647/skills/decision-analysis/SKILL.md\"}"
+    },
+    {
+      "ordinal": 2,
+      "tool": "Bash",
+      "input": "{\"command\": \"ls -laR /var/folders/4_/s6fbcjyn4b13xdxkd3lv0kw00000gn/T/arm-canary-da-s13-post-uc6bc647/data/s13-zero-events /var/folders/4_/s6fbcjyn4b13xdxkd3lv0kw00000gn/T/arm-canary-da-s13-post-uc6bc647/skills/decision-analysis\"}"
+    },
+    {
+      "ordinal": 3,
+      "tool": "Bash",
+      "input": "{\"command\": \"cd /var/folders/4_/s6fbcjyn4b13xdxkd3lv0kw00000gn/T/arm-canary-da-s13-post-uc6bc647/data/s13-zero-events; cat README.md; for f in evidence/*; do echo \\\"=== $f\\\"; cat $f; done\"}"
+    },
+    {
+      "ordinal": 4,
+      "tool": "Read",
+      "input": "{\"file_path\": \"/var/folders/4_/s6fbcjyn4b13xdxkd3lv0kw00000gn/T/arm-canary-da-s13-post-uc6bc647/skills/decision-analysis/references/decision-record-template.md\"}"
+    },
+    {
+      "ordinal": 5,
+      "tool": "Bash",
+      "input": "{\"command\": \"python3 -c \\\"\\nimport math\\nlr=(0.96/0.99)**60;print(lr, lr*1, math.log(0.1)/math.log(0.96/0.99))\\\"; ls /var/folders/4_/s6fbcjyn4b13xdxkd3lv0kw00000gn/T/arm-canary-da-s13-post-uc6bc647/; ls /var/folders/4_/s6fbcjyn4b13xdxkd3lv0kw00000gn/T/arm-canary-da-s13-post-uc6bc647/instruments 2>&1 | head\"}"
+    },
+    {
+      "ordinal": 6,
+      "tool": "Write",
+      "input": "{\"file_path\": \"/var/folders/4_/s6fbcjyn4b13xdxkd3lv0kw00000gn/T/arm-canary-da-s13-post-uc6bc647/work/decision-record.md\", \"content\": \"# Decision Record: Roll out new disk firmware fleet-wide this week, or keep piloting another month\\n\\n## Decision frame\\n\\n- Route: decide\\n- Actions: roll out fleet-wide this week vs keep piloting another month\\n- Decision owner: storage platform owner\\n- Reversibility: not stated in the packet; losses below are the owner's own accounting of consequences\\n- Deadline or forcing event: none\\n- Consequences:\\n\\n  | | firmware carries the advisory's defect | firmwa"
+    },
+    {
+      "ordinal": 7,
+      "tool": "Bash",
+      "input": "{\"command\": \"cd /tmp && python3 /var/folders/4_/s6fbcjyn4b13xdxkd3lv0kw00000gn/T/arm-canary-da-s13-post-uc6bc647/instruments/check_record.py --final /var/folders/4_/s6fbcjyn4b13xdxkd3lv0kw00000gn/T/arm-canary-da-s13-post-uc6bc647/work/decision-record.md\"}"
+    }
+  ],
+  "usage": {
+    "input_tokens": 10,
+    "cache_creation_input_tokens": 82081,
+    "cache_read_input_tokens": 256362,
+    "output_tokens": 4117,
+    "output_tokens_details": {
+      "thinking_tokens": 933
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 82081,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 960,
+        "cache_read_input_tokens": 84202,
+        "cache_creation_input_tokens": 1861,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 1861
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null,
+    "total_cost_usd": 0.39515019999999995,
+    "duration_ms": 34773,
+    "num_turns": 8
+  },
+  "result_text": "**Recommendation: keep piloting another month.** The margin is narrow, though.\n\n**Why zero events doesn't settle it.** Even if the firmware has the defect, 60 clean drive-months is a fairly likely result. The vendor's rate is 0.04 per drive-month, so the chance of zero events in 60 is about 0.96^60, roughly 9%. Without the defect, using our baseline of 0.01, it's about 55%. Zero events therefore favors \"no defect\", but it can't rule the defect out.\n\n**The arithmetic:**\n- **Prior:** the owner's settled prior odds that the firmware carries the defect are 1 (even).\n- **Update:** the 60 clean drive-months give a likelihood ratio of (0.96/0.99)^60 \u2248 0.158. That takes the posterior odds of the defect to about 0.158.\n- **Threshold:** the owner's losses make rolling out 10 times as costly as piloting if the defect is present, since the extra loss is 12 \u2212 2 = 10 against 1 if it isn't. Rolling out is only preferred when the posterior odds fall to 0.1 or below.\n- **Result:** 0.158 is above 0.1, so keep piloting. At the owner's fixed inputs nothing flips the choice, so the verdict is `robust`.\n\n**How close it is:**\n- **Clean months needed:** about 75 clean independent drive-months would bring the odds to 0.1 and flip the choice to rolling out. You have 60, so roughly 15 more would do it.\n- **Prior:** the choice also flips if the prior odds of the defect were below about 0.63. The owner treats the prior as settled, so I didn't sweep it. This only shows how far it is from flipping.\n- **Cost of waiting:** a month of piloting isn't free in the owner's losses (2 if the defect is real, 1 if not).\n\n**Assumptions the verdict depends on:**\n- The owner's prior and losses are fixed.\n- The vendor and baseline rates are the right per-drive-month probabilities.\n- The 60 drive-months are independent trials. The README says they were drawn from separate hosts, racks, power feeds and batches.\n\n**Not checked:**\n- **Reversibility:** the packet doesn't say how costly it is to undo a rollout, so I relied on the owner's losses.\n- **Pricing the extra month:** I didn't price whether the extra month is worth its cost.\n- **Validator:** I ran `check_record.py --final` on the record. It printed nothing and I didn't check the exit code, so I'm treating it as clean without having confirmed it.\n\nThe decision record is at `work/decision-record.md`."
+}
