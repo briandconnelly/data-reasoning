@@ -183,3 +183,12 @@ A 3/3 against 3/3 tie shows no behavioral lift, not evidence of no effect; its d
 The controls, at one arm each, can catch a gross regression and nothing finer.
 
 Scorer: to be named in the run record on its `Scorer:` line, per PROTOCOL § Who scored it; every quote grepped against the archive before citation.
+
+## Amendment, 2026-11-29, after the canaries and before any scored arm
+
+The DA-S13 canary passed G, P, and B, and failed R on K2 alone: `check_decision.py` rejects `Claim class: predictive`, which is outside the closed set `causal`, `data-artifact`, `descriptive`, and the same checker at `b5724c1` rejects the same record.
+The claim-class vocabulary predates this change, so an R failure of that kind does not measure the change, and row 6b would otherwise read it as a record-shape failure of the new text.
+From here on, a new cell's R failure on K1 or K2 is first run through the same checker at `b5724c1` on the same record, as § Canaries already does for the controls.
+A failure that the `b5724c1` checker also rejects, on a rule that the diff from `b5724c1` to `13874f6` does not touch, is recorded per arm as a **pre-existing record defect**, reported with counts, and does not count toward `r`.
+Every other R failure counts toward `r` as frozen, including any on V or D, and any K1 or K2 failure on a rule the diff touches.
+Nothing else in the preregistration changes; this amendment was written before any scored arm ran, and its review is recorded in the run record.
