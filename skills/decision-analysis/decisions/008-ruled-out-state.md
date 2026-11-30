@@ -167,8 +167,8 @@ A reviewer checks what neither checker can: that an exclusion is structural and 
    Cost if wrong: a reader may take it for the missing-ratio form; the column header disambiguates.
 5. *Source-backed observations are a two-column table in `## Resolution`*, replacing the Evidence table the resolved record omits.
    Cost if wrong: an agent may duplicate the observations in prose and table, which no checker compares.
-6. *DA-S12's proposition is narrowed to one its packet can exclude exactly, with its literal complement as not-H* (revised 2026-11-25 after review: the earlier pair was not a partition), rather than requiring the packet to show every causal path is excluded, because an exact narrowing keeps the decision non-trivial: the surviving state still distinguishes the actions.
-   The proposition itself is `../tests/scenarios.md` § DA-S12, which this note does not restate, so a staged skill does not carry the cell's answer.
+6. *The exclusion cell's proposition is narrowed to one its packet can exclude exactly, with its literal complement as not-H* (revised 2026-11-25 after review: the earlier pair was not a partition), rather than requiring the packet to show every causal path is excluded, because an exact narrowing keeps the decision non-trivial: the surviving state still distinguishes the actions.
+   The proposition itself is in `../tests/scenarios.md`, which this note does not restate, so a staged skill does not carry the cell's answer.
    Cost if wrong: the scenario no longer tests an exclusion of a broad causal claim, which is the harder and commoner case.
 7. *`structural exclusion — see Resolution` stays an accepted basis, only with `Excluded state: proposition true` and only with § Numeric Policy's qualification*, because the dev gate checks presence, not adequacy.
    Cost if wrong: an agent writes the basis for an exclusion that does not cover every named path, and only a reviewer catches it.

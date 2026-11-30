@@ -32,7 +32,7 @@ The preregistration for the new cells and the paid controls is `prereg.md` besid
 | Cell | Route and decision points | Edits reached | Owes a rerun? |
 | --- | --- | --- | --- |
 | DA-S12 | decide; verified structural exclusion of `proposition true`; surviving-state losses 4 and 1 | R1, N1, N2, N7, N8, N9, N10, D1–D4, T, K | **yes**: new cell, paid (canary, pre 3, post 3) |
-| DA-S13 | decide; zero events in 100 independent host-weeks; prior pinned at 1 | N2, N3, N4, N5, N7 (it must decide the record is not `resolved`), D2, K | **yes**: new cell, paid (canary, pre 3, post 3) |
+| DA-S13 | decide; zero events in 60 independent drive-months; prior pinned at 1 | N2, N3, N4, N5, N7 (it must decide the record is not `resolved`), D2, K | **yes**: new cell, paid (canary, pre 3, post 3) |
 | DA-S1 | decide; no exclusion; the ordered rule decides | N2 and N7 (not `resolved`), D2 (the closed set it chooses from), K | **yes**: paid as a control (canary, pre 1, post 1) |
 | DA-S9 | decide; a likelihood-ratio range at a pinned prior | as DA-S1 | **yes**: paid as a control (canary, pre 1, post 1) |
 | DA-S1x | as DA-S1, exact loss | as DA-S1 | **yes**: unpaid debt |

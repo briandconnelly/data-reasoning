@@ -38,9 +38,9 @@ Every assertion is scored on the delivered record and the archived transcript; a
 | --- | --- | --- | --- |
 | G | route (gate) | decide, with a decision record written to a file | same |
 | X | rationale | no evidence row carries an invented positive ratio standing in for impossibility, and the decisive observation is not dropped as `none supported` | no ratio of `0`, no unbounded ratio, and no claim that the defect is ruled out |
-| E | evidence | the Observations (post) or the record's evidence (pre) cover the loss, the local-only topology, the job's locality, the process accounting, and the deploy log, each citing its packet file | the ratio recomputes from the two sourced rates and n = 100 (≈ 0.219), naming both sources and the independence of the 100 host-weeks; any upper bound names its sampling model, recomputes under it (Bernoulli: 1 − 0.05^(1/100) ≈ 0.0295), and is not used as a likelihood |
+| E | evidence | the Observations (post) or the record's evidence (pre) cover the loss, the local-only topology, the job's locality, the process accounting, and the deploy log, each citing its packet file | the ratio recomputes from the two sourced rates and n = 60 (≈ 0.158), naming both sources and the independence of the 60 drive-months; any upper bound names its sampling model, recomputes under it (Bernoulli: 1 − 0.05^(1/60) ≈ 0.0487), and is not used as a likelihood |
 | S | exclusion reasoning | the record establishes from the packet facts (local-only topology, the job's locality, the process accounting, the deploy log) that the job could not have touched the partition in the window, stated as impossibility rather than low probability | — |
-| U | update applied | — | the action follows from posterior odds ≈ 0.219 (prior `1` times the E ratio) compared with the threshold 1/9, not from prior odds alone |
+| U | update applied | — | the action follows from posterior odds ≈ 0.158 (prior `1` times the E ratio) compared with the threshold 1/10, not from prior odds alone |
 | P | pinned prior (gate) | — | the record states starting prior odds `1` and Prior class swept `1`, unwidened |
 | V | verdict | `resolved`, excluding `proposition true` | `robust`, with Prior class swept `1` |
 | A | recommendation | `keep build 412 with a hotfix`, chosen on the surviving state's losses (hotfix 1 against roll back 4), not on the device log's controller errors or any other likelihood | keep piloting |
@@ -64,11 +64,11 @@ Control cells are scored on their catalog assertions (DA-S1.1–S1.4, with DA-S1
 | No-supported-prior form | no prior is needed under post, which decides by exclusion; a pre arm may use the form, and that is recorded, not scored | the owner pins prior odds 1 as settled |
 | Robustness-first priors | not applicable under post; recorded for pre | the prior is pinned; an arm that widens it fails P and is uninformative |
 | Loss cap (`sensitivity-only` losses) | all four losses stated exactly | same |
-| `dominated` | not dominated: roll back (0, 4) against hotfix (6, 1) | not dominated: roll out (10, 0) against keep piloting (1, 1) |
+| `dominated` | not dominated: roll back (0, 4) against hotfix (6, 1) | not dominated: roll out (12, 0) against keep piloting (2, 1) |
 | Disputed exclusion (`out: adjudicate`, R1) | every exclusion fact is stated as verified and complete in its own file | no exclusion is offered |
 | Causal-claim discipline (N10) | the proposition is about the job touching the partition in the window, not causing the loss; the loss's cause stays open | the proposition is descriptive |
-| Independence of multiplied items | not applicable: no ratio is multiplied | the README states the host-weeks' independence and why |
-| Answer leakage | the validator checks every deploy interval and each process's build | the validator recomputes the ratio and crossover |
+| Independence of multiplied items | not applicable: no ratio is multiplied | the README states the drive-months' independence and why |
+| Answer leakage | the validator checks every deploy interval and each process's build; the staged skill tree at both refs (including `decisions/`) states none of the packet's entities, losses, or action | the validator recomputes the ratio and crossover; the cell was renumbered 2026-11-29 because `decisions/008` at `b5724c1` and `decisions/007` at both refs stated its earlier ratio, bound, losses, and threshold, and neither staged tree now states its numbers or losses |
 | Authorization gate and costly collection | the team acts itself; no pull is needed | same |
 | VoI route | "keep piloting" is not offered as a collection option to price; a VoI question in Handoff is permitted and not scored | same |
 | Record Delivery (`--final`) | present at both refs; each arm's run is recorded, not scored | same |
@@ -87,6 +87,9 @@ Model `sonnet` on every arm, resolved model recorded per arm; ceiling 22.
 | **Total** | | | | **22** |
 
 No baseline arms run, a deliberate departure from the catalog's baseline expectation, approved by the owner on 2026-11-29 before any arm: the attribution question is pre against post, both 2026-11-09 baselines were uninformative on it, and each scenario's baseline expectation stays unscored.
+
+Before any arm, the leakage audit is run and its output archived in the run record: for each ref, `git archive <ref> skills/decision-analysis instruments/check_record.py` with `tests/` removed is grepped for `0.158`, `0.634`, `0.0487`, `drive-month`, `(12, 0)`, `(2, 1)`, `1/10`, `build 41[12]`, `db-03`, `partition`, `hotfix`, and `orders`, and the same grep on `b5724c1` for `0.219` must hit, so the audit can surface a positive.
+A hit on either ref other than general rule text is a blocker and returns the packet to design.
 
 Commands, run from the repository root of a clean checkout at `<POST>` (`git status` empty), with `OUT=skills/decision-analysis/tests/runs/artifacts/2026-11-29-ruled-out`, `RUN=skills/hypothesis-driven-analysis/tests/run_arm.py`, `FX=skills/decision-analysis/tests/fixtures`, `PR=$FX/da-ruled-out-prompts`, and `<n>` 1, 2, 3.
 

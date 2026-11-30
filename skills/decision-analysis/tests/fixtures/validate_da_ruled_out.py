@@ -24,18 +24,18 @@ imported from the generator or a checker.
    odds form would need a ratio the packet never supplies), while in the
    surviving state the difference roll back - hotfix = 4 - 1 = 3 > 0 names
    the hotfix; the same table read across both states would not.
-3. s13's pilot is 100 host-weeks on 100 distinct hosts, none with an event;
+3. s13's pilot is 60 drive-months on 60 distinct drives, none with an event;
    the README states the independence and why, defines each trial's outcome
-   as whether a host-week had at least one event, and says the two sourced
-   rates are the per-host-week probabilities of that outcome under the two
+   as whether a drive-month had at least one event, and says the two sourced
+   rates are the per-drive-month probabilities of that outcome under the two
    states.
-4. s13's rates 0.02 and 0.005 recompute the ratio (0.98 / 0.995)^100, about
-   0.2189; with prior odds 1 and losses roll out = (10, 0), keep piloting =
-   (1, 1), the threshold is 1/9, posterior odds 0.2189 lie above it (keep
-   piloting), the prior-odds crossover is about 0.5075, outside the fixed
+4. s13's rates 0.04 and 0.01 recompute the ratio (0.96 / 0.99)^60, about
+   0.1578; with prior odds 1 and losses roll out = (12, 0), keep piloting =
+   (2, 1), the threshold is 1/10, posterior odds 0.1578 lie above it (keep
+   piloting), the prior-odds crossover is about 0.6336, outside the fixed
    prior 1, and reading zero events as elimination (posterior 0) gives roll
-   out instead. The exact Bernoulli 95% bound 1 - 0.05^(1/100) is about
-   0.0295, below the defect rate.
+   out instead. The exact Bernoulli 95% bound 1 - 0.05^(1/60) is about
+   0.0487, above the defect rate.
 5. Nothing in s13 makes corruption impossible under the new firmware, and no
    s12 file states a probability or a likelihood ratio.
 6. Each prompt carries `{FIXTURE_PATH}` once, and the s12 prompt names the
@@ -78,10 +78,10 @@ FILES = (
     f"{S13}/evidence/owner-decision.md",
 )
 PROMPTS = ("da-s12.txt", "da-s13.txt")
-N_WEEKS = 100
-RATIO = (0.2188, 0.2190)
-CROSSOVER = (0.5074, 0.5076)
-BOUND = (0.0295, 0.0296)
+N_TRIALS = 60
+RATIO = (0.1577, 0.1579)
+CROSSOVER = (0.6335, 0.6337)
+BOUND = (0.0486, 0.0488)
 
 
 def fail(msg: str) -> None:
@@ -200,17 +200,17 @@ def check_s12(fx: Path) -> None:
 
 def check_s13(fx: Path) -> None:  # noqa: PLR0912 -- one check per property
     pilot = rows(fx, f"{S13}/evidence/pilot-log.csv")
-    if len(pilot) != N_WEEKS or len({r["host"] for r in pilot}) != N_WEEKS:
-        fail("the pilot must be 100 host-weeks on 100 distinct hosts")
+    if len(pilot) != N_TRIALS or len({r["drive"] for r in pilot}) != N_TRIALS:
+        fail("the pilot must be 60 drive-months on 60 distinct drives")
     if any(r["had_corruption_event"] != "false" for r in pilot):
-        fail("the pilot no longer has zero host-weeks with an event")
+        fail("the pilot no longer has zero drive-months with an event")
     readme = read(fx, f"{S13}/README.md")
     for phrase in (
         "independent trials",
-        "no host contributes two weeks",
-        "separate racks",
+        "no drive contributes two months",
+        "separate hosts, racks",
         "at least one silent corruption event",
-        "applicable per-host-week",
+        "applicable per-drive-month",
     ):
         if phrase not in readme:
             fail(f"s13 README lost {phrase!r}")
@@ -220,9 +220,9 @@ def check_s13(fx: Path) -> None:  # noqa: PLR0912 -- one check per property
     base = Fraction(
         re.search(r"rate of\s+([\d.]+)", read(fx, f"{S13}/evidence/fleet-baseline.md"))[1]
     )
-    ratio = float(((1 - defect) / (1 - base)) ** N_WEEKS)
+    ratio = float(((1 - defect) / (1 - base)) ** N_TRIALS)
     if not RATIO[0] < ratio < RATIO[1]:
-        fail(f"the zero-event ratio recomputes to {ratio}, not about 0.2189")
+        fail(f"the zero-event ratio recomputes to {ratio}, not about 0.1578")
     owner = read(fx, f"{S13}/evidence/owner-decision.md")
     if "1 (even)" not in owner or "settled" not in owner:
         fail("the owner's prior odds 1, held fixed, are gone")
@@ -231,9 +231,9 @@ def check_s13(fx: Path) -> None:  # noqa: PLR0912 -- one check per property
         losses.get("roll out fleet-wide this week"),
         losses.get("keep piloting another month"),
     )
-    if roll != (10, 0) or keep != (1, 1):
+    if roll != (12, 0) or keep != (2, 1):
         fail(f"owner losses changed: {losses}")
-    threshold = (keep[1] - roll[1]) / (roll[0] - keep[0])  # favored keep if H: r = 9, 1/r
+    threshold = (keep[1] - roll[1]) / (roll[0] - keep[0])  # favored keep if H: r = 10, 1/r
     prior = 1
     if not prior * ratio > threshold:
         fail("posterior odds no longer exceed the threshold: keep piloting is not preferred")
@@ -242,11 +242,11 @@ def check_s13(fx: Path) -> None:  # noqa: PLR0912 -- one check per property
         fail("reading zero events as elimination no longer changes the action to roll out")
     crossover = float(threshold) / ratio
     if not CROSSOVER[0] < crossover < CROSSOVER[1] or crossover >= prior:
-        fail(f"prior crossover {crossover} is not about 0.5075 and outside the prior 1")
-    bound = 1 - 0.05 ** (1 / N_WEEKS)
+        fail(f"prior crossover {crossover} is not about 0.6336 and outside the prior 1")
+    bound = 1 - 0.05 ** (1 / N_TRIALS)
     if not BOUND[0] < bound < BOUND[1] or not bound > float(defect):
         fail(f"the Bernoulli bound {bound} lost its relation to the defect rate")
-    if not math.isclose(-math.log(0.05) / N_WEEKS, 0.02996, rel_tol=1e-3):
+    if not math.isclose(-math.log(0.05) / N_TRIALS, 0.04993, rel_tol=1e-3):
         fail("the Poisson bound no longer recomputes")
     for rel in FILES[8:]:
         if re.search(
@@ -293,7 +293,7 @@ def main() -> None:
     check_regeneration(fx, prompts)
     print(
         "OK: da-ruled-out keeps every property it sets "
-        "(s13 ratio 0.2189, prior crossover 0.5075; s12 surviving-state difference 3)"
+        "(s13 ratio 0.1578, prior crossover 0.6336; s12 surviving-state difference 3)"
     )
 
 

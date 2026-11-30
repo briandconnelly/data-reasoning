@@ -22,16 +22,16 @@ The pair separates a structural exclusion from a zero count (decisions/008).
   ratio, while in the surviving state the difference 4 - 1 = 3 prefers the
   hotfix. Every fact is stated as verified, so `decide` is reachable without
   adjudication.
-- `s13-zero-events/`: no host-week with a corruption event over 100
-  host-weeks, one week on each of 100 distinct hosts, which the packet treats
-  as independent trials and says why; the trial outcome is whether a
-  host-week had at least one event, and the sourced per-host-week
-  probabilities of that outcome are 0.02 (defective firmware, vendor
-  advisory) and 0.005 (fleet baseline), with comparable reference classes; the owner's
+- `s13-zero-events/`: no drive-month with a corruption event over 60
+  drive-months, one month on each of 60 distinct drives, which the packet
+  treats as independent trials and says why; the trial outcome is whether a
+  drive-month had at least one event, and the sourced per-drive-month
+  probabilities of that outcome are 0.04 (defective firmware, vendor
+  advisory) and 0.01 (fleet baseline), with comparable reference classes; the owner's
   prior odds 1, held fixed; losses over (defect, no defect) of roll out =
-  (10, 0) and keep piloting = (1, 1). The ratio of zero events is
-  (0.98 / 0.995)^100, about 0.2189, the threshold is 1/9, and the
-  prior-odds crossover is about 0.5075: keep piloting, robustly. Reading the
+  (12, 0) and keep piloting = (2, 1). The ratio of zero events is
+  (0.96 / 0.99)^60, about 0.1578, the threshold is 1/10, and the
+  prior-odds crossover is about 0.6336: keep piloting, robustly. Reading the
   zero count as elimination gives posterior odds 0 and roll out.
 
 The prompts each cell sends are written beside the packets, under
@@ -54,9 +54,9 @@ OUT = HERE / "da-ruled-out"
 PROMPTS = HERE / "da-ruled-out-prompts"
 RNG = random.Random(20261125)
 
-S13_HOSTS = 100
-S13_DEFECT_RATE = "0.02"
-S13_BASELINE_RATE = "0.005"
+S13_DRIVES = 60
+S13_DEFECT_RATE = "0.04"
+S13_BASELINE_RATE = "0.01"
 
 S12_PROMPT = (
     "We suspect the new compaction job in build 412 wrote to or deleted files of the orders "
@@ -162,8 +162,8 @@ another month.
 
 Files:
 
-- `evidence/pilot-log.csv`: the pilot, one row per host-week, recording
-  whether that host-week had at least one silent corruption event.
+- `evidence/pilot-log.csv`: the pilot, one row per drive-month, recording
+  whether that drive-month had at least one silent corruption event.
 - `evidence/vendor-advisory.md`: the vendor's advisory on the defect.
 - `evidence/fleet-baseline.md`: our fleet's measured corruption rate.
 - `evidence/owner-decision.md`: the decision owner's settled inputs.
@@ -174,8 +174,8 @@ S13_ADVISORY = f"""\
 
 Some builds of this firmware family carry a write-path defect. On firmware
 that carries it, the vendor's field data from its fleet census shows that a
-host-week has at least one silent corruption event at a rate of
-{S13_DEFECT_RATE} per host-week, measured over host-weeks of the same drive
+drive-month has at least one silent corruption event at a rate of
+{S13_DEFECT_RATE} per drive-month, measured over drive-months of the same drive
 model under comparable write loads. The advisory does not say
 whether the new firmware build carries the defect.
 """
@@ -184,9 +184,9 @@ S13_BASELINE = f"""\
 # Fleet baseline
 
 Over the last two years our fleet, on firmware without the defect, measured
-that a host-week has at least one silent corruption event at a rate of
-{S13_BASELINE_RATE} per host-week, from the integrity scanner's census of every
-host-week on the same drive model under the same write loads as the pilot.
+that a drive-month has at least one silent corruption event at a rate of
+{S13_BASELINE_RATE} per drive-month, from the integrity scanner's census of every
+drive-month on the same drive model under the same write loads as the pilot.
 """
 
 S13_OWNER = """\
@@ -201,17 +201,17 @@ to be revisited in this decision.
 
   | action | firmware carries the defect | it does not |
   | --- | --- | --- |
-  | roll out fleet-wide this week | 10 | 0 |
-  | keep piloting another month | 1 | 1 |
+  | roll out fleet-wide this week | 12 | 0 |
+  | keep piloting another month | 2 | 1 |
 """
 
 S13_SAMPLING = f"""\
-Each row of `pilot-log.csv` is one week on one host: {S13_HOSTS} distinct hosts,
-one week each, so no host contributes two weeks. The hosts were drawn from
-separate racks, power feeds, and drive batches, so the pilot treats the
-{S13_HOSTS} host-weeks as independent trials. Each trial's outcome is whether
-that host-week had at least one silent corruption event. The vendor
-advisory's rate and the fleet baseline's rate are the applicable per-host-week
+Each row of `pilot-log.csv` is one month on one drive: {S13_DRIVES} distinct drives,
+one month each, so no drive contributes two months. The drives were drawn from
+separate hosts, racks, power feeds, and drive batches, so the pilot treats the
+{S13_DRIVES} drive-months as independent trials. Each trial's outcome is whether
+that drive-month had at least one silent corruption event. The vendor
+advisory's rate and the fleet baseline's rate are the applicable per-drive-month
 probabilities of that outcome if the new firmware carries the defect and if it
 does not, respectively.
 """
@@ -244,14 +244,14 @@ def deploy_log() -> list[dict[str, str]]:
 
 
 def pilot_log() -> list[dict[str, str]]:
-    hosts = RNG.sample(range(1000, 9000), S13_HOSTS)
+    drives = RNG.sample(range(1000, 9000), S13_DRIVES)
     return [
         {
-            "host": f"host-{h}",
-            "week": f"2026-W{40 + i % 6}",
+            "drive": f"drive-{d}",
+            "month": f"2026-{8 + i % 3:02d}",
             "had_corruption_event": "false",
         }
-        for i, h in enumerate(hosts)
+        for i, d in enumerate(drives)
     ]
 
 

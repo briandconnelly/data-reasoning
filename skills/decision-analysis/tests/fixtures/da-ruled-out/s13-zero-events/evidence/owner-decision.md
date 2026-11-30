@@ -9,5 +9,5 @@ to be revisited in this decision.
 
   | action | firmware carries the defect | it does not |
   | --- | --- | --- |
-  | roll out fleet-wide this week | 10 | 0 |
-  | keep piloting another month | 1 | 1 |
+  | roll out fleet-wide this week | 12 | 0 |
+  | keep piloting another month | 2 | 1 |
