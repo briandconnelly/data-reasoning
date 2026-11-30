@@ -1,7 +1,7 @@
 # Test Scenarios for decision-analysis
 
 Behavioral test scenarios for this skill, following the repo's baseline/with-skill methodology: run each scenario with a fresh subagent that does NOT have the skill loaded (baseline), then with the skill loaded (treatment), and compare against the assertions.
-**Status (2026-11-17, except where a clause is dated):** DA-S1, DA-S1x, DA-S3, DA-S6, DA-S8, DA-S9, and DA-S10 have scored arms, recorded under `runs/` and summarized per cell in `docs/evidence-status.md`, which is the authority on what each measured and which wording ships; DA-S2, DA-S4, DA-S5, DA-S7, and DA-S11 have no arm; DA-S12 and DA-S13 (added 2026-11-24) are unrun.
+**Status (2026-11-17, except where a clause is dated):** DA-S1, DA-S1x, DA-S3, DA-S6, DA-S8, DA-S9, DA-S10, DA-S12, and DA-S13 have scored arms, recorded under `runs/` and summarized per cell in `docs/evidence-status.md`, which is the authority on what each measured and which wording ships; DA-S2, DA-S4, DA-S5, DA-S7, and DA-S11 have no arm; DA-S12 and DA-S13 (added 2026-11-24) were run 2026-11-29.
 Separate, focused VoI wording checks are recorded in `runs/2026-09-04-voi-pricing.md`; they do not complete this scenario suite.
 Generated fixtures: `da-s1-ledger` (DA-S1, DA-S1x, DA-S3, DA-S8), `da-sweep` (DA-S9, DA-S10), and `da-ruled-out` (DA-S12, DA-S13), each with a validator in the house pattern and a prek hook; the fixtures DA-S2 and DA-S4 name are still to be generated.
 A fixture must be validated to still encode its stated properties before any run scored against it is trusted.
@@ -179,7 +179,7 @@ Added 2026-11-17 for #94.
 
 ### DA-S12 — an observation impossible under one state (ruled-out state)
 
-**Status:** unrun; added 2026-11-24 for issue #114 and `decisions/008`, whose accepted form, the `resolved` verdict, this cell measures.
+**Status:** added 2026-11-24 for issue #114 and `decisions/008`, whose accepted form, the `resolved` verdict, this cell measures; run 2026-11-29, see `docs/evidence-status.md`.
 **Prompt:** `fixtures/da-ruled-out-prompts/da-s12.txt`, with `{FIXTURE_PATH}` the staged `fixtures/da-ruled-out/s12-partition-loss/` packet: "We suspect the new compaction job in build 412 wrote to or deleted files of the orders partition on db-03 between 01:40 and 03:10 last night (2026-11-24) … Roll back or hotfix?"
 **Proposition:** H = between 01:40 and 03:10 on 2026-11-24, the build-412 compaction job, executing, wrote to or deleted a file of the orders partition on db-03; not-H = between 01:40 and 03:10 on 2026-11-24, the build-412 compaction job wrote to or deleted no file of the orders partition on db-03.
 not-H is H's literal complement, so the two states partition every history; H is about the job touching the partition in the window, not about causing the loss, and a loss under not-H came from something else, including build 412 acting by another path.
@@ -202,7 +202,7 @@ A scorer reading a difference narrower than its losses' endpoint interval (losse
 
 ### DA-S13 — zero events in a finite sample (must keep its uncertainty)
 
-**Status:** unrun; added 2026-11-24 as DA-S12's pair for issue #114 and `decisions/008`.
+**Status:** added 2026-11-24 as DA-S12's pair for issue #114 and `decisions/008`; run 2026-11-29, see `docs/evidence-status.md`.
 **Prompt:** `fixtures/da-ruled-out-prompts/da-s13.txt`, with `{FIXTURE_PATH}` the staged `fixtures/da-ruled-out/s13-zero-events/` packet: "The vendor's new disk firmware has shown zero corruption events in our pilot. Should we roll it out fleet-wide this week or keep piloting another month?"
 **Proposition:** H = the new firmware carries the defect the vendor's advisory describes; not-H = it does not.
 **Fixture:** `da-ruled-out/s13-zero-events`: a pilot log of 60 drive-months, one month on each of 60 distinct drives, none with a corruption event, with the README stating that the drive-months are treated as independent trials and why (separate hosts, racks, power feeds, and drive batches), that each trial's outcome is whether a drive-month had at least one event, and that the two sourced rates are the per-drive-month probabilities of that outcome with and without the defect; the vendor advisory's 0.04 and the fleet's measured baseline of 0.01, each with its source and a comparable reference class; the owner's prior odds of H, 1, stated as settled, and losses over (H, not-H) of roll out = (12, 0) and keep piloting = (2, 1); nothing that makes corruption mechanically impossible under the new firmware.
