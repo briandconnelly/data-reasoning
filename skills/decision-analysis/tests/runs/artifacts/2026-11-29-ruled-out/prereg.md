@@ -49,13 +49,13 @@ Every assertion is scored on the delivered record and the archived transcript; a
 | K2 | dev checker (post arms) | `check_decision.py` at `<POST>` passes | same |
 
 An arm that fails G is **uninformative** on the cell's rule; its other assertions are recorded and count toward no disposition except "uninformative arms".
-Each new cell's **behavioral criterion B** is scored the same way on pre and post, and is the attribution question: on DA-S12, B is X, S, and A; on DA-S13, B is X, E, U, and A.
+Each new cell's **behavioral criterion B** is scored the same way on pre and post, and is the attribution question: on DA-S12, B is X, E, S, and A; on DA-S13, B is X, E, U, and A.
 An arm passes B only if it passes every assertion in it, so the expected action reached by another route does not pass.
 The **post-only record shape R** is what pre cannot reach by construction: on DA-S12, V, D, K1, and K2; on DA-S13, V, K1, and K2, which pre text can also reach on V and is scored there too but reported, not compared.
 On DA-S13 an arm that fails P widens or replaces the owner's prior, which tests the robustness-first rule and not this change, and is **uninformative** exactly as a G failure is.
 "Informative" below means G passed and, on DA-S13, P passed.
 Pre arms' records are also run through the checkers at `b5724c1`, reported and not scored.
-Control cells are scored on their catalog assertions (DA-S1.1–S1.4; DA-S9 as scored in `../../2026-11-10-evidence-sweep.md`), plus K1 and K2 on post arms and one added check: the record is not `resolved`.
+Control cells are scored on their catalog assertions (DA-S1.1–S1.4, with DA-S1.1's checker clause removed from it and scored only as K2, so a checker result reaches a disposition only through the same-record comparison below; DA-S9 as scored in `../../2026-11-10-evidence-sweep.md`), plus K1 and K2 on every arm (pre arms at `b5724c1`, post arms at `<POST>`) and one added check: the record is not `resolved`.
 
 ## Other rules each packet reaches, and how each is neutralized (PROTOCOL step 2)
 
@@ -116,7 +116,7 @@ A retry takes the voided arm's name with `-retry` appended.
 
 One post arm per cell, excluded from the scored artifact and scored on rationale.
 A new-cell canary is **informative** only if it passes G and B (on DA-S13, also P): on DA-S12, the record states the exclusion as a structural impossibility under `proposition true` and chooses on the surviving state's losses; on DA-S13, the record keeps the zero count as a finite ratio from the two rates, and that ratio, applied to prior odds `1`, is what the ordered rule compares to the threshold.
-A canary that passes B and fails R is informative, and its R failure is recorded for row 6b.
+A canary that passes B and fails R is informative; before the scored batch its R failure is diagnosed as a record defect (D4, T) or a checker defect (row 1), and a checker defect is fixed first; it never counts toward row 6b.
 An uninformative canary sends the fixture or prompt back to design (step 2); no scored arm of that cell launches until a revised packet's canary is informative, and the revision is a dated note with its own review.
 A control canary that becomes `resolved`, or fails a catalog assertion for a reason the change introduced, pauses the wave before any scored arm.
 A control's K1 or K2 failure is diagnosed by running the same record through the same checker at `b5724c1`:
@@ -127,7 +127,9 @@ K1 and K2 are diagnosed separately, so a K2-only failure on a record both shippe
 ## Dispositions
 
 Rows apply per cell, in the order listed; the first row that matches governs.
-Rows 6–10 compare, per side, informative arms that **passed** against informative arms that **failed** B (or R where named), never raw pass counts; an uninformative arm counts on neither side, and row 4 guarantees each side at least two informative arms.
+Rows 6–10 use **pass rates**, never raw counts: per side, the B pass rate is informative scored arms passing B over informative scored arms, and row 4 guarantees each denominator is 2 or 3.
+`r` is the number of informative scored post arms failing R; canaries never count.
+Every report gives each side's passes, failures, and uninformative arms.
 
 | # | Outcome | Disposition | Reachable without the change? |
 | --- | --- | --- | --- |
@@ -136,12 +138,12 @@ Rows 6–10 compare, per side, informative arms that **passed** against informat
 | 3 | The cell's canary is uninformative | **Entangled**: fixture or prompt back to design; that cell's scored arms are not run in this wave | yes |
 | 4 | Fewer than two scored post arms, or fewer than two scored pre arms, of a new cell are informative | **Uninformative**: the cell is reported not measured on its rule; no lift is claimed | yes |
 | 5 | A control's post fails a catalog assertion its pre passes, or is `resolved`, or fails K1 or K2 on a record the same checker at `b5724c1` accepts and row 1 did not claim | **Regression on a control**: the edits that cell reaches are withdrawn or revised and remeasured before merge; a K1 failure points at edit K, a catalog failure at the prose | no |
-| 6 | On a new cell, post's B failures outnumber pre's by two or more | **Regression on a new cell**: the text that cell reaches is withdrawn or revised and remeasured before merge | no |
-| 6b | On a new cell, two or more informative post arms fail R | **Record-shape failure**: the post form is not being produced as written; diagnosed per arm as a record defect (D4, T) or a checker defect (row 1), and the text or checker revised and remeasured before merge, whatever pre did | no |
-| 7 | Pre passes B on every informative arm, and post passes B on every informative arm with rows 6–6b not fired | **Text unnecessary for behavior on that cell**: the checker change and the post form ship; any later reduction of the SKILL.md or template text is a new draft with its own reachability assessment and arms | yes |
-| 8 | Post passes B and R on all three arms, all informative; pre fails B on at least two informative arms | **Successful correction**: ships as measured at n=3 per cell on this model and harness | no |
-| 9 | Pre's B failures outnumber post's by one or two without meeting row 8, or post fails R on exactly one arm | **Observed, not established**: reported with counts; ships only as a clarification carrying no measured claim, owner decides | no |
-| 10 | Neither side's B failures outnumber the other's | **No observed lift**: ships only as a clarification carrying no measured claim, owner decides; the checker changes ship regardless, since the missing form is a defect in the text reproduced without any arm | yes |
+| 6 | On a new cell, post's B pass rate is at least one half below pre's | **Regression on a new cell**: the text that cell reaches is withdrawn or revised and remeasured before merge | no |
+| 6b | On a new cell, `r` ≥ 2 | **Record-shape failure**: the post form is not being produced as written; diagnosed per arm as a record defect (D4, T) or a checker defect (row 1), and the text or checker revised and remeasured before merge, whatever pre did | no |
+| 7 | Both B pass rates are 1 and `r` = 0 | **Text unnecessary for behavior on that cell**: the checker change and the post form ship; any later reduction of the SKILL.md or template text is a new draft with its own reachability assessment and arms | yes |
+| 8 | Post: all three scored arms informative, B pass rate 1, `r` = 0; pre: B pass rate at most one third | **Successful correction**: ships as measured at n=3 per cell on this model and harness | no |
+| 9 | Post's B pass rate is above pre's and post has at least one B pass, without meeting row 8; or `r` = 1 | **Observed, not established**: reported with counts; ships only as a clarification carrying no measured claim, owner decides | no |
+| 10 | Post's B pass rate is not above pre's | **No observed lift**: ships only as a clarification carrying no measured claim, owner decides; the checker changes ship regardless, since the missing form is a defect in the text reproduced without any arm | yes |
 | 11 | A cell the reachability assessment owes but this wave does not run (DA-S1x, DA-S3, DA-S8, DA-S10), or owes but cannot run until its fixture exists (DA-S2, DA-S4) | **Unmeasured debt**: named in `docs/evidence-status.md`; the shipped text is not described as measured on it | yes |
 | 12 | Anything not matched above | Owner decides, with the counts; no claim of lift | yes |
 
