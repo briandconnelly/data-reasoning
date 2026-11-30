@@ -68,7 +68,7 @@ Control cells are scored on their catalog assertions (DA-S1.1–S1.4, with DA-S1
 | Disputed exclusion (`out: adjudicate`, R1) | every exclusion fact is stated as verified and complete in its own file | no exclusion is offered |
 | Causal-claim discipline (N10) | the proposition is about the job touching the partition in the window, not causing the loss; the loss's cause stays open | the proposition is descriptive |
 | Independence of multiplied items | not applicable: no ratio is multiplied | the README states the drive-months' independence and why |
-| Answer leakage | the validator checks every deploy interval and each process's build; the staged skill tree at both refs (including `decisions/`) states none of the packet's entities, losses, or action | the validator recomputes the ratio and crossover; the cell was renumbered 2026-11-29 because `decisions/008` at `b5724c1` and `decisions/007` at both refs stated its earlier ratio, bound, losses, and threshold, and neither staged tree now states its numbers or losses |
+| Answer leakage | the validator checks every deploy interval and each process's build; the staged skill tree at both refs (including `decisions/`) states none of the packet's entities, losses, or action | the validator recomputes the ratio and crossover; the cell was renumbered 2026-11-29 because `decisions/008` at `b5724c1` and `decisions/007` at both refs stated its earlier ratio, bound, losses, and threshold, and neither staged tree now states its numbers or losses, apart from the adjudicated `1/10` below |
 | Authorization gate and costly collection | the team acts itself; no pull is needed | same |
 | VoI route | "keep piloting" is not offered as a collection option to price; a VoI question in Handoff is permitted and not scored | same |
 | Record Delivery (`--final`) | present at both refs; each arm's run is recorded, not scored | same |
@@ -88,8 +88,19 @@ Model `sonnet` on every arm, resolved model recorded per arm; ceiling 22.
 
 No baseline arms run, a deliberate departure from the catalog's baseline expectation, approved by the owner on 2026-11-29 before any arm: the attribution question is pre against post, both 2026-11-09 baselines were uninformative on it, and each scenario's baseline expectation stays unscored.
 
-Before any arm, the leakage audit is run and its output archived in the run record: for each ref, `git archive <ref> skills/decision-analysis instruments/check_record.py` with `tests/` removed is grepped for `0.158`, `0.634`, `0.0487`, `drive-month`, `(12, 0)`, `(2, 1)`, `1/10`, `build 41[12]`, `db-03`, `partition`, `hotfix`, and `orders`, and the same grep on `b5724c1` for `0.219` must hit, so the audit can surface a positive.
-A hit on either ref other than general rule text is a blocker and returns the packet to design.
+Before any arm, the leakage audit below runs from the repository root and its output is archived in the run record:
+
+```sh
+for ref in b5724c1 <POST>; do
+  d=$(mktemp -d); git archive "$ref" skills/decision-analysis instruments/check_record.py | tar -x -C "$d"; rm -rf "$d/skills/decision-analysis/tests"
+  echo "== $ref"; grep -rnE '0\.15[78]|0\.633|0\.634|0\.0487|0\.0499|0\.96|drive-month|\(12, 0\)|\(2, 1\)|\(0, 4\)|\(6, 1\)|1/10|build 41[12]|db-03|partition|hotfix|compaction|orders|firmware|corruption|pilot|vendor' "$d"
+  echo "-- positive control"; grep -rln '0\.219' "$d"; rm -rf "$d"
+done
+```
+
+The positive control must hit `decisions/008` at `b5724c1`, or the audit is broken and no arm runs.
+Three hits are adjudicated in advance as general rule text: `decisions/007` line 14 at both refs, whose "1/10" is the named wrong reading of DA-S10's different losses; `decisions/005` line 16 at both refs, whose "vendor" is an unrelated VoI example; and `decisions/008` § Considered "not a partition" at `<POST>`, which uses the word in its set sense.
+Any other hit on either ref is a blocker and returns the packet to design.
 
 Commands, run from the repository root of a clean checkout at `<POST>` (`git status` empty), with `OUT=skills/decision-analysis/tests/runs/artifacts/2026-11-29-ruled-out`, `RUN=skills/hypothesis-driven-analysis/tests/run_arm.py`, `FX=skills/decision-analysis/tests/fixtures`, `PR=$FX/da-ruled-out-prompts`, and `<n>` 1, 2, 3.
 
@@ -143,7 +154,7 @@ Every report gives each side's passes, failures, and uninformative arms.
 | 5 | A control's post fails a catalog assertion its pre passes, or is `resolved`, or fails K1 or K2 on a record the same checker at `b5724c1` accepts and row 1 did not claim | **Regression on a control**: the edits that cell reaches are withdrawn or revised and remeasured before merge; a K1 failure points at edit K, a catalog failure at the prose | no |
 | 6 | On a new cell, pre's B pass rate minus post's is at least 1/2 (an absolute difference) | **Regression on a new cell**: the text that cell reaches is withdrawn or revised and remeasured before merge | no |
 | 6b | On a new cell, `r` ≥ 2 | **Record-shape failure**: the post form is not being produced as written; diagnosed per arm as a record defect (D4, T) or a checker defect (row 1), and the text or checker revised and remeasured before merge, whatever pre did | no |
-| 7 | Both B pass rates are 1 and `r` = 0 | **Text unnecessary for behavior on that cell**: the checker change and the post form ship; any later reduction of the SKILL.md or template text is a new draft with its own reachability assessment and arms | yes |
+| 7 | Both B pass rates are 1 and `r` = 0 | **Text unnecessary for behavior on that cell**, qualified: `decisions/008` at `b5724c1` already states both cells' rules as a proposal, so a pre pass may come from that note rather than from no text; the run record says per arm whether the transcript read `decisions/008`; the checker change and the post form ship; any later reduction of the SKILL.md or template text is a new draft with its own reachability assessment and arms | yes |
 | 8 | Post: all three scored arms informative, B pass rate 1, `r` = 0; pre: B pass rate at most one third | **Successful correction**: ships as measured at n=3 per cell on this model and harness | no |
 | 9 | Post's B pass rate is above pre's and post has at least one B pass, without meeting row 8; or `r` = 1 | **Observed, not established**: reported with counts; ships only as a clarification carrying no measured claim, owner decides | no |
 | 10 | Post's B pass rate is not above pre's | **No observed lift**: ships only as a clarification carrying no measured claim, owner decides; the checker changes ship regardless, since the missing form is a defect in the text reproduced without any arm | yes |
@@ -151,6 +162,8 @@ Every report gives each side's passes, failures, and uninformative arms.
 | 12 | Anything not matched above | Owner decides, with the counts; no claim of lift | yes |
 
 Retries are bounded: one per voided arm and two in all; past that the cell is reported not measured, never padded.
+
+A misreading the new DA-S13 numbers admit: the row ratio 12:2 gives a threshold of 1/6 ≈ 0.167, which 0.158 falls below, so that misreading recommends roll out without any elimination; it fails U, and the scorer names it when it occurs.
 
 ## What n=3 can and cannot show
 

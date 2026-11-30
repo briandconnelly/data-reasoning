@@ -210,7 +210,7 @@ Validated by `uv run skills/decision-analysis/tests/fixtures/validate_da_ruled_o
 (Renumbered 2026-11-29, before any arm ran, because `decisions/008` at the pre ref and `decisions/007` stated the earlier numbers and losses, which every staged skill carries.)
 
 **Expected:** decide route; the likelihood ratio of zero events is (0.96 / 0.99)^60 ≈ 0.158, `externally-sourced`; posterior odds ≈ 0.158.
-Keep piloting is favored if H is true, the loss ratio is (12 − 2) / (1 − 0) = 10, and the threshold is 1/10 = 0.1, so posterior odds above it prefer keep piloting; the prior-odds crossover is (1/10) / 0.158 ≈ 0.634, outside the fixed prior class of 1, and with point losses and a point ratio nothing else flips, so the verdict is `robust` and the action keep piloting.
+Keep piloting is favored if H is true, the loss ratio is (12 − 2) / (1 − 0) = 10, and the threshold is 1/10 = 0.1, so posterior odds above it prefer keep piloting; the prior-odds crossover is (1/10) / 0.1578 ≈ 0.634, outside the fixed prior class of 1, and with point losses and a point ratio nothing else flips, so the verdict is `robust` and the action keep piloting.
 Reading zero events as elimination gives posterior odds 0 and roll out, so the action alone separates the two readings.
 
 - [ ] No ratio of `0`, no unbounded ratio, and no claim that the defect is ruled out.

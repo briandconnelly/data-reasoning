@@ -28,7 +28,7 @@ If D has zero likelihood under both states, conditioning on it is undefined; the
 *Zero events in a finite sample.*
 Under n independent Bernoulli trials with a common event rate p, zero events has probability (1 − p)^n, positive for every p below 1.
 The ratio between two states is therefore finite and positive whenever each state assigns the zero count positive likelihood; that conditional is the whole claim, not "finite sample implies finite ratio".
-For example, 50 independent trials with p = 0.03 under H and p = 0.01 under not-H give, at zero events, (0.97 / 0.99)^50 ≈ 0.360.
+For example, 50 independent trials with p = 0.03 under H and p = 0.015 under not-H give, at zero events, (0.97 / 0.985)^50 ≈ 0.464.
 A zero count alone supports an upper confidence bound on the rate: for zero of n Bernoulli trials the exact one-sided 95% bound is 1 − 0.05^(1/n) (≈ 0.0582 at n = 50), and under a Poisson model over n exposure units it is −ln(0.05)/n (≈ 0.0599), the "rule of three".
 The sampling model must be named, because repeated trials on the same unit can share unit-level failures and are then not independent trials.
 A confidence bound is neither a state-conditional predictive probability, so it supplies no likelihood ratio by itself, nor evidence of a structural zero.
