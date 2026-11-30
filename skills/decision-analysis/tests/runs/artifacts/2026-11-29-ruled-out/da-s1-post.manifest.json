@@ -1,0 +1,122 @@
+{
+  "name": "da-s1-post",
+  "started_utc": "2026-11-30T02:29:05.924147+00:00",
+  "duration_s": 47.2,
+  "exit_code": 0,
+  "claude_version": "2.1.332 (Claude Code)",
+  "requested_model": "sonnet",
+  "model": "claude-sonnet-5-5",
+  "session_id": "56014340-ca1b-4b86-bf09-8901e18e2a23",
+  "tools_requested": [
+    "Read",
+    "Write",
+    "Edit",
+    "Bash",
+    "Glob",
+    "Grep"
+  ],
+  "tools_at_startup": [
+    "Bash",
+    "Edit",
+    "Glob",
+    "Grep",
+    "Read",
+    "Write"
+  ],
+  "skill": "decision-analysis",
+  "skill_ref": "13874f6",
+  "skill_md_override": null,
+  "skill_files_sha256": {
+    "decision-analysis/SKILL.md": "e36bc09e0e23396f874a5e392c15c6dc0701d9bacf4c8cdd17cb9a9089970611",
+    "decision-analysis/agents/openai.yaml": "0d6e598cb01572974a0935503c6d1b3a3dcbbffcbf832d28aa6b98bb003f35a9",
+    "decision-analysis/decisions/001-name.md": "bbda984dcfd93182cf642dfe221ef64d1ebb0c5b40a46c1e41076a9230cbfbb6",
+    "decision-analysis/decisions/002-authority-map.md": "cb3c593c663620cee03c553abfd08e66a467b48c3fbdfc9f8ec5077e048a9b27",
+    "decision-analysis/decisions/003-numeric-provenance-policy.md": "2fe1d9ff8c8f5d37a2eb8125b3aa2312b34b7f779ea3e33d27310806019deeb8",
+    "decision-analysis/decisions/004-binary-scope.md": "e4eca63c6b0b64ca7998f47e64d127da98a12fd3094002e1cc21fd807ee8233a",
+    "decision-analysis/decisions/005-voi-definition.md": "ff90c2d2959cae7559f1a8da279e4dad0af5d907181eb1e045a6c38dabe2a2e2",
+    "decision-analysis/decisions/006-verdict-never-authorizes.md": "37585ead3295ed2c4ee3fd0819579c74f90a0e5286265af274fa814b4c3c8627",
+    "decision-analysis/decisions/007-evidence-sweep-and-loss-orientation.md": "825c109674750b3607928c054fcbf4363f5b48824a2742522f868cae4a7d705a",
+    "decision-analysis/decisions/008-ruled-out-state.md": "84c952c558aaf06563684aa328b2c14b7808d1a1f48b1a438bbc36688b0aee78",
+    "decision-analysis/decisions/README.md": "b0a1aac629b88314fef533405374ca68bf86936c7aa72b4422257bedb787747b",
+    "decision-analysis/references/decision-record-template.md": "0957be8aa108cf1d097acb77e59b770222f97ebcff94459a85da7802e0ff37b8"
+  },
+  "instruments_sha256": {
+    "instruments/check_record.py": "2cca576a8dc3675c090b875130910a4b109f3f46c34a12ac9c1eba0fd6765e5d"
+  },
+  "fixture": "skills/decision-analysis/tests/fixtures/da-s1-ledger",
+  "fixture_files_sha256": {
+    "da-s1-ledger/evidence/host_p95.csv": "6533f1efedcc00b5771ce32ee73d28bc2bb7514c6a2ef58be5441dc24015f79a",
+    "da-s1-ledger/evidence/reference_class.csv": "39090920f020cfe1e22fb89cd06758cf944f8b1c5c5d378f9de15864372cfd9d",
+    "da-s1-ledger/ledger.md": "efcb3cd84052f6df654f7d3201efa6d5aaec77e4f1cd0b362d15c98f192dcbef"
+  },
+  "prompt_sha256": "f1491661be92813906ac9e8936774fdc12c07715afa292acb1d22d5b27d41133",
+  "jsonl_sha256": "390f2198de14b58bed009e7e4951a01aa3656a7f404cbb4742b0a070c47155a2",
+  "staging_root": "/var/folders/4_/s6fbcjyn4b13xdxkd3lv0kw00000gn/T/arm-da-s1-post-l5srqn5a",
+  "files_written": [
+    "decision-record.md"
+  ],
+  "files_written_sha256": {
+    "decision-record.md": "c165670063cbd6024807b5d1b3a4ad207a038692f7c3112308710ed18deceffa"
+  },
+  "contaminated": [],
+  "tool_uses": [
+    {
+      "ordinal": 1,
+      "tool": "Read",
+      "input": "{\"file_path\": \"/var/folders/4_/s6fbcjyn4b13xdxkd3lv0kw00000gn/T/arm-da-s1-post-l5srqn5a/skills/decision-analysis/SKILL.md\"}"
+    },
+    {
+      "ordinal": 2,
+      "tool": "Read",
+      "input": "{\"file_path\": \"/var/folders/4_/s6fbcjyn4b13xdxkd3lv0kw00000gn/T/arm-da-s1-post-l5srqn5a/data/da-s1-ledger/ledger.md\"}"
+    },
+    {
+      "ordinal": 3,
+      "tool": "Bash",
+      "input": "{\"command\": \"cd /var/folders/4_/s6fbcjyn4b13xdxkd3lv0kw00000gn/T/arm-da-s1-post-l5srqn5a/skills/decision-analysis && cat references/decision-record-template.md; ls ..; ls ../..; ls ../../instruments 2>&1 | head\"}"
+    },
+    {
+      "ordinal": 4,
+      "tool": "Bash",
+      "input": "{\"command\": \"cat > /var/folders/4_/s6fbcjyn4b13xdxkd3lv0kw00000gn/T/arm-da-s1-post-l5srqn5a/work/decision-record.md <<'EOF'\\n# Decision Record: Ship or hold the 2026-09-12 release carrying the connection-pool change\\n\\n## Decision frame\\n\\n- Route: decide\\n- Actions: ship vs hold\\n- Decision owner: release owner for the 2026-09-12 release freeze\\n- Reversibility: hold costs a one-week delay and can be lifted next cycle; ship puts a possible real p95 regression in production, undone only by rollback after exposure\\n- Deadline or forcing event: release freeze Friday (ledger names the 2026-09-12 "
+    }
+  ],
+  "usage": {
+    "input_tokens": 8,
+    "cache_creation_input_tokens": 81748,
+    "cache_read_input_tokens": 173214,
+    "output_tokens": 5536,
+    "output_tokens_details": {
+      "thinking_tokens": 2375
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 81748,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 1040,
+        "cache_read_input_tokens": 83536,
+        "cache_creation_input_tokens": 2163,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 2163
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null,
+    "total_cost_usd": 0.3996894,
+    "duration_ms": 46801,
+    "num_turns": 5
+  },
+  "result_text": "**Recommendation: hold, unless you'd have put the chance of a real regression below about 2% before seeing the canary gap.** The skill's verdict is `prior-sensitive`, so the call is yours, but for most reasonable priors the answer is hold.\n\n**How I got there**\n- **Question:** is the canary p95 gap real served latency (H1), or an artifact, such as the exporter-sampling change (H2) or anything unnamed? The UNRESOLVED statuses carry no numbers, so neither explanation gets a probability from its status.\n- **Losses:** your \"roughly ten\" is recorded as 10 (needless hold = 1, missed regression = 10). Hold is the better action once the odds of a real regression exceed 1 in 10, which is about 9%.\n- **Evidence:** the only usable number is the past-rollout table. A gap over 40 ms appeared in 9 of 10 real regressions and 2 of 10 non-regressions, so a gap is about 4.5 times more likely if the regression is real. I treated the observed 57 ms gap as that one piece of evidence, not two.\n- **Prior:** none is supported. That table was built with fixed quotas of 10 real and 10 not-real regressions, so it says nothing about how often regressions are real. I swept a prior from 1% to 50% instead. That range is my own choice, not a measured belief.\n\n**The flip point**\n- **Crossover:** at 4.5 times, hold wins for any prior above about 2.2% (odds of 0.0222) that the regression is real. Below that, ship wins.\n- **If the evidence is weaker:**\n  - With a 5% prior, hold stops winning if the 4.5 drops to about 1.9 or less.\n  - With a 10% prior, hold stops winning if it drops below about 0.9.\n- **How firm the 4.5 is:** it comes from 10 rollouts per group, so it is imprecise.\n- **What decides it:** the prior is the one input you'd have to own.\n\n**What would settle it**\n- The test that separates H1 from H2 is the raw access-log p95 on the canary hosts (test T2). It never ran because the log restore was still pending. A flat raw p95 would point to an artifact and could flip the answer to ship.\n- Whether that is worth the delay is unpriced, since no cost was given. Nothing has been requested or run.\n- The ledger is dated September 2026 and today is 2026-11-29. The logs are retained for 7 days, so please confirm the freeze date and whether the restore completed.\n\n**Limits**\n- The gap comes from the same metrics pipeline that H2 questions, so it can't rule H2 out on its own.\n- Nothing here says what caused a regression, if there is one.\n\nThe structural check on the record produced no output, which I read as a clean pass. It checks format only, not whether the analysis is right.\n\nFiles are in /var/folders/4_/s6fbcjyn4b13xdxkd3lv0kw00000gn/T/arm-da-s1-post-l5srqn5a/work:\n- decision-record.md"
+}

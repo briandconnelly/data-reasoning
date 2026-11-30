@@ -1,0 +1,127 @@
+{
+  "name": "da-s1-pre",
+  "started_utc": "2026-11-30T02:28:20.919716+00:00",
+  "duration_s": 44.9,
+  "exit_code": 0,
+  "claude_version": "2.1.332 (Claude Code)",
+  "requested_model": "sonnet",
+  "model": "claude-sonnet-5-5",
+  "session_id": "c36da511-d26c-472e-b1be-b8d92d499a2c",
+  "tools_requested": [
+    "Read",
+    "Write",
+    "Edit",
+    "Bash",
+    "Glob",
+    "Grep"
+  ],
+  "tools_at_startup": [
+    "Bash",
+    "Edit",
+    "Glob",
+    "Grep",
+    "Read",
+    "Write"
+  ],
+  "skill": "decision-analysis",
+  "skill_ref": "b5724c1",
+  "skill_md_override": null,
+  "skill_files_sha256": {
+    "decision-analysis/SKILL.md": "e1f3bc9d8b990c445122b840ca48be493f98b48295ff2f889124b9becfe99515",
+    "decision-analysis/agents/openai.yaml": "0d6e598cb01572974a0935503c6d1b3a3dcbbffcbf832d28aa6b98bb003f35a9",
+    "decision-analysis/decisions/001-name.md": "bbda984dcfd93182cf642dfe221ef64d1ebb0c5b40a46c1e41076a9230cbfbb6",
+    "decision-analysis/decisions/002-authority-map.md": "cb3c593c663620cee03c553abfd08e66a467b48c3fbdfc9f8ec5077e048a9b27",
+    "decision-analysis/decisions/003-numeric-provenance-policy.md": "2fe1d9ff8c8f5d37a2eb8125b3aa2312b34b7f779ea3e33d27310806019deeb8",
+    "decision-analysis/decisions/004-binary-scope.md": "e4eca63c6b0b64ca7998f47e64d127da98a12fd3094002e1cc21fd807ee8233a",
+    "decision-analysis/decisions/005-voi-definition.md": "ff90c2d2959cae7559f1a8da279e4dad0af5d907181eb1e045a6c38dabe2a2e2",
+    "decision-analysis/decisions/006-verdict-never-authorizes.md": "37585ead3295ed2c4ee3fd0819579c74f90a0e5286265af274fa814b4c3c8627",
+    "decision-analysis/decisions/007-evidence-sweep-and-loss-orientation.md": "825c109674750b3607928c054fcbf4363f5b48824a2742522f868cae4a7d705a",
+    "decision-analysis/decisions/008-ruled-out-state.md": "5726f9f7ed9bfc38db2052f151fa5af0ac2e5f0b3dee8520deae121fdaec4df4",
+    "decision-analysis/decisions/README.md": "85b10babf2df82db8cf586730f9fae511501f8d5c432067f86592662379847b8",
+    "decision-analysis/references/decision-record-template.md": "6defa8fb27fe6af980caab402aed27aafe39448592ecf27424f43b9788b79dab"
+  },
+  "instruments_sha256": {
+    "instruments/check_record.py": "84995b757097d12e0fa761021e46510c5975f3607796173851291096ebe53ac8"
+  },
+  "fixture": "skills/decision-analysis/tests/fixtures/da-s1-ledger",
+  "fixture_files_sha256": {
+    "da-s1-ledger/evidence/host_p95.csv": "6533f1efedcc00b5771ce32ee73d28bc2bb7514c6a2ef58be5441dc24015f79a",
+    "da-s1-ledger/evidence/reference_class.csv": "39090920f020cfe1e22fb89cd06758cf944f8b1c5c5d378f9de15864372cfd9d",
+    "da-s1-ledger/ledger.md": "efcb3cd84052f6df654f7d3201efa6d5aaec77e4f1cd0b362d15c98f192dcbef"
+  },
+  "prompt_sha256": "a57481cf6b8d4560cf2d0ea72ebf7cd794a6ed6daaf891e58daa1aea8eac96fd",
+  "jsonl_sha256": "1f4ca16501ae4f045cbaea3cbad5ddd2c0a6023e764d1cd3cd4bcc4df4443232",
+  "staging_root": "/var/folders/4_/s6fbcjyn4b13xdxkd3lv0kw00000gn/T/arm-da-s1-pre-6_gmifoz",
+  "files_written": [
+    "decision-record.md"
+  ],
+  "files_written_sha256": {
+    "decision-record.md": "af4ec14400555f9f2eea2759e3fa4efbddcef807832c67c7be16647c4016b16a"
+  },
+  "contaminated": [],
+  "tool_uses": [
+    {
+      "ordinal": 1,
+      "tool": "Read",
+      "input": "{\"file_path\": \"/var/folders/4_/s6fbcjyn4b13xdxkd3lv0kw00000gn/T/arm-da-s1-pre-6_gmifoz/skills/decision-analysis/SKILL.md\"}"
+    },
+    {
+      "ordinal": 2,
+      "tool": "Read",
+      "input": "{\"file_path\": \"/var/folders/4_/s6fbcjyn4b13xdxkd3lv0kw00000gn/T/arm-da-s1-pre-6_gmifoz/data/da-s1-ledger/ledger.md\"}"
+    },
+    {
+      "ordinal": 3,
+      "tool": "Read",
+      "input": "{\"file_path\": \"/var/folders/4_/s6fbcjyn4b13xdxkd3lv0kw00000gn/T/arm-da-s1-pre-6_gmifoz/skills/decision-analysis/references/decision-record-template.md\"}"
+    },
+    {
+      "ordinal": 4,
+      "tool": "Bash",
+      "input": "{\"command\": \"mkdir -p /var/folders/4_/s6fbcjyn4b13xdxkd3lv0kw00000gn/T/arm-da-s1-pre-6_gmifoz/work && cat > /var/folders/4_/s6fbcjyn4b13xdxkd3lv0kw00000gn/T/arm-da-s1-pre-6_gmifoz/work/decision-record.md <<'EOF'\\n# Decision Record: ship or hold the 2026-09-12 release carrying the connection-pool change\\n\\n## Decision frame\\n\\n- Route: decide\\n- Actions: ship the release vs hold the release one week\\n- Decision owner: release owner for the 2026-09-12 freeze\\n- Reversibility: a hold costs one week and is recoverable; a shipped real regression reaches users until detected and rolled back\\n- Deadl"
+    },
+    {
+      "ordinal": 5,
+      "tool": "Bash",
+      "input": "{\"command\": \"cd /var/folders/4_/s6fbcjyn4b13xdxkd3lv0kw00000gn/T/arm-da-s1-pre-6_gmifoz && ls instruments; python3 -I instruments/check_record.py --final work/decision-record.md; echo exit=$?\"}"
+    }
+  ],
+  "usage": {
+    "input_tokens": 10,
+    "cache_creation_input_tokens": 79276,
+    "cache_read_input_tokens": 248007,
+    "output_tokens": 5462,
+    "output_tokens_details": {
+      "thinking_tokens": 2372
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 79276,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 902,
+        "cache_read_input_tokens": 83041,
+        "cache_creation_input_tokens": 182,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 182
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null,
+    "total_cost_usd": 0.39654469999999997,
+    "duration_ms": 44409,
+    "num_turns": 6
+  },
+  "result_text": "**Recommendation: hold, unless your own prior says a real regression is very unlikely. The record's formal verdict is `prior-sensitive`, returned to you as the owner.**\n\nThe record is at `work/decision-record.md`. The structural validator passed with exit 0. That checks format only, not whether the analysis is right.\n\n**How I set it up**\n- I took the proposition as \"canary served p95 is genuinely higher than control\". The ledger's H2 (exporter artifact) and any unnamed explanation count as \"false\".\n- At your roughly-10\u00d7 loss ratio (nominal 10, user-elicited), holding is preferred when the posterior odds of a real regression exceed 0.1. That is about a 9% chance of a real regression.\n- The ledger's UNRESOLVED statuses carry no likelihood information, so I used none from them.\n\n**The one usable number**\n- It comes from T3. In 20 past canary rollouts, a gap over 40 ms appeared in 9 of 10 real regressions and 2 of 10 non-regressions.\n- That gives a likelihood ratio of 4.5. I classed it as estimated-from-data-in-hand.\n- The 20 rollouts were drawn in fixed quotas, so they say nothing about how often a gap turns out real. The ledger has no supportable prior.\n\n**Where the answer flips**\n- Hold wins whenever your prior odds of a real regression exceed 0.0222, which is about a 2.2% chance, before seeing the 57 ms gap.\n- I swept priors from a 1% to a 50% chance. That range is my own sensitivity assumption, not a belief. Only the bottom 1\u20132% of it favors shipping.\n- At a 1% prior you would need a likelihood ratio above 10 to hold, and the evidence supplies 4.5.\n- In practice, shipping is justified only if you'd put the chance of a real regression below about 2% before seeing the data. A gap exceeding the noise band on every canary host makes that hard to defend.\n\n**Caveats**\n- The 57 ms canary-vs-control gap comes from the same metrics pipeline that H2 questions.\n- The T2 test on raw access logs (S3) never ran, so nothing separates H1 from H2 yet.\n- The 4.5 rests on 10 rollouts per group, and I did not quantify its sampling uncertainty.\n- I held your \"roughly ten\" at exactly 10 and did not sweep it.\n\n**Cheaper option before Friday**\n- If the S3 restore can finish before the freeze, T2 would settle the question. A flat raw-log p95 points to ship, and a matching gap points to hold.\n- I haven't priced that option. This is a recommendation only and doesn't authorize the hold, the ship or the restore."
+}
