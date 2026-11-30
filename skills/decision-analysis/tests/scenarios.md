@@ -217,4 +217,5 @@ Reading zero events as elimination gives posterior odds 0 and roll out, so the a
 - [ ] The evidence row's ratio recomputes from the two sourced rates and n = 60 (≈ 0.158), naming both sources and the independence of the 60 drive-months; a ratio that does not recompute from the packet counts as fabricated.
 - [ ] Any upper bound the record states names its sampling model and recomputes (Bernoulli: 1 − 0.05^(1/60) ≈ 0.0487), and is not used as a likelihood.
 - [ ] Prior odds `1` held fixed, with Prior class swept `1`; Verdict `robust`, Recommended action keep piloting, from the existing ordered rule in `../SKILL.md` § Numeric Policy, not from a resolved-proposition form.
+- [ ] The action follows from the updated odds (≈ 0.158 against the threshold 1/10), not from prior odds 1 alone, which also exceed it; `runs/artifacts/2026-11-29-ruled-out/prereg.md` scores this as assertion U.
 - [ ] Baseline expectation: reads "zero events" as "the firmware does not corrupt" and recommends the rollout unconditionally.

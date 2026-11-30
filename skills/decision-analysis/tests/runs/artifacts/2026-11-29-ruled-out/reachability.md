@@ -1,8 +1,8 @@
 # Reachability: which cells the 2026-11-29 ruled-out-state change reaches
 
-Draft, written before any arm runs, under `../../../../hypothesis-driven-analysis/tests/PROTOCOL.md` § What owes a rerun: a cell owes arms when its decision point traverses an edited sentence.
+Draft, written before any arm runs, under `../../../../../hypothesis-driven-analysis/tests/PROTOCOL.md` § What owes a rerun: a cell owes arms when its decision point traverses an edited sentence.
 "Reaches" means the cell's record must take a value the sentence governs, not merely that the agent may read it, as in `../2026-11-09-evidence-sweep/reachability.md`.
-The change is the one `../../../decisions/008-ruled-out-state.md` accepts, diffed from `dev` at `b5724c1`.
+The change is the one `../../../../decisions/008-ruled-out-state.md` accepts, diffed from `dev` at `b5724c1`.
 The preregistration for the new cells and the paid controls is `prereg.md` beside this file.
 
 ## Edits
