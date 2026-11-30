@@ -188,7 +188,9 @@ Scorer: to be named in the run record on its `Scorer:` line, per PROTOCOL § Who
 
 The DA-S13 canary passed G, P, and B, and failed R on K2 alone: `check_decision.py` rejects `Claim class: predictive`, which is outside the closed set `causal`, `data-artifact`, `descriptive`, and the same checker at `b5724c1` rejects the same record.
 The claim-class vocabulary predates this change, so an R failure of that kind does not measure the change, and row 6b would otherwise read it as a record-shape failure of the new text.
-From here on, a new cell's R failure on K1 or K2 is first run through the same checker at `b5724c1` on the same record, as § Canaries already does for the controls.
-A failure that the `b5724c1` checker also rejects, on a rule that the diff from `b5724c1` to `13874f6` does not touch, is recorded per arm as a **pre-existing record defect**, reported with counts, and does not count toward `r`.
-Every other R failure counts toward `r` as frozen, including any on V or D, and any K1 or K2 failure on a rule the diff touches.
+The exemption is closed and per diagnostic: the one exempt diagnostic is K2's `Claim class value 'predictive' is not in the closed set ['causal', 'data-artifact', 'descriptive']`, and only when `check_decision.py` at both `b5724c1` and `13874f6` emits that identical line on the same record.
+That diagnostic is recorded per arm as a **pre-existing record defect** and is removed from the arm's R result; the arm still counts toward `r` if any other R failure remains, including any other K2 diagnostic, any K1 failure, and any V or D failure.
+Rejection of a record by the `b5724c1` checker for any other reason exempts nothing, since that checker also rejects every valid `resolved` record.
+The run record reports raw `r` beside adjusted `r` for each new cell, so the amendment's effect on the disposition is visible.
+(Narrowed after review: the first draft exempted any failure on a rule the diff does not touch, which left the scorer discretion.)
 Nothing else in the preregistration changes; this amendment was written before any scored arm ran, and its review is recorded in the run record.
