@@ -39,9 +39,11 @@ The preregistration for the new cells and the paid controls is `prereg.md` besid
 | DA-S3 | decide; missing losses | as DA-S1 | **yes**: unpaid debt |
 | DA-S8 | decide; both sensitivities fire | as DA-S1 | **yes**: unpaid debt |
 | DA-S10 | decide; four-cell loss matrix | as DA-S1 | **yes**: unpaid debt |
-| DA-S2, DA-S4 | decide, no fixture generated | — | no arm can run; not owed until a fixture exists |
+| DA-S2 | decide; an unsourceable ratio is quarantined, and the verdict comes from the closed set | as DA-S1 | **yes**: owed, blocked; no arm can run until `da-s2-ledger` is generated |
+| DA-S4 | decide or refused; no posterior over a causal claim, which a reframed record may still decide over | N10 (no structural exclusion, so no causal wording is licensed), D2 if it decides, K | **yes**: owed, blocked; no arm can run until `da-s4-campaign` is generated |
 | DA-S5, DA-S7, DA-S11 | voi | none: N1 adds only resolved-record slots, and no voi decision point reads the verdict set | no |
 | DA-S6 | not hosted | none: R1 is conditional on evidence that rules a state out, which the cell has none of | no |
 
 Why DA-S1 and DA-S9 are the paid controls: DA-S1 is the catalog's clean decide cell, and DA-S9 is the most recent cell whose verdict comes from a range under the ordered rule, so together they cover a point-evidence and a range-evidence record that must not become `resolved`.
 DA-S1x, DA-S3, DA-S8, and DA-S10 reach the same sentences the same way; paying for them buys nothing the two controls do not, at n=1.
+DA-S2 and DA-S4 are owed on the same rule, since a missing fixture blocks a measurement and does not cancel it; they are carried as debt in `prereg.md` row 11.
