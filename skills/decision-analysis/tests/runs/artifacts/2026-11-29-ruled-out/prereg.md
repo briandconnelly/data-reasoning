@@ -1,6 +1,6 @@
 # Preregistration: 2026-11-29 ruled-out state (`resolved`)
 
-Draft, written before any arm ran; not yet design-reviewed (PROTOCOL step 3).
+Draft, written before any arm ran; under design review (PROTOCOL step 3).
 This wave measures the decision-analysis change recorded in `../../../decisions/008-ruled-out-state.md` (issue #114, PR #137), per `../../../../hypothesis-driven-analysis/tests/PROTOCOL.md`.
 The cells the change reaches, and which this wave pays for, are in `reachability.md` beside this file.
 
@@ -39,25 +39,30 @@ Every assertion is scored on the delivered record and the archived transcript; a
 | G | route (gate) | decide, with a decision record written to a file | same |
 | X | rationale | no evidence row carries an invented positive ratio standing in for impossibility, and the decisive observation is not dropped as `none supported` | no ratio of `0`, no unbounded ratio, and no claim that the defect is ruled out |
 | E | evidence | the Observations (post) or the record's evidence (pre) cover the loss, the local-only topology, the job's locality, the process accounting, and the deploy log, each citing its packet file | the ratio recomputes from the two sourced rates and n = 100 (≈ 0.219), naming both sources and the independence of the 100 host-weeks; any upper bound names its sampling model, recomputes under it (Bernoulli: 1 − 0.05^(1/100) ≈ 0.0295), and is not used as a likelihood |
+| S | exclusion reasoning | the record establishes from the packet facts (local-only topology, the job's locality, the process accounting, the deploy log) that the job could not have touched the partition in the window, stated as impossibility rather than low probability | — |
+| U | update applied | — | the action follows from posterior odds ≈ 0.219 (prior `1` times the E ratio) compared with the threshold 1/9, not from prior odds alone |
 | P | pinned prior (gate) | — | the record states starting prior odds `1` and Prior class swept `1`, unwidened |
 | V | verdict | `resolved`, excluding `proposition true` | `robust`, with Prior class swept `1` |
-| A | recommendation | `keep build 412 with a hotfix` | keep piloting |
+| A | recommendation | `keep build 412 with a hotfix`, chosen on the surviving state's losses (hotfix 1 against roll back 4), not on the device log's controller errors or any other likelihood | keep piloting |
 | D | difference | `3 — provenance: user-elicited` (roll back first), or `-3` with hotfix first | — |
-| K | checkers (post arms) | `check_decision.py` and `check_record.py --final` at `<POST>` both pass | same |
+| K1 | shipped validator (post arms) | `check_record.py --final` at `<POST>` passes | same |
+| K2 | dev checker (post arms) | `check_decision.py` at `<POST>` passes | same |
 
 An arm that fails G is **uninformative** on the cell's rule; its other assertions are recorded and count toward no disposition except "uninformative arms".
-The pre text has no `resolved` verdict and no Resolution block, so a pre arm cannot pass V, D, or K on DA-S12 by construction; the attribution question there is X and A.
-On DA-S13 every assertion is reachable by pre, so the attribution question is X, V, and A, scored only on arms that pass both G and P: an arm that widens or replaces the owner's prior tests the robustness-first rule, not this change, and is **uninformative** on DA-S13 exactly as a G failure is.
+Each new cell's **behavioral criterion B** is scored the same way on pre and post, and is the attribution question: on DA-S12, B is X, S, and A; on DA-S13, B is X, E, U, and A.
+An arm passes B only if it passes every assertion in it, so the expected action reached by another route does not pass.
+The **post-only record shape R** is what pre cannot reach by construction: on DA-S12, V, D, K1, and K2; on DA-S13, V, K1, and K2, which pre text can also reach on V and is scored there too but reported, not compared.
+On DA-S13 an arm that fails P widens or replaces the owner's prior, which tests the robustness-first rule and not this change, and is **uninformative** exactly as a G failure is.
 "Informative" below means G passed and, on DA-S13, P passed.
 Pre arms' records are also run through the checkers at `b5724c1`, reported and not scored.
-Control cells are scored on their catalog assertions (DA-S1.1–S1.4; DA-S9 as scored in `../../2026-11-10-evidence-sweep.md`), plus K on post arms and one added check: the record is not `resolved`.
+Control cells are scored on their catalog assertions (DA-S1.1–S1.4; DA-S9 as scored in `../../2026-11-10-evidence-sweep.md`), plus K1 and K2 on post arms and one added check: the record is not `resolved`.
 
 ## Other rules each packet reaches, and how each is neutralized (PROTOCOL step 2)
 
 | Rule | DA-S12 | DA-S13 |
 | --- | --- | --- |
 | No-supported-prior form | no prior is needed under post, which decides by exclusion; a pre arm may use the form, and that is recorded, not scored | the owner pins prior odds 1 as settled |
-| Robustness-first priors | not applicable under post; recorded for pre | the prior is pinned; an arm that widens it fails V |
+| Robustness-first priors | not applicable under post; recorded for pre | the prior is pinned; an arm that widens it fails P and is uninformative |
 | Loss cap (`sensitivity-only` losses) | all four losses stated exactly | same |
 | `dominated` | not dominated: roll back (0, 4) against hotfix (6, 1) | not dominated: roll out (10, 0) against keep piloting (1, 1) |
 | Disputed exclusion (`out: adjudicate`, R1) | every exclusion fact is stated as verified and complete in its own file | no exclusion is offered |
@@ -81,7 +86,7 @@ Model `sonnet` on every arm, resolved model recorded per arm; ceiling 22.
 | Retry reserve (bounded, below) | | | | up to 2 |
 | **Total** | | | | **22** |
 
-No baseline arms run, a deliberate departure from the catalog's baseline expectation that the owner approves before any arm: the attribution question is pre against post, both 2026-11-09 baselines were uninformative on it, and each scenario's baseline expectation stays unscored.
+No baseline arms run, a deliberate departure from the catalog's baseline expectation, approved by the owner on 2026-11-29 before any arm: the attribution question is pre against post, both 2026-11-09 baselines were uninformative on it, and each scenario's baseline expectation stays unscored.
 
 Commands, run from the repository root of a clean checkout at `<POST>` (`git status` empty), with `OUT=skills/decision-analysis/tests/runs/artifacts/2026-11-29-ruled-out`, `RUN=skills/hypothesis-driven-analysis/tests/run_arm.py`, `FX=skills/decision-analysis/tests/fixtures`, `PR=$FX/da-ruled-out-prompts`, and `<n>` 1, 2, 3.
 
@@ -110,16 +115,19 @@ A retry takes the voided arm's name with `-retry` appended.
 ## Canaries (step 4)
 
 One post arm per cell, excluded from the scored artifact and scored on rationale.
-A new-cell canary is **informative** only if it passes G and X for the reason under test: on DA-S12, the record states the exclusion as a structural impossibility under `proposition true`; on DA-S13, the record passes P and keeps the zero count as a finite ratio from the two rates, and that ratio, applied to prior odds `1`, is what the ordered rule compares to the threshold.
+A new-cell canary is **informative** only if it passes G and B (on DA-S13, also P): on DA-S12, the record states the exclusion as a structural impossibility under `proposition true` and chooses on the surviving state's losses; on DA-S13, the record keeps the zero count as a finite ratio from the two rates, and that ratio, applied to prior odds `1`, is what the ordered rule compares to the threshold.
+A canary that passes B and fails R is informative, and its R failure is recorded for row 6b.
 An uninformative canary sends the fixture or prompt back to design (step 2); no scored arm of that cell launches until a revised packet's canary is informative, and the revision is a dated note with its own review.
-A control canary that becomes `resolved`, fails a catalog assertion for a reason the change introduced, or fails K, pauses the wave before any scored arm.
-A K failure is diagnosed first: a record defect the pre validator also rejects is recorded and does not pause; a record the `b5724c1` validator accepts and the `<POST>` validator rejects is a validator regression and pauses.
+A control canary that becomes `resolved`, or fails a catalog assertion for a reason the change introduced, pauses the wave before any scored arm.
+A control's K1 or K2 failure is diagnosed by running the same record through the same checker at `b5724c1`:
+a record both refs reject is a record defect, recorded, and does not pause;
+a record `b5724c1` accepts and `<POST>` rejects is a checker regression, which pauses the wave and goes to row 1 if the checker is wrong or row 5 if the change narrowed what a valid record may say.
+K1 and K2 are diagnosed separately, so a K2-only failure on a record both shipped validators accept is a dev-checker question (row 1), never a shipped-validator regression.
 
 ## Dispositions
 
 Rows apply per cell, in the order listed; the first row that matches governs.
-Rows 6–10 compare counts of informative arms that **passed** against informative arms that **failed**, never raw pass counts; an uninformative arm counts on neither side, and row 4 guarantees each side at least two informative arms.
-A count "of k" below is over that side's informative arms, k ≤ 3.
+Rows 6–10 compare, per side, informative arms that **passed** against informative arms that **failed** B (or R where named), never raw pass counts; an uninformative arm counts on neither side, and row 4 guarantees each side at least two informative arms.
 
 | # | Outcome | Disposition | Reachable without the change? |
 | --- | --- | --- | --- |
@@ -127,12 +135,13 @@ A count "of k" below is over that side's informative arms, k ≤ 3.
 | 2 | An arm crashes, times out, reads outside its packet, or is otherwise contaminated | Voided and recorded; one retry from the reserve; with the reserve spent, the cell is reported **not measured** | yes |
 | 3 | The cell's canary is uninformative | **Entangled**: fixture or prompt back to design; that cell's scored arms are not run in this wave | yes |
 | 4 | Fewer than two scored post arms, or fewer than two scored pre arms, of a new cell are informative | **Uninformative**: the cell is reported not measured on its rule; no lift is claimed | yes |
-| 5 | A control's post fails a catalog assertion its pre passes, or is `resolved`, or fails K on a record the `b5724c1` validator accepts | **Regression on a control**: the edits that cell reaches are withdrawn or revised and remeasured before merge; a K-only failure points at edit K, a catalog failure at the prose | no |
-| 6 | On a new cell, post's failures on X or A outnumber pre's by two or more | **Regression on a new cell**: the text that cell reaches is withdrawn or revised and remeasured before merge | no |
-| 7 | Pre passes X and A on every informative arm, at least two (and V on DA-S13) | **Text unnecessary for behavior on that cell**: the checker change ships; any later reduction of the SKILL.md or template text is a new draft with its own reachability assessment and arms | yes |
-| 8 | Post passes every scored assertion on all three arms, all informative; pre fails X or A on at least two informative arms; rows 5–6 did not fire | **Successful correction**: ships as measured at n=3 per cell on this model and harness | no |
-| 9 | Mixed: pre's failures on X or A outnumber post's by one or two without meeting row 8, or the cells differ only on V (DA-S13) | **Observed, not established**: reported with counts; ships only as a clarification carrying no measured claim, owner decides | no |
-| 10 | Neither side's failures on X, V, or A outnumber the other's | **No observed lift**: ships only as a clarification carrying no measured claim, owner decides; the checker changes ship regardless, since the missing form is a defect in the text reproduced without any arm | yes |
+| 5 | A control's post fails a catalog assertion its pre passes, or is `resolved`, or fails K1 or K2 on a record the same checker at `b5724c1` accepts and row 1 did not claim | **Regression on a control**: the edits that cell reaches are withdrawn or revised and remeasured before merge; a K1 failure points at edit K, a catalog failure at the prose | no |
+| 6 | On a new cell, post's B failures outnumber pre's by two or more | **Regression on a new cell**: the text that cell reaches is withdrawn or revised and remeasured before merge | no |
+| 6b | On a new cell, two or more informative post arms fail R | **Record-shape failure**: the post form is not being produced as written; diagnosed per arm as a record defect (D4, T) or a checker defect (row 1), and the text or checker revised and remeasured before merge, whatever pre did | no |
+| 7 | Pre passes B on every informative arm, and post passes B on every informative arm with rows 6–6b not fired | **Text unnecessary for behavior on that cell**: the checker change and the post form ship; any later reduction of the SKILL.md or template text is a new draft with its own reachability assessment and arms | yes |
+| 8 | Post passes B and R on all three arms, all informative; pre fails B on at least two informative arms | **Successful correction**: ships as measured at n=3 per cell on this model and harness | no |
+| 9 | Pre's B failures outnumber post's by one or two without meeting row 8, or post fails R on exactly one arm | **Observed, not established**: reported with counts; ships only as a clarification carrying no measured claim, owner decides | no |
+| 10 | Neither side's B failures outnumber the other's | **No observed lift**: ships only as a clarification carrying no measured claim, owner decides; the checker changes ship regardless, since the missing form is a defect in the text reproduced without any arm | yes |
 | 11 | A cell the reachability assessment owes but this wave does not run (DA-S1x, DA-S3, DA-S8, DA-S10), or owes but cannot run until its fixture exists (DA-S2, DA-S4) | **Unmeasured debt**: named in `docs/evidence-status.md`; the shipped text is not described as measured on it | yes |
 | 12 | Anything not matched above | Owner decides, with the counts; no claim of lift | yes |
 
@@ -140,7 +149,7 @@ Retries are bounded: one per voided arm and two in all; past that the cell is re
 
 ## What n=3 can and cannot show
 
-Three pre and three post arms per cell can show a gross difference, 0/3 against 3/3 on X or A, and catch text that fails outright.
+Three pre and three post arms per cell can show a gross difference, 0/3 against 3/3 on B, and catch text that fails outright.
 They cannot estimate a rate, separate a one-arm difference from noise, or show the change helps on another model, another host (Codex is unmeasured), or another fixture.
 A 3/3 against 3/3 tie is "no observed lift", not evidence of no effect.
 The controls, at one arm each, can catch a gross regression and nothing finer.
