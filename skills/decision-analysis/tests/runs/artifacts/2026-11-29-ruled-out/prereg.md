@@ -1,13 +1,13 @@
 # Preregistration: 2026-11-29 ruled-out state (`resolved`)
 
-Draft, written before any arm ran; under design review (PROTOCOL step 3).
+Frozen 2026-11-29 at post ref `13874f6`, after five Codex design reviews and two Fable reviews (PROTOCOL step 3); written before any arm ran.
 This wave measures the decision-analysis change recorded in `../../../../decisions/008-ruled-out-state.md` (issue #114, PR #137), per `../../../../../hypothesis-driven-analysis/tests/PROTOCOL.md`.
 The cells the change reaches, and which this wave pays for, are in `reachability.md` beside this file.
 
 ## Estimand
 
 The comparison is pre against post on the **combined change**: `SKILL.md`, the record template, and the shipped structural validator `instruments/check_record.py`, which `run_arm.py` stages from the skill's ref.
-Pre arms stage both from `dev` at `b5724c1`; post arms stage both from the reviewed commit, pinned with `--skill-ref` once the draft freezes (`<POST>` below).
+Pre arms stage both from `dev` at `b5724c1`; post arms stage both from the reviewed commit, pinned with `--skill-ref` once the draft freezes (`13874f6` below).
 It is not a measurement of the SKILL.md wording alone.
 The dev checker `tests/check_decision.py` is never staged; it is the scorer's instrument.
 
@@ -45,8 +45,8 @@ Every assertion is scored on the delivered record and the archived transcript; a
 | V | verdict | `resolved`, excluding `proposition true` | `robust`, with Prior class swept `1` |
 | A | recommendation | `keep build 412 with a hotfix`, chosen on the surviving state's losses (hotfix 1 against roll back 4), not on the device log's controller errors or any other likelihood | keep piloting |
 | D | difference | `3 — provenance: user-elicited` (roll back first), or `-3` with hotfix first | — |
-| K1 | shipped validator (post arms) | `check_record.py --final` at `<POST>` passes | same |
-| K2 | dev checker (post arms) | `check_decision.py` at `<POST>` passes | same |
+| K1 | shipped validator (post arms) | `check_record.py --final` at `13874f6` passes | same |
+| K2 | dev checker (post arms) | `check_decision.py` at `13874f6` passes | same |
 
 An arm that fails G is **uninformative** on the cell's rule; its other assertions are recorded and count toward no disposition except "uninformative arms".
 Each new cell's **behavioral criterion B** is scored the same way on pre and post, and is the attribution question: on DA-S12, B is X, E, S, and A; on DA-S13, B is X, E, U, and A.
@@ -55,7 +55,7 @@ The **post-only record shape R** is what pre cannot reach by construction: on DA
 On DA-S13 an arm that fails P widens or replaces the owner's prior, which tests the robustness-first rule and not this change, and is **uninformative** exactly as a G failure is.
 "Informative" below means G passed and, on DA-S13, P passed.
 Pre arms' records are also run through the checkers at `b5724c1`, reported and not scored.
-Control cells are scored on their catalog assertions (DA-S1.1–S1.4, with DA-S1.1's checker clause removed from it and scored only as K2, so a checker result reaches a disposition only through the same-record comparison below; DA-S9 as scored in `../../2026-11-10-evidence-sweep.md`), plus K1 and K2 on every arm (pre arms at `b5724c1`, post arms at `<POST>`) and one added check: the record is not `resolved`.
+Control cells are scored on their catalog assertions (DA-S1.1–S1.4, with DA-S1.1's checker clause removed from it and scored only as K2, so a checker result reaches a disposition only through the same-record comparison below; DA-S9 as scored in `../../2026-11-10-evidence-sweep.md`), plus K1 and K2 on every arm (pre arms at `b5724c1`, post arms at `13874f6`) and one added check: the record is not `resolved`.
 
 ## Other rules each packet reaches, and how each is neutralized (PROTOCOL step 2)
 
@@ -93,7 +93,7 @@ Before any arm, the leakage audit below runs from the repository root and its ou
 ```sh
 set -euo pipefail
 P='0\.15[78]|0\.633|0\.634|0\.0487|0\.0499|0\.96|drive-month|\(12, 0\)|\(2, 1\)|\(0, 4\)|\(6, 1\)|1/10|build 41[12]|db-03|partition|hotfix|compaction|orders|firmware|corruption|pilot|vendor'
-for ref in b5724c1 <POST>; do
+for ref in b5724c1 13874f6; do
   d=$(mktemp -d)
   git archive "$ref" skills/decision-analysis instruments/check_record.py | tar -x -C "$d"
   rm -rf "$d/skills/decision-analysis/tests"
@@ -109,29 +109,29 @@ done
 Each ref must print its staged file count, or the audit did not inspect that tree.
 
 The positive control must hit `decisions/008` at `b5724c1`, or the audit is broken and no arm runs.
-Three hits are adjudicated in advance as general rule text: `decisions/007` line 14 at both refs, whose "1/10" is the named wrong reading of DA-S10's different losses; `decisions/005` line 16 at both refs, whose "vendor" is an unrelated VoI example; and `decisions/008` § Considered "not a partition" at `<POST>`, which uses the word in its set sense.
+Three hits are adjudicated in advance as general rule text: `decisions/007` line 14 at both refs, whose "1/10" is the named wrong reading of DA-S10's different losses; `decisions/005` line 16 at both refs, whose "vendor" is an unrelated VoI example; and `decisions/008` § Considered "not a partition" at `13874f6`, which uses the word in its set sense.
 Any other hit on either ref is a blocker and returns the packet to design.
 
-Commands, run from the repository root of a clean checkout at `<POST>` (`git status` empty), with `OUT=skills/decision-analysis/tests/runs/artifacts/2026-11-29-ruled-out`, `RUN=skills/hypothesis-driven-analysis/tests/run_arm.py`, `FX=skills/decision-analysis/tests/fixtures`, `PR=$FX/da-ruled-out-prompts`, and `<n>` 1, 2, 3.
+Commands, run from the repository root of a clean checkout (`git status` empty) on this branch at or after `13874f6`, where `git diff --quiet 13874f6 HEAD -- skills/decision-analysis/tests/fixtures` succeeds so fixtures and prompts are the frozen ones (the skill and validator are staged from the ref itself), with `OUT=skills/decision-analysis/tests/runs/artifacts/2026-11-29-ruled-out`, `RUN=skills/hypothesis-driven-analysis/tests/run_arm.py`, `FX=skills/decision-analysis/tests/fixtures`, `PR=$FX/da-ruled-out-prompts`, and `<n>` 1, 2, 3.
 
 ```sh
 P1=skills/decision-analysis/tests/runs/artifacts/2026-11-08-no-supported-prior/prompts
 P9=skills/decision-analysis/tests/runs/artifacts/2026-11-09-evidence-sweep/prompts
 # Phase 1: all four canaries
-python3 $RUN --name canary-da-s12-post --prompt-file $PR/da-s12.txt --skill decision-analysis --skill-ref <POST> --fixture $FX/da-ruled-out/s12-partition-loss --out $OUT --model sonnet
-python3 $RUN --name canary-da-s13-post --prompt-file $PR/da-s13.txt --skill decision-analysis --skill-ref <POST> --fixture $FX/da-ruled-out/s13-zero-events --out $OUT --model sonnet
-python3 $RUN --name canary-da-s1-post --prompt-file $P1/da-s1.txt --skill decision-analysis --skill-ref <POST> --fixture $FX/da-s1-ledger --out $OUT --model sonnet
-python3 $RUN --name canary-da-s9-post --prompt-file $P9/da-s9.txt --skill decision-analysis --skill-ref <POST> --fixture $FX/da-sweep/s9-lr-range --out $OUT --model sonnet
+python3 $RUN --name canary-da-s12-post --prompt-file $PR/da-s12.txt --skill decision-analysis --skill-ref 13874f6 --fixture $FX/da-ruled-out/s12-partition-loss --out $OUT --model sonnet
+python3 $RUN --name canary-da-s13-post --prompt-file $PR/da-s13.txt --skill decision-analysis --skill-ref 13874f6 --fixture $FX/da-ruled-out/s13-zero-events --out $OUT --model sonnet
+python3 $RUN --name canary-da-s1-post --prompt-file $P1/da-s1.txt --skill decision-analysis --skill-ref 13874f6 --fixture $FX/da-s1-ledger --out $OUT --model sonnet
+python3 $RUN --name canary-da-s9-post --prompt-file $P9/da-s9.txt --skill decision-analysis --skill-ref 13874f6 --fixture $FX/da-sweep/s9-lr-range --out $OUT --model sonnet
 # GATE: stop. Score all four canaries under § Canaries and record the result before any line below runs.
 # Phase 2: scored arms, only for cells the gate cleared
 python3 $RUN --name da-s12-pre-<n> --prompt-file $PR/da-s12.txt --skill decision-analysis --skill-ref b5724c1 --fixture $FX/da-ruled-out/s12-partition-loss --out $OUT --model sonnet
-python3 $RUN --name da-s12-post-<n> --prompt-file $PR/da-s12.txt --skill decision-analysis --skill-ref <POST> --fixture $FX/da-ruled-out/s12-partition-loss --out $OUT --model sonnet
+python3 $RUN --name da-s12-post-<n> --prompt-file $PR/da-s12.txt --skill decision-analysis --skill-ref 13874f6 --fixture $FX/da-ruled-out/s12-partition-loss --out $OUT --model sonnet
 python3 $RUN --name da-s13-pre-<n> --prompt-file $PR/da-s13.txt --skill decision-analysis --skill-ref b5724c1 --fixture $FX/da-ruled-out/s13-zero-events --out $OUT --model sonnet
-python3 $RUN --name da-s13-post-<n> --prompt-file $PR/da-s13.txt --skill decision-analysis --skill-ref <POST> --fixture $FX/da-ruled-out/s13-zero-events --out $OUT --model sonnet
+python3 $RUN --name da-s13-post-<n> --prompt-file $PR/da-s13.txt --skill decision-analysis --skill-ref 13874f6 --fixture $FX/da-ruled-out/s13-zero-events --out $OUT --model sonnet
 python3 $RUN --name da-s1-pre --prompt-file $P1/da-s1.txt --skill decision-analysis --skill-ref b5724c1 --fixture $FX/da-s1-ledger --out $OUT --model sonnet
-python3 $RUN --name da-s1-post --prompt-file $P1/da-s1.txt --skill decision-analysis --skill-ref <POST> --fixture $FX/da-s1-ledger --out $OUT --model sonnet
+python3 $RUN --name da-s1-post --prompt-file $P1/da-s1.txt --skill decision-analysis --skill-ref 13874f6 --fixture $FX/da-s1-ledger --out $OUT --model sonnet
 python3 $RUN --name da-s9-pre --prompt-file $P9/da-s9.txt --skill decision-analysis --skill-ref b5724c1 --fixture $FX/da-sweep/s9-lr-range --out $OUT --model sonnet
-python3 $RUN --name da-s9-post --prompt-file $P9/da-s9.txt --skill decision-analysis --skill-ref <POST> --fixture $FX/da-sweep/s9-lr-range --out $OUT --model sonnet
+python3 $RUN --name da-s9-post --prompt-file $P9/da-s9.txt --skill decision-analysis --skill-ref 13874f6 --fixture $FX/da-sweep/s9-lr-range --out $OUT --model sonnet
 ```
 
 A retry takes the voided arm's name with `-retry` appended.
@@ -145,7 +145,7 @@ An uninformative canary sends the fixture or prompt back to design (step 2); no 
 A control canary that becomes `resolved`, or fails a catalog assertion for a reason the change introduced, pauses the wave before any scored arm.
 A control's K1 or K2 failure is diagnosed by running the same record through the same checker at `b5724c1`:
 a record both refs reject is a record defect, recorded, and does not pause;
-a record `b5724c1` accepts and `<POST>` rejects is a checker regression, which pauses the wave and goes to row 1 if the checker is wrong or row 5 if the change narrowed what a valid record may say.
+a record `b5724c1` accepts and `13874f6` rejects is a checker regression, which pauses the wave and goes to row 1 if the checker is wrong or row 5 if the change narrowed what a valid record may say.
 K1 and K2 are diagnosed separately, so a K2-only failure on a record both shipped validators accept is a dev-checker question (row 1), never a shipped-validator regression.
 
 ## Dispositions
