@@ -138,7 +138,7 @@ Every report gives each side's passes, failures, and uninformative arms.
 | 3 | The cell's canary is uninformative | **Entangled**: fixture or prompt back to design; that cell's scored arms are not run in this wave | yes |
 | 4 | Fewer than two scored post arms, or fewer than two scored pre arms, of a new cell are informative | **Uninformative**: the cell is reported not measured on its rule; no lift is claimed | yes |
 | 5 | A control's post fails a catalog assertion its pre passes, or is `resolved`, or fails K1 or K2 on a record the same checker at `b5724c1` accepts and row 1 did not claim | **Regression on a control**: the edits that cell reaches are withdrawn or revised and remeasured before merge; a K1 failure points at edit K, a catalog failure at the prose | no |
-| 6 | On a new cell, post's B pass rate is at least one half below pre's | **Regression on a new cell**: the text that cell reaches is withdrawn or revised and remeasured before merge | no |
+| 6 | On a new cell, pre's B pass rate minus post's is at least 1/2 (an absolute difference) | **Regression on a new cell**: the text that cell reaches is withdrawn or revised and remeasured before merge | no |
 | 6b | On a new cell, `r` ≥ 2 | **Record-shape failure**: the post form is not being produced as written; diagnosed per arm as a record defect (D4, T) or a checker defect (row 1), and the text or checker revised and remeasured before merge, whatever pre did | no |
 | 7 | Both B pass rates are 1 and `r` = 0 | **Text unnecessary for behavior on that cell**: the checker change and the post form ship; any later reduction of the SKILL.md or template text is a new draft with its own reachability assessment and arms | yes |
 | 8 | Post: all three scored arms informative, B pass rate 1, `r` = 0; pre: B pass rate at most one third | **Successful correction**: ships as measured at n=3 per cell on this model and harness | no |
@@ -153,7 +153,7 @@ Retries are bounded: one per voided arm and two in all; past that the cell is re
 
 Three pre and three post arms per cell can show a gross difference, 0/3 against 3/3 on B, and catch text that fails outright.
 They cannot estimate a rate, separate a one-arm difference from noise, or show the change helps on another model, another host (Codex is unmeasured), or another fixture.
-A 3/3 against 3/3 tie is "no observed lift", not evidence of no effect.
+A 3/3 against 3/3 tie shows no behavioral lift, not evidence of no effect; its disposition depends on `r` (rows 6b, 7, 9).
 The controls, at one arm each, can catch a gross regression and nothing finer.
 
 Scorer: to be named in the run record on its `Scorer:` line, per PROTOCOL § Who scored it; every quote grepped against the archive before citation.
