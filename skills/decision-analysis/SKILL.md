@@ -172,6 +172,7 @@ The block states facts, crossovers, and open questions only; it never prescribes
 
 **Resolution.**
 A `resolved` record uses the template's resolved skeleton: no Evidence and update or Robustness block and no Favored if true, Loss ratio, or Decision threshold, with a Resolution block before Verdict stating the excluded and surviving states, the observations with their sources, the accepted evidence, the structural exclusion and its assumptions, why the evidence is possible under the surviving state, and the surviving-state losses and their difference (§ Numeric Policy).
+The observations are the whole accepted evidence, one row per verified part: the observed event the decision responds to (the loss, failure, or result) is a row with its source, beside the facts that exclude a state.
 When the evidence is impossible under both states, the draft keeps `Surviving state: none` and an unfilled Verdict, and is neither completed nor rewritten to clear a finding.
 The response then gives no recommendation: it states the accepted evidence, why it is impossible under each state, and which exclusion assumptions or binary framing must be wrong, with the draft's path, reports the record not validated with the model-review finding as the expected limitation (§ Record Delivery), and hands the dispute to `hypothesis-driven-analysis`.
 
