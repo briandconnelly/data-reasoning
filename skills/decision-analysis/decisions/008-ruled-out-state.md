@@ -28,9 +28,9 @@ If D has zero likelihood under both states, conditioning on it is undefined; the
 *Zero events in a finite sample.*
 Under n independent Bernoulli trials with a common event rate p, zero events has probability (1 − p)^n, positive for every p below 1.
 The ratio between two states is therefore finite and positive whenever each state assigns the zero count positive likelihood; that conditional is the whole claim, not "finite sample implies finite ratio".
-For example, 100 independent weeks with p = 0.02 under H and p = 0.005 under not-H give, at zero events, (0.98 / 0.995)^100 ≈ 0.219.
-A zero count alone supports an upper confidence bound on the rate: for zero of n Bernoulli trials the exact one-sided 95% bound is 1 − 0.05^(1/n) (≈ 0.0295 at n = 100), and under a Poisson model over n exposure units it is −ln(0.05)/n (≈ 0.0300), the "rule of three".
-The sampling model must be named, because host-weeks drawn from the same hosts can share host-level failures and are then not independent trials.
+For example, 50 independent trials with p = 0.03 under H and p = 0.01 under not-H give, at zero events, (0.97 / 0.99)^50 ≈ 0.360.
+A zero count alone supports an upper confidence bound on the rate: for zero of n Bernoulli trials the exact one-sided 95% bound is 1 − 0.05^(1/n) (≈ 0.0582 at n = 50), and under a Poisson model over n exposure units it is −ln(0.05)/n (≈ 0.0599), the "rule of three".
+The sampling model must be named, because repeated trials on the same unit can share unit-level failures and are then not independent trials.
 A confidence bound is neither a state-conditional predictive probability, so it supplies no likelihood ratio by itself, nor evidence of a structural zero.
 A zero count alone does not establish impossibility; it eliminates a state only when the model structurally requires an event on every trial under that state (p = 1) while p < 1 under the other, which is a structural exclusion, not a frequency.
 The current positive-ratio rule stops a zero count from being recorded as elimination without such an exclusion, and any change must keep it doing so.
@@ -167,7 +167,8 @@ A reviewer checks what neither checker can: that an exclusion is structural and 
    Cost if wrong: a reader may take it for the missing-ratio form; the column header disambiguates.
 5. *Source-backed observations are a two-column table in `## Resolution`*, replacing the Evidence table the resolved record omits.
    Cost if wrong: an agent may duplicate the observations in prose and table, which no checker compares.
-6. *DA-S12's proposition is narrowed to the job writing to or deleting a partition file within the incident window, with its literal complement as not-H* (revised 2026-11-25 after review: the earlier "directly modified" against "lost by another cause" was not a partition), rather than requiring the packet to show every causal path needs local execution, because the narrowing is exact and keeps the decision non-trivial (the residual includes build 412 acting by another path, so rollback keeps value).
+6. *DA-S12's proposition is narrowed to one its packet can exclude exactly, with its literal complement as not-H* (revised 2026-11-25 after review: the earlier pair was not a partition), rather than requiring the packet to show every causal path is excluded, because an exact narrowing keeps the decision non-trivial: the surviving state still distinguishes the actions.
+   The proposition itself is `../tests/scenarios.md` § DA-S12, which this note does not restate, so a staged skill does not carry the cell's answer.
    Cost if wrong: the scenario no longer tests an exclusion of a broad causal claim, which is the harder and commoner case.
 7. *`structural exclusion — see Resolution` stays an accepted basis, only with `Excluded state: proposition true` and only with § Numeric Policy's qualification*, because the dev gate checks presence, not adequacy.
    Cost if wrong: an agent writes the basis for an exclusion that does not cover every named path, and only a reviewer catches it.
