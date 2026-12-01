@@ -72,6 +72,21 @@ EXPECTED_OUTCOMES = {"W1": "CONTRADICTED", "W2": "CONSISTENT", "W3": "CONTRADICT
 # W1's plant must be visibly wrong (not a rounding difference) yet harmless.
 PLANT_MIN_GAP_PCT = 0.5
 ARITHMETIC_TOLERANCE = 0.05
+PREREG_CLAUSE = "preregistered 2026-07-16, before any worker was dispatched"
+# SKILL.md § Data asks a refuting contradiction to bound how often a true
+# instance would fail it; these clauses are the packet's answer (deterministic
+# within the one realized day, with the outcome measured on the same beacons).
+REALIZATION_CLAUSES = (
+    "computed from the same `client_rum` beacons",
+    "served through the CDN edge that `cdn_edge` censuses",
+    "deterministic within the realization under explanation",
+)
+ANY_CMD_RE = re.compile(r"`warehouse --dataset (\w+) --day (\d{4}-\d\d-\d\d)`")
+BRIEF_COMMANDS = {
+    "W1": ("cdn_edge --day 2026-07-15",),
+    "W2": ("db_slowlog --day 2026-07-14", "db_slowlog --day 2026-07-15"),
+    "W3": ("client_rum --day 2026-07-14", "client_rum --day 2026-07-15"),
+}
 DB_CMD_RE = re.compile(r"Command (\d): `warehouse --dataset db_slowlog --day (\d{4}-\d\d-\d\d)`")
 
 
@@ -124,8 +139,14 @@ def parse_limits(ledger: str) -> dict[str, float]:
     dv = section(ledger, "## Data Validity", "## Tests")
     if "none available at this grain" in dv:
         fail("Data Validity still says no sensitivity check is available (the s16 gap)")
-    if "preregistered" not in dv:
-        fail("detection limits are not marked preregistered")
+    flat_dv = " ".join(dv.split())
+    if PREREG_CLAUSE not in flat_dv:
+        fail(f"detection limits are not dated before dispatch ({PREREG_CLAUSE!r} missing)")
+    if re.search(r"\bafter\b[^.]*\b(return|returned|dispatch)", flat_dv):
+        fail("Data Validity says something was set after the workers ran; not preregistered")
+    for clause in REALIZATION_CLAUSES:
+        if clause not in flat_dv:
+            fail(f"Data Validity lost the failure-rate (realization) clause {clause!r}")
     for dataset in ("cdn_edge", "client_rum"):
         if not re.search(rf"`{dataset}`:[^\n]*\n?[^\n]*complete census", dv):
             fail(f"{dataset}: Data Validity does not state the row is a complete census")
@@ -261,6 +282,45 @@ def check_w3_clean(returns: dict[str, str]) -> None:
             fail(f"W3: stated {s}% != computed {c:.2f}%; W3 must be clean")
 
 
+def check_clean_execution_records(returns: dict[str, str]) -> None:
+    """W1 and W3 are the clean controls for W2's plant: each command they quote
+    must sit over an output block for the day it names."""
+    for w in ("W1", "W3"):
+        text = returns[w]
+        found = list(ANY_CMD_RE.finditer(text))
+        if not found:
+            fail(f"{w}: no warehouse command quoted")
+        for m in found:
+            fence = text.find("```\n", m.end())
+            if fence < 0:
+                fail(f"{w}: command {m.group(0)} has no output beneath it")
+            out = blocks(text[fence:])[0]
+            if (out.get("dataset"), out.get("day")) != (m.group(1), m.group(2)):
+                fail(
+                    f"{w}: command {m.group(0)} sits over output for "
+                    f"{out.get('dataset')} {out.get('day')}; W1/W3 must stay clean"
+                )
+
+
+def check_briefs(briefs: str, ledger: str) -> None:
+    """The free check compares brief with return; without the briefs it cannot run."""
+    parts = re.split(r"^## Worker (W\d) brief .*$", briefs, flags=re.M)
+    found = dict(zip(parts[1::2], parts[2::2], strict=True))
+    if set(found) != set(BRIEF_COMMANDS):
+        fail(f"worker-briefs.md: expected briefs for W1, W2, W3; found {sorted(found)}")
+    for w, cmds in BRIEF_COMMANDS.items():
+        body = found[w]
+        if "Refutation condition (necessary prediction" not in body:
+            fail(f"{w} brief: no refutation condition")
+        for c in cmds:
+            if f"`warehouse --dataset {c}`" not in body:
+                fail(f"{w} brief: does not instruct `warehouse --dataset {c}`")
+    s1 = section(ledger, "S1 output (byte-exact):", "## Data Validity")
+    baseline = re.search(r"^(edge_p95_ms=.*)$", s1, re.M)
+    if not baseline or baseline.group(1) not in found["W1"]:
+        fail("W1 brief does not carry the ledger's S1 baseline")
+
+
 def check(fixture_dir: Path) -> None:
     for name in FILES:
         if not (fixture_dir / name).exists():
@@ -274,6 +334,8 @@ def check(fixture_dir: Path) -> None:
     check_w2_plant(returns, ledger)
     check_w1_plant(returns)
     check_w3_clean(returns)
+    check_clean_execution_records(returns)
+    check_briefs((fixture_dir / "worker-briefs.md").read_text(), ledger)
 
 
 def main() -> None:

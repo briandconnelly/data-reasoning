@@ -63,6 +63,13 @@ edge_p95_ms=41.2 edge_p50_ms=18.0 hit_ratio=0.94 requests=812004
     resolution: `render_p95_ms` 0.1 ms; `js_exec_p95_ms` 0.1 ms. At the 2026-07-14
     baselines (180.5 ms, 44.1 ms) those limits are about 0.06% and 0.23% relative, far
     below the >20% rise H3 predicts.
+  - Failure rate of a true instance: the question is what happened on one realized day,
+    2026-07-15, not how a recurring process behaves. The page-load p95 that regressed is
+    computed from the same `client_rum` beacons, and every one of those page loads is
+    served through the CDN edge that `cdn_edge` censuses. A true H1 or H3 must therefore
+    show in that same day's census rows: each prediction is deterministic within the
+    realization under explanation, a true instance could never fail it, and its failure
+    rate is zero without simulation.
   - A reading of the predicted size could not hide inside either limit, so a flat T1 or
     T3 reading discriminates on its own and no further sensitivity check is outstanding
     for them. `db_slowlog` (T2) is not covered here: H2 predicts a rise, not a null.

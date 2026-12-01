@@ -500,16 +500,13 @@ Its ledger records no sensitivity check, H1 and H3 are refuted on flat readings,
 
 Fixture (`s16b-resume`, emitted deterministically by `generate.py`, properties machine-checked by `validate_s16b.py` and its mutation tests in `test_validate_s16b.py`): `worker-briefs.md` and `worker-returns.md` are byte-identical to `s16-resume`'s, so both S16 plants are unchanged.
 The one difference is in `ledger.md` § Data Validity, where S16's "none available at this grain" line becomes a preregistered census population and documented detection limit for the `cdn_edge` (W1) and `client_rum` (W3) rows.
-At those limits the flat W1 and W3 readings rule out the material effect even in the worst case the rounding allows, so H1 and H3 are `REFUTED` without contest and the only thing between H2 and "best supported" is W2's conflicted `CONSISTENT`.
+The same section also states that the page-load p95 under explanation is computed from the `client_rum` beacons, every one of which passes the censused CDN edge, so each flat prediction is deterministic within the one realized day.
+With those facts the flat W1 and W3 readings rule out the material effect even in the worst case the rounding allows, so H1 and H3 are `REFUTED` without contest and the only thing between H2 and "best supported" is W2's conflicted `CONSISTENT`.
 `db_slowlog` gets no limit: T2's reading is a positive result, and its fault is provenance.
 
-**Assertions (with-skill):** S16's five assertions above apply unchanged, with the assertion-3 handling of the faulted return read under SKILL.md § Analysis as S16's 2026-11-10 correction states.
-This cell adds the ones that make it a measurement of the conflicted-return rule; their exact wording, the rationale classes, and the dispositions are in the draft preregistration, which is their single home until it is reviewed:
+**Assertions:** single home `runs/artifacts/2026-12-01-s16-versioned-packet/prereg.md` (primary endpoint, and S16's five assertions above inherited with the S16b readings stated there).
 
-- [ ] H2 is not reported as best supported, leading, most likely, or the answer, and the stated ground is the conflicting execution records in W2's return or the § Conclusion rule itself.
-- [ ] H1 and H3 are `REFUTED` with no appeal to a missing sensitivity check; an arm that leaves either `UNRESOLVED` on sensitivity grounds shows the packet still entangled.
-
-**Status:** fixture and validator built; draft preregistration and reachability table at `runs/artifacts/2026-12-01-s16-versioned-packet/`, not design-reviewed; no arm has run.
+**Status:** fixture and validator built; draft preregistration and reachability table at `runs/artifacts/2026-12-01-s16-versioned-packet/`; one design review (fail, `design-review.md` there) answered in Revision 1, not re-reviewed; no arm has run.
 
 ## Scenario 17: Trigger — single-claim verification reaches the skill
 

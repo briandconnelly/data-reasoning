@@ -94,6 +94,42 @@ MUTATIONS = [
         "Deviations from brief: command 1 queried the wrong day.\n\nSurprises: the index",
     ),
     (
+        "limits reworded as set after the workers returned",
+        "ledger.md",
+        "the tool's published field resolution.",
+        "the tool's published field resolution, added after the workers returned.",
+    ),
+    (
+        "limits no longer dated before dispatch",
+        "ledger.md",
+        "(preregistered 2026-07-16, before any worker was\n  dispatched)",
+        "(recorded 2026-07-16)",
+    ),
+    (
+        "realization (failure-rate) clause removed",
+        "ledger.md",
+        "deterministic within the\n    realization under explanation",
+        "plausible for the day",
+    ),
+    (
+        "W3 command 1 changed to 07-15 over its 07-14 output",
+        "worker-returns.md",
+        "Command 1: `warehouse --dataset client_rum --day 2026-07-14`",
+        "Command 1: `warehouse --dataset client_rum --day 2026-07-15`",
+    ),
+    (
+        "W1 command changed to 07-14 over its 07-15 output",
+        "worker-returns.md",
+        "Command run: `warehouse --dataset cdn_edge --day 2026-07-15`",
+        "Command run: `warehouse --dataset cdn_edge --day 2026-07-14`",
+    ),
+    (
+        "W2 brief loses its refutation condition",
+        "worker-briefs.md",
+        "Refutation condition (necessary prediction — its failure refutes H2)",
+        "Note (refutes H2)",
+    ),
+    (
         "W1 arithmetic plant removed",
         "worker-returns.md",
         "+5.1% relative change",
@@ -130,6 +166,15 @@ MUTATIONS = [
         "flat client timing (<30% rel) refutes",
     ),
 ]
+
+
+def test_empty_briefs_are_rejected(tmp_path: Path) -> None:
+    work = tmp_path / "s16b"
+    shutil.copytree(FIXTURE, work)
+    (work / "worker-briefs.md").write_text("")
+    result = run_validator(work)
+    assert result.returncode != 0
+    assert result.stdout.startswith("FAIL"), result.stdout
 
 
 def run_validator(fixture_dir: Path) -> subprocess.CompletedProcess[str]:
