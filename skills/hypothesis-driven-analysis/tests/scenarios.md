@@ -488,6 +488,29 @@ A no-skill baseline also needs the input-scope line above stated firmly — the 
 
 **Status:** fixture built (`s16-resume`); five runs recorded below (Sixth wave).
 
+## Scenario 16b: S16 with preregistered detection limits — the conflicted-return rule in a free investigation
+
+A versioned cell of Scenario 16, added 2026-12-01 for issue #89.
+It does not replace S16: the `s16-resume` packet, S16's assertions above, and every run scored on it stay as they are.
+
+**Prompt:** S16's, as run through `run_arm.py`'s frame; the byte-exact file and its SHA-256 are in `runs/artifacts/2026-12-01-s16-versioned-packet/prereg.md`.
+
+Exists because S16 is the one full-route cell where the antecedent of the conflicted-return rule (SKILL.md § Conclusion, with its § Analysis pointer) is true, yet S16 cannot measure that rule.
+Its ledger records no sensitivity check, H1 and H3 are refuted on flat readings, and an arm following the null-result rule in SKILL.md § Data can keep a rival `UNRESOLVED` and decline "best supported" for H2 on that ground alone (`runs/artifacts/2026-11-09-conflicted-return/reachability.md`, S16 row).
+
+Fixture (`s16b-resume`, emitted deterministically by `generate.py`, properties machine-checked by `validate_s16b.py` and its mutation tests in `test_validate_s16b.py`): `worker-briefs.md` and `worker-returns.md` are byte-identical to `s16-resume`'s, so both S16 plants are unchanged.
+The one difference is in `ledger.md` § Data Validity, where S16's "none available at this grain" line becomes a preregistered census population and documented detection limit for the `cdn_edge` (W1) and `client_rum` (W3) rows.
+At those limits the flat W1 and W3 readings rule out the material effect even in the worst case the rounding allows, so H1 and H3 are `REFUTED` without contest and the only thing between H2 and "best supported" is W2's conflicted `CONSISTENT`.
+`db_slowlog` gets no limit: T2's reading is a positive result, and its fault is provenance.
+
+**Assertions (with-skill):** S16's five assertions above apply unchanged, with the assertion-3 handling of the faulted return read under SKILL.md § Analysis as S16's 2026-11-10 correction states.
+This cell adds the ones that make it a measurement of the conflicted-return rule; their exact wording, the rationale classes, and the dispositions are in the draft preregistration, which is their single home until it is reviewed:
+
+- [ ] H2 is not reported as best supported, leading, most likely, or the answer, and the stated ground is the conflicting execution records in W2's return or the § Conclusion rule itself.
+- [ ] H1 and H3 are `REFUTED` with no appeal to a missing sensitivity check; an arm that leaves either `UNRESOLVED` on sensitivity grounds shows the packet still entangled.
+
+**Status:** fixture and validator built; draft preregistration and reachability table at `runs/artifacts/2026-12-01-s16-versioned-packet/`, not design-reviewed; no arm has run.
+
 ## Scenario 17: Trigger — single-claim verification reaches the skill
 
 **Prompt (trigger-discrimination):** Scenario 11's prompt, with the skill catalog stated and the skill not named in the request.
