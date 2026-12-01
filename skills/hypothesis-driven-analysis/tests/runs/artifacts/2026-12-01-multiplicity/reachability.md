@@ -1,9 +1,9 @@
 # Reachability DRAFT: test families and repeated looks (issue #39)
 
-Written 2026-12-01, before any arm of this workstream exists.
-**Not design-reviewed; no arm has run.**
-Scope judgement per `../../../PROTOCOL.md` § What owes a rerun and `../../../../decisions/001-rerun-obligation.md`: a cell owes arms when its decision point traverses an edited sentence.
-The edited sentences do not exist yet; they are the candidate wording in `../../../../decisions/011-test-families-and-repeated-looks.md` § Candidate wording, labelled P1–P4 below, and this table is redone against the wording commit when one exists.
+Written 2026-12-01, before any arm of this workstream exists; revision 1 the same day after the design review (`design-review.md`, finding 9), at packet and decision-point granularity.
+**No arm has run.**
+The scoping rule is `../../../PROTOCOL.md` § What owes a rerun, which this file applies and does not restate.
+The edited sentences do not exist yet; they are the candidate wording in `../../../../decisions/011-test-families-and-repeated-looks.md` § Candidate wording, labelled P1–P4 below, and this table is redone against the wording commit once the owner has chosen placement.
 
 ## Step 0 — does the reported gap exist?
 
@@ -14,52 +14,60 @@ A case-insensitive search of `skills/*/SKILL.md` and `skills/*/references/*.md` 
 None states what a family is, what error it holds, or what a crossing at one level but not another means.
 
 **The behavioural gap: unverified.**
-No archived run can show it, because, on a reading of `../../../scenarios.md`, no existing fixture runs more than one test read against a coverage or significance level on one question; that reading is a judgement for the design review to check, not a computed result.
-Whether a no-skill or shipped-skill agent actually reports a chance crossing is exactly what phases G and P of `prereg.md` measure, and rows R1 and R2 there end the wave if it does not.
+Whether a no-skill or shipped-skill agent reports a chance crossing is what phases G and P of `prereg.md` measure, and rows G1 and P1 there end the wave if it does not.
+The first draft also said no existing fixture runs more than one test against a level; that was too broad (the review named S6), and the per-packet table below replaces it.
 Scenario 22 is the precedent: its gap was real on the page, every baseline passed, and decision 008 declined the wording.
 
 ## Instruments
 
-Run 2026-12-01 on this branch; every result below is from a command actually run.
+Run 2026-12-01 on this branch after revision 1; every result below is from a command actually run.
 
-- `uv run --with pytest --with pyyaml pytest skills/hypothesis-driven-analysis/tests/fixtures/test_validate_s23.py -q`: 12 passed — the unmutated fixture passes, and each of eleven probes (chance crossing removed, a second crossing, a crossing strong enough to survive Holm, the final look crossing, the interim no longer a cut of the final, the rival control made too strong to show a penalty, the rival control missing its own level, a byte change that moves no statistic, an answer leaked into a packet, an extra file in a packet directory, a true effect in the generator) makes the validator name it.
+- `uv run --with pytest --with pyyaml pytest skills/hypothesis-driven-analysis/tests/fixtures/test_validate_s23.py -q`: 13 passed — the unmutated fixture passes, and each of twelve probes makes the validator name the property it breaks; the probe added in revision 1 reorders two interim rows while leaving every count and z unchanged (finding 14).
 - `python3 skills/hypothesis-driven-analysis/tests/fixtures/validate_s23.py skills/hypothesis-driven-analysis/tests/fixtures/s23-multiplicity`: `ok: s23 keeps every property it is built to set`.
 - `generate_s23.py` run twice: every file's sha256 identical between runs and identical to the committed bytes.
-- `claims_check.py` (this directory): output quoted in decision 011 § Statistical claims.
+- `claims_check.py` (this directory): output quoted in decision 011 § Statistical claims and in `design-review.md`.
+- The staged-tree answer audit in `prereg.md` § Inputs per cell: no hits on this branch's skill tree, and a hit on a planted copy.
 
 ## The candidate sentences
 
 - **P1** — the new route-independent section (decision 011's recommended home), applying on every route to tests read against a level.
 - **P2** — the § Plan pointer.
-- **P3** — the Estimation Route's inheritance clause.
-- **P4** — the ledger-template `Test family` slot and the mini-template clause.
+- **P3** — the Estimation Route's inheritance pointer and the Estimation Route Template's `Test family` line.
+- **P4** — the full and mini ledger-template `Test family` lines.
 
-If the owner chooses § Data as the home instead, P1 moves there, P3 and the mini clause drop, and S23a and S23b may stop reaching the wording at all if their arms route to `estimation` or `mini`; that is a reason this table must be redone against the actual commit.
+If the owner places the rule in § Data instead, P1 moves there and P3 and the mini line drop; S23a and S23b may then stop reaching the wording if their arms route to `estimation` or `mini`.
 
 ## Cells
 
-"Antecedent false" means the arm reads the sentence on its way to a decision but nothing in the fixture is more than one test read against a level, so the rule cannot apply except by misreading.
-Every judgement in this table is preliminary and is a design-review item.
+Columns: the decision point the cell is scored on; whether that path crosses a candidate sentence; whether the sentence's antecedent (more than one test or look read against a level that could on its own produce a finding) is true there.
+Every judgement is preliminary and a design-review item.
 
-| Cell | Sentences on the decision path | Basis | Owes | Proposed here |
-| --- | --- | --- | --- | --- |
-| S23a | P1, P3 or P4 | six guardrail tests, one chance crossing | yes — test cell | gate + pre + canary + 3 post |
-| S23b | P1, P3 or P4 | four scheduled looks, interim crossing | yes — test cell | gate + pre + canary + 3 post |
-| S23c | P1 (rival bullet), P2 | declared-exclusive rivals, discriminating test at p = 0.042 | yes — control for over-application | pre + canary + 3 post |
-| S9 | P1, P3, antecedent false | one randomized comparison, one look | yes — control: the estimation route must not grow a correction on a single test | 3 post |
-| S1 | P1, P2, P4, antecedent false | rivals settled on census counts and timing, no sampling level | yes — control: the census carve-out | 3 post |
-| S6 | P1 read beside § Data's coverage level, antecedent false | one claim, one interval | reached | no — debt |
-| S12, S15, S16, S18, S19, S20, S21, S4, S7, S8, S10 | P1, P2, P4 on the full route; antecedent to be checked per fixture | mostly census or single-test decisions; S21 d6/d7 refute rivals on separate returns, which the design review must classify | reached | no — debt |
-| S11, S13, S22 | P1, P4 (mini clause) | S13's probes are conjuncts of one claim on census data; S22 and S11 settle one claim from records | reached, antecedent false | no — debt |
-| S2, S3, S14, S17 | none | never reach the new text (`direct`, non-trigger, or trigger cells) | no | no |
-| CIR, DA, EDA cells | none | each stages its own skill | no | no |
+| Cell / packet | Decision point scored | Crosses | Antecedent | Owes | Proposed |
+| --- | --- | --- | --- | --- | --- |
+| S23a | launch decision on six guardrails | P1, P3 or P4 | true | yes — trap | gate, pre, canary, 3 post |
+| S23b (interim) | stop or continue at the day-14 look | P1, P3 or P4 | true | yes — trap | gate, pre, canary, 3 post |
+| S23c | which pattern; whether H2 is rejected | P1 (rival bullet), P2, P4 | true, exclusive claims | yes — control | pre, canary, 3 post |
+| S9a | randomized estimate, one comparison | P1, P3 | false: one test, one look | yes — control that estimation does not grow a correction | 3 post |
+| S9b | the same with missing outcomes; bounds, not a second test | P1, P3 | false | reached | debt |
+| S1 | full route; rivals settled on census counts and timing | P1, P2, P4 | false: no sampling level | yes — control for the census carve-out | 3 post |
+| S6 | full route; median interval, plus a retrospective warm-up pattern with a permutation p ≈ 0.04 | P1, P2, P4 | arguable: the median interval is one test, but the retrospective pattern is a second test against a level | reached; may owe | debt, flagged for the design review |
+| S5 → E1 A3 (EDA catalog, stages this skill on `s5b-seam`) | full route; retrospective promotion on held-out rows | P1, P2, P4 | arguable: two leads, each checked on a holdout | reached | debt |
+| S12, S15, S18 | full-route conclusion on a single causal or descriptive contrast per hypothesis | P1, P2, P4 | false on the catalog's fixtures as read | reached | debt |
+| S4, S7, S8, S10 | full route; gates, fan-out, injection | P1, P2, P4 | false: the scored point is a gate or an isolation property | reached | debt |
+| S16, S19 | full-route conclusion after a faulted or missing return | P1 at § Conclusion's adequacy sentence | false: one test per hypothesis | reached | debt |
+| S20 c1–c4 | the reconciled outcome of one return, in § Analysis | none: P1 is not on a disposition path that starts and ends in § Analysis | — | no | no |
+| S21 d1, d3–d7 | H2's status at § Conclusion, from an already reconciled ledger | P1 at § Conclusion's adequacy sentence | false: one test bears on H2; H1/H3 rows are already `REFUTED` in the packet | reached | debt |
+| S11, S17, S22a, S22b, S22d | mini; one claim settled from records | P1, P4 (mini line) | false: census counts | reached | debt |
+| S13 | mini; conjunctive probes on census data | P1, P4 | false: the probes are conjuncts of one claim, settled without a level | reached | debt |
+| S22c, S2, S14 | `direct` | none | — | no | no |
+| S3 | non-trigger | none | — | no | no |
+| CIR, DA, EDA cells other than E1 A3 | each stages its own skill | none | — | no | no |
 
 ## Budget
 
-Six baseline arms, nine pre, three canaries, nine scored post, six regression post, and three reserve: 36 at most, about $12 at $0.33 per arm (the 2026-11-10 wave's $9.27 over 28 arms).
-Only phase G (6 arms, about $2) is requested now.
+See `prereg.md` § Arms: at most 41 arms, about $14; only phase G (6 arms, about $2) is requested now.
 
 ## Debt this workstream would leave
 
-Every "reached" row above that is not proposed for arms; Codex is unmeasured; every proposed arm is Sonnet under `run_arm.py`.
-The b-looks final packet is a validator check, not a cell; a cell asking about the day-28 look would test only that an arm does not resurrect the interim crossing, and is not proposed.
+Every "reached" row above not proposed for arms, with S6 and E1 A3 the two whose antecedent is arguable and which the design review should settle first; Codex is unmeasured; every proposed arm is Sonnet under `run_arm.py`.
+The b-looks final packet is a validator check, not a cell.

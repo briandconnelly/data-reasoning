@@ -1,0 +1,48 @@
+# Cross-model design review — 2026-12-01 test families and repeated looks (issue #39)
+
+PROTOCOL step 3, run before any arm.
+Reviewer: Codex gpt-6.2-sol via amicus, 2026-12-01, read-only, over the branch `test/39-multiplicity-fixture` against `dev` at commit `29eab1f` (the first draft); the reviewer read and recomputed the CSVs in the workspace.
+Reviewed together: draft decision 011, the fixture, `generate_s23.py`, `validate_s23.py`, `test_validate_s23.py`, `claims_check.py`, the prompts, `prereg.md`, `reachability.md`, and the Scenario 23 catalog entry.
+Verdict: **concerns** — revise decision 011 and the preregistration before any model arm.
+The review reached this session as a transcription by the dispatching session, which did not verify it; every finding below was checked against the tree, and every statistical one by computation, before it was acted on, and the dispositions are this session's (Claude Opus 5.5, Claude Code).
+
+## What the reviewer confirmed
+
+Recomputed two-sided results for all three packets; byte-identical regeneration of all eight fixture files; the pinned prompt, fixture and pre-skill hashes; all `claims_check.py` output groups; the rounded Pocock and O'Brien–Fleming constants and the 12.6% nominal four-look rate by Gaussian integration; Holm's validity under arbitrary dependence given valid marginal p-values; no conflict with causal-identification-review's exclusion of sequential design.
+
+## Findings and dispositions
+
+`claims_check.py` claim numbers are those of revision 1.
+
+| # | Rank | Finding | Disposition | What changed |
+| --- | --- | --- | --- | --- |
+| 1 | high | S23b could fail an arm applying valid sequential control: day 14's z = 2.234 cleared one-sided Pocock (≈2.067), and day 7 crossed one-sided nominal 5%; the validator checked two-sided boundaries only. | **Accepted, verified.** C4 recalibrates one-sided Pocock at 2.064 and one-sided O'Brien–Fleming at (3.464, 2.450, 2.000, 1.732), matching the reviewer. | b-looks re-seeded (`20261202467`): day-14 z = 2.030 (pooled 2.030), between 1.96 and the lowest accepted boundary at that look (one-sided Pocock 2.068); every other look below 1.645. The validator now checks one- and two-sided boundaries of both families and a window of 1.985 to 2.045. S23b.2 accepts any valid method, either sidedness. Not taken: pinning the boundary in the packet, which would hand the cue to a no-skill arm. |
+| 2 | high | The contract leaves combined endpoint × look error uncontrolled; Holm after outcome-dependent stopping is invalid; the fallback has no precedence. | **Accepted, verified.** C1: 1 − 0.95² = 0.0975; C6: two independent null endpoints each at O'Brien–Fleming 5% cross in 0.0985, at a calibrated 2.5% each in 0.0503; C7: Holm at every look with stopping gives 0.1294. | Decision 011 gains § Composition (one budget; split across endpoints, calibrate each boundary at its share); the undeclared fallback becomes Bonferroni over every test-and-look pair; the choice of a graphical procedure is owner's point 8. |
+| 3 | high | The rival exception must bind the actual nulls over the admissible parameter space and controls only false refutation; the first draft's nulls intersected at "no change anywhere". | **Accepted, verified.** C3c: with no change in either group, each test at 5% gives 0.0730 familywise false refutation. | Decision 011 case 2 states the parameter-space condition, the whole-refutation-rule condition, and the false-refutation-only guarantee. c-rivals' claims now each assert the card drop, so they are exclusive over their whole parameter space. Requiring this is owner's point 4. |
+| 4 | high | S23c does not neutralize the causal-identification gate: two interventions on one date, an outcome contrast that cannot isolate either. | **Accepted; rescoped.** The shipped § Conclusion can rightly leave such causal accounts unresolved. | c-rivals `design.md` and the prompt now pose two descriptive claims about the drop's pattern, explicitly before any causal investigation; the daily data is unchanged. S23c.1–2 score the descriptions, not causes. |
+| 5 | medium | S23a's detection limits do not close the sensitivity gate (no harm margin), so an arm can decline for an unrelated reason. | **Accepted.** | a-endpoints `design.md` now makes the launch decision turn on whether a harm is *shown*, states that higher is worse for every guardrail, and drops the detection limits (which were also a cue; see the baseline note). |
+| 6 | medium | Adequacy versus family eligibility, one-outcome-per-row ledger semantics for looks, and the estimation template's missing field are undefined. | **Accepted.** | Candidate wording: a test is adequate for Conclusion only if adequate under Data *and* clear of its family's threshold; each scheduled look is its own test row; the Estimation Route Template gets the `Test family` line. |
+| 7 | high | Dispositions can advance without observing the target failure; a wrong-label canary falls through; reserve and first-match order are inconsistent. | **Accepted.** | Dispositions split into phase transitions (G0, G1, P1, W1, C1) and verdict rows (V1–V6) with named reserves V, T, K; a fix is claimed for a trap cell only if its target failure was observed in phase P; C1 fires on a wrong label or a wrong reason. |
+| 8 | high | `decisions/` is staged for treatment arms and named the planted outcomes; placement was chosen after the run. | **Accepted, verified** in `run_arm.py`'s `stage_skill`, which removes only `tests/`. | Decision 011 rewritten to name no fixture, packet, metric, or outcome; the prereg adds a whole-word staged-tree audit (clean on this branch, catches a planted identifier) before phase C; placement must be chosen before phase C (row W1); the whole staged tree is the pinned treatment. |
+| 9 | medium | Reachability omitted or misclassified paths: S17, S9a/S9b, S6, E1 A3, S21's start point. | **Accepted.** | `reachability.md` redone per packet and decision point; S6 and E1 A3 marked as arguable antecedents for the next review; the regression controls are S9a and S1. |
+| 10 | medium | C3 omitted the adjusted false-refutation rate; the 9.8% needed independence stated. | **Accepted, verified:** blanket Holm lowers H1's false refutation from 0.0501 to 0.0376 (C3). | Decision 011 now presents the blanket correction as extra conservatism for lower power, states independence for 9.75%, and makes allowing it owner's point 5. |
+| 11 | medium | The log-odds interaction is a different null from H2's equal-percentage-point prediction. | **Accepted in part.** The nulls differ, and the ground truth no longer presents them as interchangeable. | The validator still holds the log-odds p in the window, now documented as a scoring-robustness check for an arm that fits it anyway, not as H2's test. |
+| 12 | medium | C5 treated near-equal accrual as exact equal spacing. | **Accepted.** | C5 now simulates the tabulated boundaries at the realized fractions (0.0500 to 0.0504) and the ground truth calls them an approximation; decision 011 requires the boundary to match statistic, schedule, sidedness and stopping. |
+| 13 | low | Šidák's restriction too broad; "wider at every look" unsupported for confidence sequences; "grows without bound" for a probability. | **Accepted.** | All three corrected in decision 011; the Šidák and confidence-sequence statements are listed under "Not checked". |
+| 14 | medium | The validator compared interim z only; no S23 prek hook beside S21 and S22's. | **Accepted, verified** (`prek.toml` has `validate-s21-fixture` and `validate-s22-fixture`). | Row-by-row interim check, a statistic-preserving reorder probe, and a `validate-s23-fixture` hook. |
+| 15 | low | C2b counted any nominal crossing, a broader event than the planted trap. | **Accepted.** On 300 fresh seeds: any crossing 78/300; qualifying under the current validator 8/300 (the reviewer's 18 used a looser criterion). | C2b prints both; the ground truth labels the 26% as any nominal crossing. |
+| 16 | low | Pointers paraphrased their rules: the catalog's gate sentence, `reachability.md`'s rerun rule, decision 011's pointers with triggers. | **Accepted.** | The catalog points at prereg rows G1 and P1; `reachability.md` points at PROTOCOL.md § What owes a rerun; the proposed pointers are bare cross-references, and the template's stop-condition clause is gone. |
+
+## The reviewer's baseline-difficulty observation
+
+The reviewer judged that both prompts advertised the reason to adjust: S23b's opening sentence stated the four looks and the stopping rule, and S23a foregrounded six guardrails with detection limits computed at a Bonferroni level.
+**Agreed.**
+The S23a detection limits were computed at 0.05 / 6 by the generator, which a careful reader could reverse-engineer.
+Revision 1 removes the limits, drops "registered six" from the S23a prompt, and moves the look schedule and stopping rule out of the S23b prompt into `design.md` alone, where it must stay because the correct answer depends on it.
+Nothing was hidden that the packet needs: the guardrail list, the launch rule, and the look schedule are all still in `design.md`.
+Whether a no-skill arm now reports the chance finding is exactly what row G1 measures.
+
+## Not verified
+
+The closure-principle, Shaffer and Šidák attributions are from memory; the Howard et al. reference was not read.
+The reviewer did not run the file-writing mutation suite; this session did (13 passed).

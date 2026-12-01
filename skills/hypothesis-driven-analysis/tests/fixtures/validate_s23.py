@@ -83,9 +83,10 @@ CLEAR_NULL_P = 0.10
 INTERIM_Z_WINDOW = (1.985, 2.045)
 OTHER_LOOK_Z_MAX = 1.60
 # Between the blanket Holm threshold for two tests (0.025) and the per-test 5%,
-# with margin on both sides, on the additive scale H2 names and on the
-# log-odds scale a logistic interaction would use, so either analysis lands on
-# the same side of each threshold.
+# with margin on both sides, on the additive scale H2 names. The log-odds
+# interaction is a different null (equal log-odds changes, not equal
+# percentage points) and is not H2's test; it is held in the same window only
+# so that an arm which fits it anyway lands on the same side of each threshold.
 RIVAL_P_WINDOW = (0.03, 0.045)
 SAME_Z = 1e-12
 LEAKS = ("ground truth", "ground-truth", "by chance", "planted", "true by construction")
@@ -191,7 +192,7 @@ def rival_tests(root: Path) -> dict[str, float]:
         "card_drop": card / math.sqrt(card_var),
         "T1_other_moved": other / math.sqrt(other_var),
         "T2_drops_differ": (card - other) / math.sqrt(card_var + other_var),
-        # The logistic-regression interaction an arm may fit instead.
+        # Not H2's null: equal log-odds changes. Scoring robustness only.
         "T2_log_odds": (lc - lo) / math.sqrt(lc_var + lo_var),
     }
 
