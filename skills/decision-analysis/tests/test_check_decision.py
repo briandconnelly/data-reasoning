@@ -544,6 +544,59 @@ def test_zero_likelihood_ratio_fails_domain():
     assert any("LR" in msg for msg in check(bad))
 
 
+@pytest.fixture(params=("dominated", "indifferent"))
+def statewise_decide(request):
+    return _dominated_decide() if request.param == "dominated" else _indifferent_decide()
+
+
+@pytest.mark.parametrize("lr", ["0", "-1", "unknown"])
+def test_invalid_statewise_likelihood_ratio_fails_domain(statewise_decide, lr):
+    bad = replace_once(
+        statewise_decide, "| repro on staging | 3–5 |", f"| repro on staging | {lr} |"
+    )
+    assert check(bad) == [f"Evidence LR {lr!r} must parse as a positive ratio or range"]
+
+
+@pytest.mark.parametrize(
+    ("cells", "expected"),
+    [
+        ("2–4 | estimated-from-data-in-hand | staging run |", None),
+        ("none supported | none supported | no reproducible source for a ratio |", None),
+        (
+            "none supported | estimated-from-data-in-hand | staging run |",
+            "Evidence row 'repro on staging': 'none supported' must fill both the LR and the provenance cell together",
+        ),
+        (
+            "1 | none supported | staging run |",
+            "Evidence row 'repro on staging': 'none supported' must fill both the LR and the provenance cell together",
+        ),
+        (
+            "none supported | none supported | |",
+            "Evidence row 'repro on staging': an unquantified item needs its reason in the source cell",
+        ),
+        (
+            "3–5 | estimated-from-data-in-hand |",
+            "Evidence row has 3 cells; the template requires exactly 4",
+        ),
+    ],
+    ids=(
+        "positive-range",
+        "paired-sentinel",
+        "lr-only",
+        "provenance-only",
+        "missing-reason",
+        "short-row",
+    ),
+)
+def test_statewise_evidence_row_contract(statewise_decide, cells, expected):
+    record = replace_once(
+        statewise_decide,
+        "| repro on staging | 3–5 | estimated-from-data-in-hand | staging run 2026-08-08, same build |",
+        f"| repro on staging | {cells}",
+    )
+    assert check(record) == ([expected] if expected else [])
+
+
 def test_missing_evidence_data_row_fails_closed():
     bad = replace_once(
         VALID_DECIDE,
@@ -1891,7 +1944,7 @@ def test_one_state_tie_preserves_the_unique_statewise_winner():
             assert preferred_action(losses, Fraction(3)) == winner
 
 
-def test_indifferent_record_contract_in_both_checkers():
+def _indifferent_decide() -> str:
     record = _dominated_decide()
     for old, new in (
         ("- Verdict: dominated", "- Verdict: indifferent"),
@@ -1906,6 +1959,11 @@ def test_indifferent_record_contract_in_both_checkers():
         ("| hold one week | delay, no incident | needless delay |", "| hold one week | 1 | 2 |"),
     ):
         record = replace_once(record, old, new)
+    return record
+
+
+def test_indifferent_record_contract_in_both_checkers():
+    record = _indifferent_decide()
     assert check(record) == []
     assert cr.check(record, final=True) == []
     for formatted in ("**no preference**", "`no preference`"):
