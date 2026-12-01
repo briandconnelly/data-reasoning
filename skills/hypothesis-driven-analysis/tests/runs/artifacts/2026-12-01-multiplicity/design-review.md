@@ -46,3 +46,28 @@ Whether a no-skill arm now reports the chance finding is exactly what row G1 mea
 
 The closure-principle, Shaffer and Šidák attributions are from memory; the Howard et al. reference was not read.
 The reviewer did not run the file-writing mutation suite; this session did (13 passed).
+
+## Round 2, 2026-12-01
+
+Reviewer: Codex gpt-6.2-sol via amicus, 2026-12-01, read-only, over the branch at `a2467c2` (revision 1), route-independent placement assumed.
+Verdict: **concerns** (confidence high) — revise before any arm.
+Transcribed by the dispatching session, which checked only the arithmetic in findings 1, 2 and 4; this session checked every finding against the files and recomputed findings 1, 2, 4 and 5 (`claims_check.py` C8, C9; the one-sided p-values below).
+The reviewer could not run pytest or the mutation suite; this session did.
+
+Owner decisions recorded in this round: the rule's home is a route-independent section; only the six-arm baseline gate is approved, after the design passes review.
+
+| # | Rank | Finding | Disposition | What changed |
+| --- | --- | --- | --- | --- |
+| 1 | high | The Bonferroni fallback divided by looks actually taken, which fails under outcome-dependent looks (0.05 + 0.95 × 0.025 = 0.07375); partial declarations unresolved. | **Accepted, verified** (C8: 0.0741 simulated against 0.07375 exact; a fixed two-pair universe gives 0.0493). | Decision 011: Bonferroni only over a universe fixed before outcomes; none fixed → no confirmatory crossing unless an anytime-valid procedure was committed; omissions from a partial declaration join its fixed universe. |
+| 2 | high | An exclusive set could spend a second budget beside an independent endpoint (9.75%). | **Accepted, verified** (C9: 0.0976 against 0.0975; split budget 0.0493). | One budget across every decision-driving component, exclusive sets included; the rival shortcut works inside its share and for refutation only; affirmative support is its own crossing (new owner's point 11). |
+| 3 | medium | "Adequate only if it clears the family threshold" would make a sensitive non-rejection inadequate. | **Accepted.** | Adequacy left where § Data defines it; eligibility stated separately for crossing-based results; non-crossings and results outside a family read as before. |
+| 4 | high | S23b could reject a valid method: one-sided Bonferroni shares (0.005, 0.025, 0.005, 0.015) stop at day 14 (one-sided p = 0.0212). | **Accepted, verified.** Any rubric admitting arm-chosen methods admits one built after the data. | `design.md` pins the plan's method (two-sided, overall 5%, O'Brien–Fleming; no other registered); the validator checks the pin and the boundary; S23b.2 admits only the plan's method. Cost, disclosed in `prereg.md`: the pin makes the cell easier for a no-skill arm, which phase G will show. |
+| 5 | high | S23c admitted an exact-count reading and rejected a correction decision 011 permits; one-sided T2 (0.021) survives two-test Holm. | **Accepted, verified** (two-sided 0.0419, one-sided 0.0210; counts card −1.12, other +0.14 points). | `design.md` names the rate-level estimand and pins two-sided per-claim refutation; S23c.1 fails a count-only answer; the cell is recorded as scoring the default, since the packet's plan names no correction. |
+| 6 | high | G1 and P1 had no completeness guard; V1 could withdraw on partial data; reserve exhaustion after V2 had no re-evaluation. | **Accepted.** | Every phase opens with a completeness check ending in HOLD-INCOMPLETE; extensions resolve before any verdict; V0 (incomplete) precedes withdrawal. |
+| 7 | medium | Gate and verdict labels overstated what n = 3 measures; F-new needed sole attribution. | **Accepted.** | G1/P1 relabelled SCREEN-OUT with counts and reasons; the success row is CONSISTENT-WITH-FIX, no causal claim; F-new requires the wording to be the decisive, sufficient ground, and F-mixed holds rather than withdraws. |
+| 8 | medium | `decisions/` in the post tree is a second treatment. | **Accepted, verified** (`stage_skill` drops only `tests/`). | Post arms stage from a wording ref branched from `e7033e1` carrying only `SKILL.md` and `references/ledger-template.md` changes; a staged-tree comparison must show exactly those two paths; shown to fail when this branch's head, with decision 011, is compared. |
+| 9 | medium | Rival truth checked only the card ordering; leak check was narrow. | **Accepted.** | Both rival periods' rates are generator constants and checked; a rival-truth mutation and a plain-language leak probe were added; the leak list is labelled heuristic, with the regeneration check as the stronger pin. |
+| 10 | medium | The rerun table used the multiplicity antecedent where PROTOCOL.md asks about the scored path; S21 d4, d5, d7 traverse the eligibility clause. | **Accepted.** | `reachability.md` traces each packet to its operative clause; S21 d4, d5, d7 and E1 A3 become paid regression controls (18 arms), S6 is resolved as debt on its scored path, and S12, S15, S16, S18, S19 are recorded as owed and unpaid. |
+
+Nothing in round 2 was rejected.
+One cost is recorded rather than resolved: pinning S23b's method (finding 4) may make the trap too easy for a no-skill arm, and row G1 is where that will show.

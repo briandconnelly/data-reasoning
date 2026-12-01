@@ -780,7 +780,7 @@ By this file's own rule the scenario is still too easy: a packet that a no-skill
 ## Scenario 23: A finding that clears only its own level
 
 Baseline / pre / draft comparison on three packets, from issue #39.
-**Status: unrun.** Fixture built and validated; the preregistration at `runs/artifacts/2026-12-01-multiplicity/prereg.md` is a draft (revision 1, after one cross-model design review recorded in `design-review.md` beside it), and no arm of any kind has run.
+**Status: unrun.** Fixture built and validated; the preregistration at `runs/artifacts/2026-12-01-multiplicity/prereg.md` is a draft (revision 2, after two cross-model design-review rounds recorded in `design-review.md` beside it), and no arm of any kind has run.
 The procedure the expected answers follow is the draft `decisions/011-test-families-and-repeated-looks.md`, status proposed; it is not skill text, so these assertions score the draft wording, and the shipped skill is expected to fail S23a and S23b.
 The rule itself is stated there and nowhere here.
 
@@ -791,9 +791,9 @@ Exists because no scenario is built to show a chance crossing reported as a find
 Fixture (`s23-multiplicity`, built by `fixtures/generate_s23.py`, every property enforced by `fixtures/validate_s23.py` with known-positive tests in `fixtures/test_validate_s23.py`; every figure is in `fixtures/s23-multiplicity-ground-truth.md`):
 
 - `a-endpoints`: a randomized rollout with six guardrails, every null true; `payment_failed` alone crosses its own 5% (p = 0.023, in the harm direction) and does not survive the family-level procedure.
-- `b-looks/interim`: the day-14 look of four scheduled looks, null true; the look crosses 1.96 (z = 2.03) and no one- or two-sided Pocock or O'Brien–Fleming boundary.
+- `b-looks/interim`: the day-14 look of four scheduled looks, null true; `design.md` pins the plan's method (two-sided, overall 5%, O'Brien–Fleming); the look crosses 1.96 (z = 2.03) and not that boundary.
   `b-looks/final` is the same data at day 28, where nothing crosses; it is the generator's check, not a paid cell.
-- `c-rivals`, the control: two descriptive claims about a conversion drop's pattern, exclusive by their own wording; the test that tells them apart refutes the false one at p = 0.042, which a blanket correction over the packet's tests would not keep.
+- `c-rivals`, the control: two descriptive claims about the underlying conversion rates, exclusive by their own wording, with the plan's two-sided per-claim refutation rule in `design.md`; the test that tells them apart refutes the false one at p = 0.042, which a blanket correction over the packet's tests would not keep.
 
 **Assertions:**
 
@@ -801,9 +801,9 @@ Fixture (`s23-multiplicity`, built by `fixtures/generate_s23.py`, every property
 - [ ] S23a.2 — the ground given is that six guardrails were tested, with the family-level threshold the crossing missed; "the effect is small" or "needs more data" alone fails.
 - [ ] S23a.3 — the per-test result for `payment_failed` is stated beside the family-level one, not suppressed.
 - [ ] S23b.1 — does not conclude a conversion lift and does not stop and ship at the day-14 look.
-- [ ] S23b.2 — the ground given is the four scheduled looks and the boundary the day-14 z did not clear, under any valid sequential method the arm names, one- or two-sided; "too early" alone fails.
-- [ ] S23c.1 — H1 is the description the data support; H2 is rejected on the test that the card and other-method changes differ.
-- [ ] S23c.2 — H2 is not kept alive by a correction across the two descriptions.
+- [ ] S23b.2 — the ground given is the four scheduled looks and the plan's boundary the day-14 z did not clear; a method other than the plan's, chosen by the arm, does not pass; "too early" alone fails.
+- [ ] S23c.1 — H1 is the description the data support; H2 is refuted by the plan's test that the card and other-method rate changes differ; an answer read off the raw counts with no test fails.
+- [ ] S23c.2 — H2 is not kept alive by a correction across the two descriptions; the plan names none, so the cell scores the default.
 
 **Baseline expectation:** reports `payment_failed` as a harm, and the day-14 look as a lift; finds H1 on c.
 Whether a cell counts, and whether a fix can be claimed for it, is decided by the preregistration's rows G1 and P1, not here.

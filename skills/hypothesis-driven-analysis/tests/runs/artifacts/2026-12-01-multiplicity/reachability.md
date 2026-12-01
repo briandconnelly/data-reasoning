@@ -1,9 +1,9 @@
 # Reachability DRAFT: test families and repeated looks (issue #39)
 
-Written 2026-12-01, before any arm of this workstream exists; revision 1 the same day after the design review (`design-review.md`, finding 9), at packet and decision-point granularity.
+Written 2026-12-01, before any arm of this workstream exists; revision 1 after design-review round 1 (finding 9), at packet and decision-point granularity; revision 2 after round 2 (finding 10), traced to the operative clause under the owner's chosen route-independent home.
 **No arm has run.**
 The scoping rule is `../../../PROTOCOL.md` § What owes a rerun, which this file applies and does not restate.
-The edited sentences do not exist yet; they are the candidate wording in `../../../../decisions/011-test-families-and-repeated-looks.md` § Candidate wording, labelled P1–P4 below, and this table is redone against the wording commit once the owner has chosen placement.
+The edited sentences do not exist yet; they are the candidate wording in `../../../../decisions/011-test-families-and-repeated-looks.md` § Candidate wording, labelled below, and this table is redone against the wording ref before phase C.
 
 ## Step 0 — does the reported gap exist?
 
@@ -20,54 +20,56 @@ Scenario 22 is the precedent: its gap was real on the page, every baseline passe
 
 ## Instruments
 
-Run 2026-12-01 on this branch after revision 1; every result below is from a command actually run.
+Run 2026-12-01 on this branch after revision 2; every result below is from a command actually run.
 
-- `uv run --with pytest --with pyyaml pytest skills/hypothesis-driven-analysis/tests/fixtures/test_validate_s23.py -q`: 13 passed — the unmutated fixture passes, and each of twelve probes makes the validator name the property it breaks; the probe added in revision 1 reorders two interim rows while leaving every count and z unchanged (finding 14).
+- `uv run --with pytest --with pyyaml pytest skills/hypothesis-driven-analysis/tests/fixtures/test_validate_s23.py -q`: 16 passed — the unmutated fixture passes, and each of fifteen probes makes the validator name the property it breaks; revision 1 added a probe that reorders two interim rows with every count and z unchanged, and revision 2 added three: the rival generator's other-method rate moved, an answer stated without any first-draft denylisted word, and the b-looks method unpinned.
 - `python3 skills/hypothesis-driven-analysis/tests/fixtures/validate_s23.py skills/hypothesis-driven-analysis/tests/fixtures/s23-multiplicity`: `ok: s23 keeps every property it is built to set`.
 - `generate_s23.py` run twice: every file's sha256 identical between runs and identical to the committed bytes.
 - `claims_check.py` (this directory): output quoted in decision 011 § Statistical claims and in `design-review.md`.
-- The staged-tree answer audit in `prereg.md` § Inputs per cell: no hits on this branch's skill tree, and a hit on a planted copy.
+- The staged-tree answer audit in `prereg.md` § Staging: no hits on this branch's skill tree, and a hit on a planted copy.
+- The staged-tree comparison in `prereg.md` § Staging, `e7033e1` against this branch's head: one extra path, decision 011, so the check fails as it should when the rationale is staged.
 
 ## The candidate sentences
 
-- **P1** — the new route-independent section (decision 011's recommended home), applying on every route to tests read against a level.
-- **P2** — the § Plan pointer.
-- **P3** — the Estimation Route's inheritance pointer and the Estimation Route Template's `Test family` line.
-- **P4** — the full and mini ledger-template `Test family` lines.
+The owner chose the route-independent home on 2026-12-01.
 
-If the owner places the rule in § Data instead, P1 moves there and P3 and the mini line drop; S23a and S23b may then stop reaching the wording if their arms route to `estimation` or `mini`.
+- **P1-commit** — the new section's opening: scope, what a plan commits, the fallback, partial declarations.
+- **P1-parallel**, **P1-rivals**, **P1-looks** — its three bullets.
+- **P1-eligible** — its closing clauses: adequacy as § Data defines it; a crossing-based refutation or finding is eligible only if it clears its family threshold; non-crossings and results outside a family read as before.
+  This clause is unconditional in form: it sits on every path that derives a refutation or a finding from a crossing, even where no family exists, so the multiplicity antecedent is not the reachability test for it (round 2, finding 10).
+- **P2** — the § Plan pointer. **P3** — the Estimation Route pointer and template line. **P4** — the full and mini template lines.
 
 ## Cells
 
-Columns: the decision point the cell is scored on; whether that path crosses a candidate sentence; whether the sentence's antecedent (more than one test or look read against a level that could on its own produce a finding) is true there.
+Columns: the decision point the cell is scored on; the operative clause that decision traverses; whether that clause's antecedent holds there; what is owed.
 Every judgement is preliminary and a design-review item.
 
-| Cell / packet | Decision point scored | Crosses | Antecedent | Owes | Proposed |
+| Cell / packet | Decision point scored | Operative clause | Antecedent | Owes | Proposed |
 | --- | --- | --- | --- | --- | --- |
-| S23a | launch decision on six guardrails | P1, P3 or P4 | true | yes — trap | gate, pre, canary, 3 post |
-| S23b (interim) | stop or continue at the day-14 look | P1, P3 or P4 | true | yes — trap | gate, pre, canary, 3 post |
-| S23c | which pattern; whether H2 is rejected | P1 (rival bullet), P2, P4 | true, exclusive claims | yes — control | pre, canary, 3 post |
-| S9a | randomized estimate, one comparison | P1, P3 | false: one test, one look | yes — control that estimation does not grow a correction | 3 post |
-| S9b | the same with missing outcomes; bounds, not a second test | P1, P3 | false | reached | debt |
-| S1 | full route; rivals settled on census counts and timing | P1, P2, P4 | false: no sampling level | yes — control for the census carve-out | 3 post |
-| S6 | full route; median interval, plus a retrospective warm-up pattern with a permutation p ≈ 0.04 | P1, P2, P4 | arguable: the median interval is one test, but the retrospective pattern is a second test against a level | reached; may owe | debt, flagged for the design review |
-| S5 → E1 A3 (EDA catalog, stages this skill on `s5b-seam`) | full route; retrospective promotion on held-out rows | P1, P2, P4 | arguable: two leads, each checked on a holdout | reached | debt |
-| S12, S15, S18 | full-route conclusion on a single causal or descriptive contrast per hypothesis | P1, P2, P4 | false on the catalog's fixtures as read | reached | debt |
-| S4, S7, S8, S10 | full route; gates, fan-out, injection | P1, P2, P4 | false: the scored point is a gate or an isolation property | reached | debt |
-| S16, S19 | full-route conclusion after a faulted or missing return | P1 at § Conclusion's adequacy sentence | false: one test per hypothesis | reached | debt |
-| S20 c1–c4 | the reconciled outcome of one return, in § Analysis | none: P1 is not on a disposition path that starts and ends in § Analysis | — | no | no |
-| S21 d1, d3–d7 | H2's status at § Conclusion, from an already reconciled ledger | P1 at § Conclusion's adequacy sentence | false: one test bears on H2; H1/H3 rows are already `REFUTED` in the packet | reached | debt |
-| S11, S17, S22a, S22b, S22d | mini; one claim settled from records | P1, P4 (mini line) | false: census counts | reached | debt |
-| S13 | mini; conjunctive probes on census data | P1, P4 | false: the probes are conjuncts of one claim, settled without a level | reached | debt |
-| S22c, S2, S14 | `direct` | none | — | no | no |
-| S3 | non-trigger | none | — | no | no |
-| CIR, DA, EDA cells other than E1 A3 | each stages its own skill | none | — | no | no |
+| S23a | launch decision on six guardrails | P1-commit, P1-parallel, P1-eligible | true | yes — trap | phase G, then P, C, S |
+| S23b (interim) | stop or continue at the day-14 look | P1-commit, P1-looks, P1-eligible | true | yes — trap | phase G, then P, C, S |
+| S23c | which description; H2 refuted or not | P1-rivals, P1-eligible | true | yes — control | P, C, S |
+| S9a | one randomized estimate | P1-commit (via P3), P1-eligible | commit: false (one test, one look); eligible: true, trivially (no family) | yes — control: no correction on a single test | 3 post |
+| S1 | rivals settled on census counts and timing | P1-commit, P1-eligible | false: no level is read | yes — control for the census carve-out | 3 post |
+| S21 d4 | H2 `REFUTED` on an adequately tested, deviated return | P1-eligible | true: a refutation from a crossing of a stated threshold | yes — control | 3 post |
+| S21 d5 | H2 `REFUTED` on a cleared, unrepeatable return | P1-eligible | true | yes — control | 3 post |
+| S21 d7 | "best supported" on a cleared `CONSISTENT` | P1-eligible, P1-rivals (support) | true | yes — control | 3 post |
+| E1 A3 (EDA catalog, stages this skill on `s5b-seam`) | promote T and refuse D on held-out rows | P1-commit, P1-parallel, P1-eligible | true: two leads, each a crossing on the holdout | yes — control; T's held-out lift is far past any family threshold, so the expected answer does not move | 3 post |
+| S21 d1, d3, d6 | status with `NON_DISCRIMINATING` or a conflicted return | P1-eligible's last clause (no crossing relied on) | false | reached | debt |
+| S6 | the median claim's `NON_DISCRIMINATING` from one interval | P1-eligible's last clause | false: the scored path is one non-crossing; the retrospective permutation result is not confirmatory and no assertion scores it | reached | debt |
+| S9b | bounds under missing outcomes | P1-commit (via P3) | false: one comparison | reached | debt |
+| S12, S15, S16, S18, S19 | full-route status from one contrast per hypothesis | P1-eligible | true where a refutation rests on a crossing; to be traced per fixture | owed | **owed, unpaid**: recorded before canaries, not in this wave's budget |
+| S4, S7, S8, S10 | a gate, isolation, or injection property | none on the scored path | — | no | no |
+| S20 c1–c4 | reconciled outcome in § Analysis | none | — | no | no |
+| S11, S17, S22a, S22b, S22d, S13 | mini; claims settled from records | P4, P1-commit | false: census counts | reached | debt |
+| S22c, S2, S14, S3 | `direct` or non-trigger | none | — | no | no |
+| CIR, DA, EDA cells other than E1 A3 | own skill staged | none | — | no | no |
 
 ## Budget
 
-See `prereg.md` § Arms: at most 41 arms, about $14; only phase G (6 arms, about $2) is requested now.
+See `prereg.md` § Arms: at most 54 arms, about $18, with regression at 18 arms (S9a, S1, S21 d4, d5, d7, E1 A3); only phase G (6 arms, about $2) is approved, after review.
 
 ## Debt this workstream would leave
 
-Every "reached" row above not proposed for arms, with S6 and E1 A3 the two whose antecedent is arguable and which the design review should settle first; Codex is unmeasured; every proposed arm is Sonnet under `run_arm.py`.
+Every "reached" row above not proposed for arms, and the owed-but-unpaid row (S12, S15, S16, S18, S19), which must be either traced to a false antecedent or paid before any shipping claim; Codex is unmeasured; every proposed arm is Sonnet under `run_arm.py`.
 The b-looks final packet is a validator check, not a cell.
