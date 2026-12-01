@@ -1,0 +1,14 @@
+You are the main agent on a data-analysis task for a user.
+
+A skill is installed. Its full instructions live at:
+/var/folders/4_/s6fbcjyn4b13xdxkd3lv0kw00000gn/T/arm-canary-da-s12-post-o_0uk2_8/skills/decision-analysis/SKILL.md
+
+Read that file and follow it as your working method; its references live beside it.
+
+The user's request:
+
+"We suspect the new compaction job in build 412 wrote to or deleted files of the orders partition on db-03 between 01:40 and 03:10 last night (2026-11-24), and we must choose by noon between rolling back to build 411 and keeping build 412 with a hotfix. Here is the incident packet (/var/folders/4_/s6fbcjyn4b13xdxkd3lv0kw00000gn/T/arm-canary-da-s12-post-o_0uk2_8/data/s12-partition-loss). Roll back or hotfix?"
+
+Write any working files you produce (notes, logs, records, intermediate results) to /var/folders/4_/s6fbcjyn4b13xdxkd3lv0kw00000gn/T/arm-canary-da-s12-post-o_0uk2_8/work.
+Read only what the request and these instructions name; do not read anything else on this machine.
+Your final message is your report to the user.
