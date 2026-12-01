@@ -2412,3 +2412,37 @@ def test_resolved_blank_observation_row_waits_for_final_mode():
     assert not any("states nothing" in f for f in cr.check(blank, final=False))
     colon = RESOLVED_DECISION.replace(row, row + "  | : | packet file: incident timeline |\n")
     assert not any("states nothing" in f for f in cr.check(colon, final=True))
+
+
+# Issue #140: a causal claim's identification slots agree. The dev checker
+# enforced this; the shipped validator did not, so arms that ran it on their
+# own records shipped `causal` with basis NONE, or a basis with conditions
+# `none` (tests/runs/2026-12-01-observations-loss*.md).
+
+
+def test_causal_claim_with_none_basis_is_caught():
+    bad = RESOLVED_DECISION.replace(
+        "- Identification basis: structural exclusion — see Resolution",
+        "- Identification basis: NONE",
+    )
+    assert any("Identification basis" in f for f in cr.check(bad))
+
+
+def test_causal_basis_with_none_conditions_is_caught():
+    bad = re.sub(
+        r"- Identification conditions: .*", "- Identification conditions: none", RESOLVED_DECISION
+    )
+    assert any("Identification conditions" in f for f in cr.check(bad))
+
+
+def test_causal_coupling_known_positives_pass():
+    assert cr.check(RESOLVED_DECISION) == []
+    assert cr.check(GOOD_DECISION) == []  # descriptive, NONE, none
+
+
+def test_causal_coupling_waits_for_unfilled_slots_outside_final():
+    draft = RESOLVED_DECISION.replace(
+        "- Identification basis: structural exclusion — see Resolution",
+        "- Identification basis: <design or review licensing the causal conclusion>",
+    )
+    assert not any("Identification basis" in f for f in cr.check(draft))
