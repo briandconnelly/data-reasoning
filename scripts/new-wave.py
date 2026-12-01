@@ -2,10 +2,12 @@
 """Create a measurement-wave scaffold from a skill's scenario catalog."""
 
 import argparse
+import datetime
 import hashlib
 import os
 import re
 import shlex
+import subprocess
 from contextlib import ExitStack
 from dataclasses import dataclass
 from pathlib import Path
@@ -34,10 +36,13 @@ class Packet:
 def catalog(text: str) -> dict[str, str]:
     matches = list(HEADING.finditer(text))
     cells = {}
-    for heading in matches:
+    for index, heading in enumerate(matches):
         cell = heading[3] or f"S{heading[2]}"
-        body = text[heading.end() :]
-        # Stop at the next section of the same or a higher level.
+        end = matches[index + 1].start() if index + 1 < len(matches) else len(text)
+        body = text[heading.end() : end]
+        # Stop at the next scenario heading of any level (a parent scenario does
+        # not own its subsections), or at the next section of the same or a
+        # higher level.
         boundary = re.search(rf"^#{{1,{len(heading[1])}}} ", body, re.M)
         cells[cell.upper()] = body[: boundary.start()] if boundary else body
     return cells
@@ -104,6 +109,16 @@ def stage_inline_prompt(prompt: str, fixture: Path, tests: Path) -> bytes:
         "{FIXTURE_PATH}",
         prompt,
     )
+    if fixture.is_file():
+        # A prompt naming a file fixture bare, as a whole code span, names the
+        # staged file (the adaptation archived as prompts/s9.txt).
+        prompt = prompt.replace(f"`{fixture.name}`", "`{FIXTURE_PATH}`")
+    if "{FIXTURE_PATH}" not in prompt:
+        raise ValueError(
+            f"the inline prompt never names the fixture `{fixture_reference}`, so it cannot "
+            "be staged with {FIXTURE_PATH}; write the adapted prompt to a .txt file and "
+            "declare it as the cell's **Prompt:**"
+        )
     return (prompt + "\n").encode("utf-8")
 
 
@@ -114,7 +129,10 @@ def find_packet(tests: Path, wave: Path, cell: str, section: str) -> Packet:
         prompt = prompt_file(tests, cell, declaration[0] if declaration else "")
         fixture = fixture_path(tests, section, inline or (declaration[0] if declaration else ""))
         if fixture is None:
-            raise ValueError("no existing fixture identified in scenarios.md")
+            raise ValueError(
+                "no existing fixture identified in scenarios.md; declare one in the cell's "
+                "own section as **Fixture:** `fixtures/<packet>`"
+            )
         if prompt is not None:
             return Packet(cell, fixture, prompt, prompt.read_bytes())
         if inline is None:
@@ -148,10 +166,31 @@ def arm_command(args: argparse.Namespace, packet: Packet, wave: Path, name: str,
     ]
     if kind != "baseline":
         command.extend(["--skill", args.skill])
-        ref = args.pre_ref if kind == "pre" else args.post_ref
+        ref = args.pre_sha if kind == "pre" else args.post_sha
         if ref:
             command.extend(["--skill-ref", ref])
     return shlex.join(command)
+
+
+def stop_line() -> str:
+    return f"# STOP. Nothing below runs until {PROTOCOL} § The order, step 4, clears it."
+
+
+def refs(args: argparse.Namespace) -> str:
+    post = (
+        (f"`{args.post_ref}`", f"`{args.post_sha}`")
+        if args.post_ref
+        else (
+            "none",
+            "[[FILL: no --post-ref was given, so post arms and canaries run from the "
+            "unpinned working tree; pin a post ref and its SHA here and in every post "
+            "command before any arm runs]]",
+        )
+    )
+    return table(
+        ("Role", "Given ref", "Commit"),
+        [("Pre", f"`{args.pre_ref}`", f"`{args.pre_sha}`"), ("Post", *post)],
+    )
 
 
 def arms(args: argparse.Namespace, packets: list[Packet], wave: Path) -> str:
@@ -186,7 +225,7 @@ def arms(args: argparse.Namespace, packets: list[Packet], wave: Path) -> str:
             "### Canary commands",
             "\n".join(["```sh", *canaries, "```"]),
             "### Scored arm commands",
-            "\n".join(["```sh", *scored, "```"]),
+            "\n".join(["```sh", stop_line(), *scored, "```"]),
         ]
     )
 
@@ -247,6 +286,10 @@ def render_prereg(args: argparse.Namespace, packets: list[Packet], wave: Path) -
 
 {neutralization}
 
+## Refs
+
+{refs(args)}
+
 ## Arms
 
 {arms(args, packets, wave)}
@@ -293,6 +336,36 @@ def render_reachability(args: argparse.Namespace, cells: dict[str, str], wave: P
 """
 
 
+def resolve(ref: str) -> str:
+    result = subprocess.run(
+        ["git", "rev-parse", "--verify", "--quiet", "--end-of-options", f"{ref}^{{commit}}"],
+        cwd=REPO,
+        check=False,
+        capture_output=True,
+        text=True,
+    )
+    if result.returncode != 0 or not result.stdout.strip():
+        raise ValueError(f"git ref does not resolve to a commit: {ref}")
+    return result.stdout.strip()
+
+
+def write_new(path: Path, data: bytes) -> None:
+    with path.open("xb") as file:
+        file.write(data)
+
+
+def validate_slug(slug: str) -> None:
+    if not re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}(?:[-_][a-z0-9]+)*", slug):
+        raise ValueError(
+            "date-slug must begin with a YYYY-MM-DD date and otherwise use lowercase "
+            "letters, digits, hyphens or underscores"
+        )
+    try:
+        datetime.date.fromisoformat(slug[:10])
+    except ValueError:
+        raise ValueError(f"date-slug does not begin with a real date: {slug}") from None
+
+
 def create_wave(args: argparse.Namespace) -> Path:
     if not re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*", args.skill):
         raise ValueError(f"unknown skill: {args.skill}")
@@ -300,8 +373,9 @@ def create_wave(args: argparse.Namespace) -> Path:
     scenarios = tests / "scenarios.md"
     if not existing(tests, scenarios) or not scenarios.is_file():
         raise ValueError(f"unknown skill or missing scenarios.md: {args.skill}")
-    if not re.fullmatch(r"[a-z0-9]+(?:[-_][a-z0-9]+)*", args.date_slug):
-        raise ValueError("date-slug must use lowercase letters, digits, hyphens or underscores")
+    validate_slug(args.date_slug)
+    args.pre_sha = resolve(args.pre_ref)
+    args.post_sha = resolve(args.post_ref) if args.post_ref else None
     wave = tests / "runs" / "artifacts" / args.date_slug
     if wave.exists() or wave.is_symlink():
         raise ValueError(f"refusing to overwrite {wave.relative_to(REPO)}")
@@ -322,17 +396,18 @@ def create_wave(args: argparse.Namespace) -> Path:
         wave / "prereg.md": render_prereg(args, packets, wave).encode("utf-8"),
         wave / "reachability.md": render_reachability(args, cells, wave).encode("utf-8"),
     }
+    directories = [tests / "runs", tests / "runs" / "artifacts", wave]
+    if prompts:
+        directories.append(wave / "prompts")
     with ExitStack() as rollback:
-        wave.mkdir(parents=True)
-        rollback.callback(wave.rmdir)
-        if prompts:
-            prompt_dir = wave / "prompts"
-            prompt_dir.mkdir()
-            rollback.callback(prompt_dir.rmdir)
+        # Remove, on failure, every directory and file this run created.
+        for directory in directories:
+            if not directory.is_dir():
+                directory.mkdir()
+                rollback.callback(directory.rmdir)
         for path, data in (prompts | documents).items():
-            with path.open("xb") as file:
-                rollback.callback(path.unlink)
-                file.write(data)
+            rollback.callback(path.unlink, missing_ok=True)
+            write_new(path, data)
         rollback.pop_all()
     return wave
 

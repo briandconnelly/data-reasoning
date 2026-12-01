@@ -82,6 +82,62 @@ def test_structural_findings(tmp_path, before, after, finding):
     assert AUTHORITY in result.stderr
 
 
+ARMS = "| DA-S9 | 1 | 0 | 3 | 3 | 7 |\n"
+ARM_TABLE = VALID.split("## Arms\n\n")[1].split("\n\n", maxsplit=1)[0]
+
+
+@pytest.mark.parametrize(
+    ("label", "text", "finding"),
+    [
+        (
+            "indented marker",
+            VALID.replace("<!-- wave-prereg:v1 -->", "  <!-- wave-prereg:v1 -->") + "[[FILL: x]]\n",
+            "unfilled scaffold blanks",
+        ),
+        (
+            "trailing whitespace on marker",
+            VALID.replace("<!-- wave-prereg:v1 -->", "<!-- wave-prereg:v1 --> \t")
+            + "[[FILL: x]]\n",
+            "unfilled scaffold blanks",
+        ),
+        ("spaced blank", VALID + "[[ FILL: x ]]\n", "unfilled scaffold blanks"),
+        ("lowercase blank", VALID + "[[fill: x]]\n", "unfilled scaffold blanks"),
+        ("wrapped blank", VALID + "[[FILL: some\nthing]]\n", "unfilled scaffold blanks"),
+        ("duplicate cell", VALID.replace(ARMS, ARMS + ARMS), "duplicate arm row"),
+        (
+            "duplicate control",
+            VALID.replace(ARMS, ARMS + ARMS.replace("DA-S9", "DA-S9 control")),
+            "duplicate arm row",
+        ),
+        *[
+            (
+                f"contentless outcome {value!r}",
+                VALID.replace("| Both refs pass |", f"| {value} |"),
+                "missing reachable-without-change disposition row",
+            )
+            for value in ("TBD", "-", "n/a", "**TBD**")
+        ],
+        (
+            "second arms section",
+            VALID + "\n## Arms\n\n" + ARM_TABLE.replace("**16**", "**99**") + "\n",
+            "more than one arm table",
+        ),
+        (
+            "second arms table",
+            VALID.replace(
+                "| **Total** | | | | | **16** |\n",
+                "| **Total** | | | | | **16** |\n\n" + ARM_TABLE.replace(ARMS, ""),
+            ),
+            "more than one arm table",
+        ),
+    ],
+)
+def test_review_holes_fail(tmp_path, label, text, finding):
+    result = run(tmp_path, text)
+    assert result.returncode == 1, label
+    assert finding in result.stderr, label
+
+
 def test_linked_reachability_blanks_fail_until_filled(tmp_path):
     prereg = VALID + "\n[Reachability](reachability.md)\n"
     reachability = tmp_path / "reachability.md"
@@ -89,6 +145,8 @@ def test_linked_reachability_blanks_fail_until_filled(tmp_path):
     result = run(tmp_path, prereg)
     assert result.returncode == 1
     assert "reachability.md: unfilled scaffold blanks: reachability verdict" in result.stderr
+    assert "PROTOCOL.md § What owes a rerun" in result.stderr
+    assert "step 1" not in result.stderr
     reachability.write_text("| DA-S1 | yes |\n", encoding="utf-8")
     result = run(tmp_path, prereg)
     assert result.returncode == 0, result.stderr
@@ -109,6 +167,32 @@ def test_unmarked_prereg_is_skipped(tmp_path):
     assert prereg.read_bytes() == original
 
 
+def test_changed_reachability_checks_its_marked_prereg(tmp_path):
+    (tmp_path / "prereg.md").write_text(VALID + "\n[Reachability](reachability.md)\n")
+    reachability = tmp_path / "reachability.md"
+    reachability.write_text("| DA-S1 | [[FILL: reachability verdict]] |\n", encoding="utf-8")
+    result = subprocess.run(
+        [sys.executable, str(SCRIPT), str(reachability)],
+        check=False,
+        capture_output=True,
+        text=True,
+    )
+    assert result.returncode == 1
+    assert "reachability verdict" in result.stderr
+
+
+def test_reachability_without_a_marked_prereg_is_skipped(tmp_path):
+    reachability = tmp_path / "reachability.md"
+    reachability.write_text("[[FILL: legacy]]\n", encoding="utf-8")
+    result = subprocess.run(
+        [sys.executable, str(SCRIPT), str(reachability)],
+        check=False,
+        capture_output=True,
+        text=True,
+    )
+    assert result.returncode == 0, result.stderr
+
+
 def test_hook_matches_artifact_preregs_in_any_tree():
     config = tomllib.loads((REPO / "prek.toml").read_text(encoding="utf-8"))
     hook = next(
@@ -122,4 +206,5 @@ def test_hook_matches_artifact_preregs_in_any_tree():
     assert pattern.search(".agents/any/tests/runs/artifacts/waves/wave/prereg.md")
     assert pattern.search("tests/runs/artifacts/wave/prereg.md")
     assert not pattern.search("skills/da/tests/runs/wave/prereg.md")
-    assert not pattern.search("skills/da/tests/runs/artifacts/wave/reachability.md")
+    assert pattern.search("skills/da/tests/runs/artifacts/wave/reachability.md")
+    assert not pattern.search("skills/da/tests/runs/wave/reachability.md")

@@ -7,30 +7,60 @@ import sys
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
-PROTOCOL = "skills/hypothesis-driven-analysis/tests/PROTOCOL.md step 1"
+PROTOCOL = "skills/hypothesis-driven-analysis/tests/PROTOCOL.md"
+PREREG_AUTHORITY = f"{PROTOCOL} step 1"
+REACHABILITY_AUTHORITY = f"{PROTOCOL} § What owes a rerun"
 MARKER = b"<!-- wave-prereg:v1 -->"
-BLANK = re.compile(r"\[\[FILL:\s*([^\]\n]+)\]\]")
+# Any spelling or wrapping of a scaffold blank, closed or not.
+BLANK = re.compile(r"\[\[\s*fill\s*:(.*?)(?:\]\]|\Z)", re.I | re.S)
+CONTENTLESS = {
+    "",
+    "-",
+    "--",
+    "\u2013",
+    "\u2014",
+    "?",
+    "...",
+    "tbd",
+    "tba",
+    "todo",
+    "n/a",
+    "na",
+    "none",
+}
 REACHABLE = "Reachable without the change?"
 ARM_HEADER = ["Cell", "Canary", "Baseline", "Pre", "Post", "Arms"]
 INTEGER = re.compile(r"[0-9]+")
 
 
-def section_table(text: str, heading: str) -> list[list[str]]:
-    section = re.search(rf"^## {heading}\n(.*?)(?=^#{{1,2}} |\Z)", text, re.M | re.S)
-    if not section:
-        return []
-    table = re.search(r"^(?:\|[^\n]*\|[ \t]*(?:\n|\Z))+", section[1], re.M)
-    if not table:
-        return []
+def section_tables(text: str, heading: str) -> list[str]:
+    sections = re.findall(rf"^## {heading}[ \t]*\n(.*?)(?=^#{{1,2}} |\Z)", text, re.M | re.S)
+    return [
+        table[0]
+        for section in sections
+        for table in re.finditer(r"^(?:\|[^\n]*\|[ \t]*(?:\n|\Z))+", section, re.M)
+    ]
+
+
+def parse_table(table: str) -> list[list[str]]:
     rows = [
         [cell.strip() for cell in re.split(r"(?<!\\)\|", line.strip()[1:-1])]
-        for line in table[0].splitlines()
+        for line in table.splitlines()
     ]
     if not rows[1:] or not all(re.fullmatch(r":?-{3,}:?", cell) for cell in rows[1]):
         return []
     if any(len(row) != len(rows[0]) for row in rows):
         return []
     return [rows[0], *rows[2:]]
+
+
+def section_table(text: str, heading: str) -> list[list[str]]:
+    tables = section_tables(text, heading)
+    return parse_table(tables[0]) if tables else []
+
+
+def has_content(value: str) -> bool:
+    return value.strip("*`_ \t").lower() not in CONTENTLESS
 
 
 def disposition_errors(text: str) -> list[str]:
@@ -40,7 +70,9 @@ def disposition_errors(text: str) -> list[str]:
         return ["missing dispositions table"]
     outcome, disposition, reachable = (table[0].index(column) for column in required)
     if not any(
-        row[outcome] and row[disposition] and row[reachable].strip("*").lower() == "yes"
+        has_content(row[outcome])
+        and has_content(row[disposition])
+        and row[reachable].strip("*").lower() == "yes"
         for row in table[1:]
     ):
         return ["missing reachable-without-change disposition row"]
@@ -48,10 +80,13 @@ def disposition_errors(text: str) -> list[str]:
 
 
 def arm_errors(text: str) -> list[str]:
-    table = section_table(text, "Arms")
-    if not table or table[0] != ARM_HEADER:
+    tables = [parse_table(table) for table in section_tables(text, "Arms")]
+    tables = [table for table in tables if table and table[0] == ARM_HEADER]
+    if not tables:
         return ["missing arm table"]
-    rows = table[1:]
+    if any(table != tables[0] for table in tables[1:]):
+        return ["more than one arm table, and they disagree"]
+    rows = tables[0][1:]
     reserves = [row for row in rows if row[0].strip("*") == "Retry reserve"]
     reserve = None
     if len(reserves) == 1 and not any(reserves[0][1:-1]):
@@ -60,6 +95,10 @@ def arm_errors(text: str) -> list[str]:
     total = totals[0][-1].strip("*") if len(totals) == 1 and not any(totals[0][1:-1]) else ""
     cells = [row for row in rows if row[0].strip("*") not in {"Total", "Retry reserve"}]
     errors = []
+    names = [row[0].strip("*").split()[0] for row in cells if row[0].strip("*").split()]
+    duplicates = sorted({name for name in names if names.count(name) > 1})
+    if duplicates:
+        errors.append("duplicate arm row for " + ", ".join(duplicates))
     if not reserve:
         errors.append("missing bounded retry reserve")
     if not cells or any(
@@ -77,27 +116,28 @@ def arm_errors(text: str) -> list[str]:
 
 
 def blank_errors(text: str) -> list[str]:
-    blanks = sorted(set(BLANK.findall(text)))
+    blanks = sorted({" ".join(blank.split()) or "(empty)" for blank in BLANK.findall(text)})
     return ["unfilled scaffold blanks: " + ", ".join(blanks)] if blanks else []
 
 
-def check_prereg(path: Path) -> list[tuple[Path, str]]:
+def check_prereg(path: Path) -> list[tuple[Path, str, str]]:
     data = path.read_bytes()
-    if MARKER not in data.splitlines():
+    if MARKER not in (line.strip() for line in data.splitlines()):
         return []
     text = data.decode("utf-8").replace("\r\n", "\n")
     errors = [
-        (path, error)
+        (path, error, PREREG_AUTHORITY)
         for error in [*blank_errors(text), *disposition_errors(text), *arm_errors(text)]
     ]
     if "](reachability.md)" in text:
         companion = path.with_name("reachability.md")
         if companion.is_file():
             errors.extend(
-                (companion, error) for error in blank_errors(companion.read_text(encoding="utf-8"))
+                (companion, error, REACHABILITY_AUTHORITY)
+                for error in blank_errors(companion.read_text(encoding="utf-8"))
             )
         else:
-            errors.append((path, "missing reachability.md"))
+            errors.append((path, "missing reachability.md", PREREG_AUTHORITY))
     return errors
 
 
@@ -106,14 +146,20 @@ def main(argv: list[str]) -> int:
     parser.add_argument("preregs", nargs="*", type=Path, metavar="prereg.md")
     args = parser.parse_args(argv)
     paths = args.preregs or sorted(REPO.glob("**/tests/runs/artifacts/**/prereg.md"))
+    # A changed reachability.md is checked through the prereg beside it, if any.
+    paths = dict.fromkeys(
+        path.with_name("prereg.md") if path.name == "reachability.md" else path
+        for path in paths
+        if path.name != "reachability.md" or path.with_name("prereg.md").is_file()
+    )
     failed = False
     for path in paths:
         try:
             errors = check_prereg(path)
         except (OSError, UnicodeError) as error:
-            errors = [(path, str(error))]
-        for location, message in errors:
-            print(f"{location}: {message} ({PROTOCOL})", file=sys.stderr)
+            errors = [(path, str(error), PREREG_AUTHORITY)]
+        for location, message, authority in errors:
+            print(f"{location}: {message} ({authority})", file=sys.stderr)
             failed = True
     return int(failed)
 
