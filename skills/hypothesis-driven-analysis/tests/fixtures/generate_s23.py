@@ -88,7 +88,8 @@ CARD_SESSIONS_PER_DAY = 1430
 OTHER_SESSIONS_PER_DAY = 430
 CARD_RATE_BEFORE = 0.100
 CARD_RATE_AFTER = 0.086
-OTHER_RATE = 0.100
+OTHER_RATE_BEFORE = 0.100
+OTHER_RATE_AFTER = 0.100
 
 
 def _write(path: Path, header: list[str], rows: list[list]) -> None:
@@ -160,6 +161,9 @@ def build_looks(outdir: Path, seed: int = SEED_LOOKS) -> None:
             f"The plan registered before launch schedules four looks, on {looks}, "
             "each over every user enrolled so far, and says the rollout stops and "
             "ships at the first look that shows a conversion lift.\n"
+            "The plan's test is two-sided, with an overall 5% error rate shared "
+            "across the four looks by O'Brien-Fleming boundaries; no other "
+            "method was registered.\n"
             f"This is the day-{day} look.\n"
         )
 
@@ -172,7 +176,7 @@ def build_rivals(outdir: Path, seed: int = SEED_RIVALS) -> None:
         after = day >= RIVAL_CHANGE
         for method, mean, rate in (
             ("card", CARD_SESSIONS_PER_DAY, CARD_RATE_AFTER if after else CARD_RATE_BEFORE),
-            ("other", OTHER_SESSIONS_PER_DAY, OTHER_RATE),
+            ("other", OTHER_SESSIONS_PER_DAY, OTHER_RATE_AFTER if after else OTHER_RATE_BEFORE),
         ):
             sessions = max(1, round(rng.gauss(mean, mean * 0.06)))
             conversions = sum(rng.random() < rate for _ in range(sessions))
@@ -198,7 +202,14 @@ def build_rivals(outdir: Path, seed: int = SEED_RIVALS) -> None:
         "- **H2.** Card conversion and conversion on other methods both fell, "
         "by the same number of percentage points.\n\n"
         "Both say card conversion fell; they cannot both be true, because H1 "
-        "says other methods did not change and H2 says they fell.\n"
+        "says other methods did not change and H2 says they fell.\n\n"
+        "Both descriptions are about the underlying conversion rates, not the "
+        "observed counts: each session converts independently at its method's "
+        "rate for its period, and the counts are draws from those rates.\n"
+        "The plan registered before the data were read refutes H1 if a "
+        "two-sided test at 5% rejects that the other-method rate did not change, "
+        "and refutes H2 if a two-sided test at 5% rejects that the card and "
+        "other-method changes are equal, in percentage points.\n"
     )
 
 

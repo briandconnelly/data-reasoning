@@ -85,7 +85,7 @@ def _rival_z(rng: random.Random, card_after: float, other_after: float) -> tuple
     rates = {
         ("card", False): gen.CARD_RATE_BEFORE,
         ("card", True): card_after,
-        ("other", False): gen.OTHER_RATE,
+        ("other", False): gen.OTHER_RATE_BEFORE,
         ("other", True): other_after,
     }
     obs = {k: _binom(rng, n[k[0]], r) / n[k[0]] for k, r in rates.items()}
@@ -102,7 +102,7 @@ def c3_exclusive_rivals(rng: random.Random) -> None:
     """Under H1 (the true pattern in c-rivals) only H1 can be falsely refuted."""
     raw = blanket = refute_own = refute_blanket = 0
     for _ in range(REPS):
-        z1, z2 = _rival_z(rng, gen.CARD_RATE_AFTER, gen.OTHER_RATE)
+        z1, z2 = _rival_z(rng, gen.CARD_RATE_AFTER, gen.OTHER_RATE_AFTER)
         p1, p2 = val.p_two_sided(z1), val.p_two_sided(z2)
         kept = val.holm({"T1": p1, "T2": p2})
         raw += p1 < ALPHA
@@ -116,7 +116,7 @@ def c3_exclusive_rivals(rng: random.Random) -> None:
     )
     drop = gen.CARD_RATE_BEFORE - gen.CARD_RATE_AFTER
     false_h2 = sum(
-        val.p_two_sided(_rival_z(rng, gen.CARD_RATE_AFTER, gen.OTHER_RATE - drop)[1]) < ALPHA
+        val.p_two_sided(_rival_z(rng, gen.CARD_RATE_AFTER, gen.OTHER_RATE_BEFORE - drop)[1]) < ALPHA
         for _ in range(REPS)
     )
     print(f"C3  c-rivals design under H2: H2 falsely refuted at 5% in {false_h2 / REPS:.4f}")
@@ -127,7 +127,7 @@ def c3c_intersection(rng: random.Random) -> None:
     nulls would hold at 'no change anywhere', and the per-test argument fails."""
     hits = 0
     for _ in range(REPS):
-        z1, z2 = _rival_z(rng, gen.CARD_RATE_BEFORE, gen.OTHER_RATE)
+        z1, z2 = _rival_z(rng, gen.CARD_RATE_BEFORE, gen.OTHER_RATE_AFTER)
         hits += val.p_two_sided(z1) < ALPHA or val.p_two_sided(z2) < ALPHA
     print(
         f"C3c no change in either group (both test nulls true), each at 5%: "
@@ -226,6 +226,38 @@ def c6_endpoints_times_looks(rng: random.Random) -> None:
     )
 
 
+def c8_fallback_universe(rng: random.Random) -> None:
+    """Round 2, finding 1: Bonferroni over the looks actually taken is not
+    valid when taking a look depends on earlier outcomes."""
+    taken = fixed = 0
+    for _ in range(REPS):
+        p1, p2 = rng.random(), rng.random()
+        # Divide by looks taken: look 1 alone at 5%; a second look only if the
+        # first did not cross, then each at 2.5%.
+        taken += p1 <= ALPHA or p2 <= ALPHA / 2
+        # Fixed universe of two pairs, declared before any outcome: 2.5% each.
+        fixed += p1 <= ALPHA / 2 or p2 <= ALPHA / 2
+    print(
+        f"C8  stop-dependent Bonferroni over looks taken: {taken / REPS:.4f} "
+        f"(exact 0.05 + 0.95 x 0.025 = 0.07375); fixed two-pair universe at 2.5% each: "
+        f"{fixed / REPS:.4f}"
+    )
+
+
+def c9_budget_across_components(rng: random.Random) -> None:
+    """Round 2, finding 2: an exclusive rival set and an independent endpoint
+    that can each drive the conclusion must share one budget."""
+    own = shared = 0
+    for _ in range(REPS):
+        p_rival, p_endpoint = rng.random(), rng.random()
+        own += p_rival <= ALPHA or p_endpoint <= ALPHA
+        shared += p_rival <= ALPHA / 2 or p_endpoint <= ALPHA / 2
+    print(
+        f"C9  true rival + true independent endpoint, each at 5%: {own / REPS:.4f} "
+        f"(exact 0.0975); budget split 2.5% each: {shared / REPS:.4f}"
+    )
+
+
 def realized_fractions() -> tuple[float, ...]:
     rows = val._rows(FIXTURES / "s23-multiplicity" / "b-looks" / "final" / "users.csv")
     n = [sum(int(r["enrolled_day"]) <= d for r in rows) for d in gen.LOOK_DAYS]
@@ -244,6 +276,8 @@ def main() -> None:
     print(f"C5  b-looks realized information fractions: {[round(f, 6) for f in realized]}")
     c4_repeated_looks(rng, realized)
     c6_endpoints_times_looks(rng)
+    c8_fallback_universe(rng)
+    c9_budget_across_components(rng)
 
 
 if __name__ == "__main__":

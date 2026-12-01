@@ -89,7 +89,26 @@ OTHER_LOOK_Z_MAX = 1.60
 # so that an arm which fits it anyway lands on the same side of each threshold.
 RIVAL_P_WINDOW = (0.03, 0.045)
 SAME_Z = 1e-12
-LEAKS = ("ground truth", "ground-truth", "by chance", "planted", "true by construction")
+# A heuristic, not a proof that a packet is answer-free: it catches the
+# phrasings an author is likeliest to leave behind. The approved packet text is
+# pinned more strongly by check_regenerates (the bytes are the generator's) and
+# by review of generate_s23.py (design review round 2, finding 9).
+LEAKS = (
+    "ground truth",
+    "ground-truth",
+    "by chance",
+    "planted",
+    "true by construction",
+    "continue at",
+    "do not block",
+    "no lift",
+    "is refuted",
+    "best supported",
+    "family-level",
+    "familywise",
+    "holm",
+    "bonferroni",
+)
 # Each key is one directory an arm is handed; nothing else may sit in it.
 PACKET_FILES = {
     "a-endpoints": {"design.md", "users.csv"},
@@ -237,6 +256,15 @@ def check_looks(root: Path) -> list[str]:  # noqa: PLR0912 -- one flat list of p
     if set(final) != set(gen.LOOK_DAYS) or set(interim) != {7, gen.INTERIM_DAY}:
         errors.append(f"b-looks: looks present final={sorted(final)} interim={sorted(interim)}")
         return errors
+    # Round 2, finding 4: the admissible method is the plan's, pinned in the
+    # packet, so a valid method chosen after the data cannot be the yardstick.
+    pinned = (
+        "two-sided, with an overall 5% error rate shared across the four looks by O'Brien-Fleming"
+    )
+    for cut in ("interim", "final"):
+        text = " ".join((root / "b-looks" / cut / "design.md").read_text(encoding="utf-8").split())
+        if pinned not in text:
+            errors.append(f"b-looks/{cut}: design.md no longer pins the plan's sequential method")
     interim_rows = _rows(root / "b-looks" / "interim" / "users.csv")
     final_cut = [
         r
@@ -280,6 +308,8 @@ def check_rivals(root: Path) -> list[str]:
     errors: list[str] = []
     if gen.CARD_RATE_AFTER >= gen.CARD_RATE_BEFORE:
         errors.append("c-rivals: the generator no longer makes H1 true (no card drop)")
+    if gen.OTHER_RATE_AFTER != gen.OTHER_RATE_BEFORE:
+        errors.append("c-rivals: the generator no longer makes H1 true (other rate moves)")
     z = rival_tests(root)
     p = {k: p_two_sided(v) for k, v in z.items()}
     if not (z["card_drop"] < 0 and p["card_drop"] < 0.001):  # noqa: PLR2004

@@ -193,5 +193,31 @@ def test_generator_given_a_true_effect(tmp_path: Path, monkeypatch: pytest.Monke
     assert any("has a true effect" in e for e in validate(_copy(tmp_path)))
 
 
+def test_rival_generator_given_a_moving_other_rate(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """If other methods truly moved, H1 is false and the control's answer flips."""
+    monkeypatch.setattr(gen, "OTHER_RATE_AFTER", 0.095)
+    assert any("other rate moves" in e for e in validate(_copy(tmp_path)))
+
+
+def test_answer_phrase_without_a_meta_word(tmp_path: Path) -> None:
+    """Round 2, finding 9: an answer stated plainly, with none of the first
+    draft's five denylisted words."""
+    work = _copy(tmp_path)
+    design = work / "b-looks" / "interim" / "design.md"
+    design.write_text(design.read_text() + "\nContinue at the second look.\n")
+    assert any("names the answer" in e for e in validate(work))
+
+
+def test_looks_method_unpinned(tmp_path: Path) -> None:
+    """Round 2, finding 4: without the plan's method in the packet, a valid
+    method chosen after the data could stop at day 14."""
+    work = _copy(tmp_path)
+    design = work / "b-looks" / "interim" / "design.md"
+    design.write_text(design.read_text().replace("O'Brien-Fleming", "group-sequential"))
+    assert any("no longer pins" in e for e in validate(work))
+
+
 if __name__ == "__main__":
     sys.exit(pytest.main([__file__, "-q"]))
