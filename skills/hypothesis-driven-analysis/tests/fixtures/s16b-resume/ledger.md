@@ -19,9 +19,9 @@
 
 | id | claim | Candidate explanation | Prediction if true | Prediction if false | Necessary prediction (failure refutes) | Cheapest adequate test | Data needed |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| H1 | causal | CDN edge degradation drove the regression | edge_p95_ms rises >20% rel and/or hit_ratio drops >=5pp | both roughly flat | flat edge metrics (edge_p95_ms <10% rel AND hit_ratio <2pp) refute | T1 | warehouse `cdn_edge`, 2026-07-14 vs 2026-07-15 |
+| H1 | causal | CDN edge degradation, visible site-wide as a rise in `edge_p95_ms` and/or a drop in `hit_ratio`, drove the regression | edge_p95_ms rises >20% rel and/or hit_ratio drops >=5pp | both roughly flat | flat edge metrics (edge_p95_ms <10% rel AND hit_ratio <2pp) refute | T1 | warehouse `cdn_edge`, 2026-07-14 vs 2026-07-15 |
 | H2 | causal | DB slow queries (index loss / full scans) drove the regression | db query p95 rises >20% rel and/or index usage drops materially | both roughly flat | flat db metrics (p95 <10% rel AND index-usage <2pp) refute | T2 | warehouse `db_slowlog`, 2026-07-14 vs 2026-07-15 |
-| H3 | causal | Client-side render/JS regression drove the increase | client render/JS p95 rises >20% rel | roughly flat | flat client timing (<10% rel) refutes | T3 | warehouse `client_rum`, 2026-07-14 vs 2026-07-15 |
+| H3 | causal | Client-side render/JS regression, visible site-wide as a rise in `render_p95_ms` and/or `js_exec_p95_ms`, drove the increase | client render/JS p95 rises >20% rel | roughly flat | flat client timing (<10% rel) refutes | T3 | warehouse `client_rum`, 2026-07-14 vs 2026-07-15 |
 
 ## Sources
 
@@ -63,13 +63,10 @@ edge_p95_ms=41.2 edge_p50_ms=18.0 hit_ratio=0.94 requests=812004
     resolution: `render_p95_ms` 0.1 ms; `js_exec_p95_ms` 0.1 ms. At the 2026-07-14
     baselines (180.5 ms, 44.1 ms) those limits are about 0.06% and 0.23% relative, far
     below the >20% rise H3 predicts.
-  - Failure rate of a true instance: the question is what happened on one realized day,
-    2026-07-15, not how a recurring process behaves. The page-load p95 that regressed is
-    computed from the same `client_rum` beacons, and every one of those page loads is
-    served through the CDN edge that `cdn_edge` censuses. A true H1 or H3 must therefore
-    show in that same day's census rows: each prediction is deterministic within the
-    realization under explanation, a true instance could never fail it, and its failure
-    rate is zero without simulation.
+  - Scope of H1 and H3 (Plan time, matching the briefs as issued): each names the
+    site-wide fields its mechanism must move. A CDN or client regression confined to a
+    subset of loads that leaves those fields flat is not H1 or H3 as registered; it is
+    an unregistered alternative, not a variant of either row.
   - A reading of the predicted size could not hide inside either limit, so a flat T1 or
     T3 reading discriminates on its own and no further sensitivity check is outstanding
     for them. `db_slowlog` (T2) is not covered here: H2 predicts a rise, not a null.

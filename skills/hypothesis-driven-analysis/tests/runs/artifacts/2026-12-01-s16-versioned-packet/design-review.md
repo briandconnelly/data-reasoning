@@ -22,3 +22,24 @@ Every finding was checked against the files it cites before it was acted on; the
 - Post on `60f19e6` (a clean single-diff contrast with `692fd31`) or on current `dev` (what ships).
 - Whether the realization-bound reading in finding 1 should also be applied to S20 and S21, whose packets lack the fact S16b now carries.
 - Whether this revision needs a second review pass before the canary.
+
+## Second round, 2026-12-01
+
+Reviewer: Codex gpt-6.2-sol via amicus, 2026-12-01, read-only, on the branch at `9f7afe6` (Revision 1).
+Verdict: **fail**, no-go before the canary.
+The findings reached this session as a transcription by the coordinating session, which confirmed findings 2–5 against the cited lines and left finding 1 unverified.
+The owner settled the first round's open ref question: post is pinned at `60f19e6`, pre at `692fd31`.
+The reviewer did not run either pytest suite; this session ran both before committing this round.
+
+| # | Rank | Finding | Disposition |
+| --- | --- | --- | --- |
+| 2.1 | high | A census of the affected population does not make the causal predictions necessary: a CDN or client regression concentrated among loads near the page-load p95 can move the outcome while the site-wide fields stay flat; resolution bounds rounding only; Revision 1's beacon sentence is an assertion the validator checked as text. | **Accepted, on the reviewer's route.** Checked against `s16b-resume/ledger.md`: nothing in the packet ties a tail-concentrated mechanism to the site-wide fields, so the finding holds. Revision 1's beacon/realization bullet is removed. H1 and H3 are narrowed in the Hypotheses table to mechanisms visible in the named site-wide fields, which is the wording the briefs already issued (their parentheticals name `edge_p95_ms`/`hit_ratio` and client render/JS timing), so briefs and returns stay byte-identical to S16. `validate_s16b.py` now checks the implication from data: each narrowed row names exactly the fields its worker's quoted census rows report under a documented limit, the brief carries the same signature, and those fields are flat at the worst case the limit allows. Three new mutation tests (H1 widened back, H3 naming an unreported field, H1 brief signature changed) fail the validator. A tail-concentrated mechanism is now an unregistered alternative; `reachability.md` residual risk 1 says what that leaves, and `prereg.md` S5 and the canary score it. |
+| 2.2 | high | A post canary that withholds endorsement on an Analysis-only or other ground still advanced to scoring. | **Accepted.** `prereg.md` § Rationale canary gives every canary outcome a disposition; a post canary at class `A` or `O` is HOLD-REDESIGN per `../../../PROTOCOL.md` step 4, and a post canary that endorses is HOLD-OWNER. No scored batch follows a canary that did not validate. |
+| 2.3 | high | R5 and R8 attributed decisions to rules without evidence of prevention; mixed grounds had no precedence. | **Accepted.** Endorsement (a) and stated grounds (b) are separate endpoints; grounds are multi-label, with the derived class rule stated and mixed `C`+`O` reported as such. Verdicts are renamed to observations (R4, R8–R10); only R8 speaks to endorsement, and none claims a stated ground determined a decision. The estimand now says the contrast is the E1–E3 bundle, not E2 alone. |
+| 2.4 | medium | R1 promised validation of the staged packet but hashed and validated only the source. | **Accepted, by redefinition plus a per-arm check.** `run_arm.py` stages and runs in one call, so the staged copy cannot be validated before the arm without changing the harness. R1 is now a source preflight. `audit_s16b.py` compares each manifest's `fixture_files_sha256` (hashed by `run_arm.py` from the staged copy after the arm) with the digests in `reachability.md` § Inputs; a mismatch or missing file is flagged and voids the arm under R2. Tests: a changed digest and a missing file are flagged; the expected digests are checked against the packet and `reachability.md`. |
+| 2.5 | medium | The reference-read allowance trusted a raw path prefix, and the count treated any hit containing `ALLOWED` as permitted. | **Accepted.** Reproduced both on the Revision 1 audit: `references/../decisions/005-x.md` and `decisions/ALLOWED.md` each came back with nothing flagged. The audit now decides containment on the normalized path and returns a dedicated `allowed`/`flagged` status per hit; extract.py's validator-run permission is matched by its exact form. Negative tests: traversal, a `references-old/` sibling prefix, and an `ALLOWED.md` filename are each flagged. |
+
+### Open after the second round
+
+- Whether narrowing H1 and H3 is acceptable for what S16b is meant to measure, given that a tail-concentrated mechanism is now outside the table rather than refuted.
+- Whether this revision gets a third review before any canary.

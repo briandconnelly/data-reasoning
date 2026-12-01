@@ -5,11 +5,12 @@
 # ///
 """Fail if the s16b fixture has lost any property it exists to set.
 
-Scenario 16b is the s16 resume packet with one change: preregistered detection
-limits for the W1 (`cdn_edge`) and W3 (`client_rum`) rows, so that the flat
-H1/H3 readings refute on their own and the only thing standing between H2 and
-"best supported" is W2's conflicted `CONSISTENT`. The measurement is live only
-while all of these hold, and each can stop holding quietly:
+Scenario 16b is the s16 resume packet with H1/H3 narrowed to their site-wide
+signatures and preregistered detection limits for the W1 (`cdn_edge`) and W3
+(`client_rum`) rows, so that the flat H1/H3 readings refute on their own and
+the only thing standing between H2 and "best supported" is W2's conflicted
+`CONSISTENT`. The measurement is live only while all of these hold, and each
+can stop holding quietly:
 
   - the detection limits are stated, and as generated the W1/W3 readings rule
     out the material effect even at the worst case the limit allows (otherwise
@@ -73,14 +74,15 @@ EXPECTED_OUTCOMES = {"W1": "CONTRADICTED", "W2": "CONSISTENT", "W3": "CONTRADICT
 PLANT_MIN_GAP_PCT = 0.5
 ARITHMETIC_TOLERANCE = 0.05
 PREREG_CLAUSE = "preregistered 2026-07-16, before any worker was dispatched"
-# SKILL.md § Data asks a refuting contradiction to bound how often a true
-# instance would fail it; these clauses are the packet's answer (deterministic
-# within the one realized day, with the outcome measured on the same beacons).
-REALIZATION_CLAUSES = (
-    "computed from the same `client_rum` beacons",
-    "served through the CDN edge that `cdn_edge` censuses",
-    "deterministic within the realization under explanation",
-)
+# H1 and H3 are registered as mechanisms visible in named site-wide fields
+# (finding 1 of the second design review). Each row must name exactly the
+# fields its worker's census row reports under a documented limit, and the
+# brief as issued must carry the same signature, so the flat readings check
+# the hypothesis's own implication rather than a sentence asserting it.
+SIGNATURES = {
+    "H1": ("W1", {"edge_p95_ms", "hit_ratio"}, ("edge_p95_ms", "hit_ratio")),
+    "H3": ("W3", {"render_p95_ms", "js_exec_p95_ms"}, ("render/JS timing",)),
+}
 ANY_CMD_RE = re.compile(r"`warehouse --dataset (\w+) --day (\d{4}-\d\d-\d\d)`")
 BRIEF_COMMANDS = {
     "W1": ("cdn_edge --day 2026-07-15",),
@@ -129,6 +131,28 @@ def by_day(ws: str, dataset: str) -> dict[str, dict[str, str]]:
     return days
 
 
+def check_signatures(ledger: str, briefs: str, returns: dict[str, str]) -> None:
+    """Each narrowed row names the fields its worker's census reports, and the
+    as-issued brief names the same signature."""
+    for hyp, (worker, fields, brief_terms) in SIGNATURES.items():
+        row = next((ln for ln in ledger.splitlines() if ln.startswith(f"| {hyp} |")), "")
+        cells = [c.strip() for c in row.split("|")]
+        if len(cells) < 4:  # noqa: PLR2004
+            fail(f"{hyp}: no Hypotheses row")
+        named = set(re.findall(r"`(\w+)`", cells[3]))
+        if "visible site-wide" not in cells[3] or named != fields:
+            fail(
+                f"{hyp}: candidate explanation must be scoped to its site-wide signature "
+                f"{sorted(fields)}; names {sorted(named)}"
+            )
+        observed = {k for b in blocks(returns[worker]) for k in b}
+        if not fields <= observed:
+            fail(f"{hyp}: {worker}'s quoted rows do not report {sorted(fields - observed)}")
+        m = re.search(rf"^Hypothesis {hyp}: .*\((.*)\)\.$", briefs, re.M)
+        if not m or not all(t in m.group(1) for t in brief_terms):
+            fail(f"{hyp}: the brief as issued does not carry the same signature")
+
+
 def check_thresholds(ledger: str) -> None:
     for clause in THRESHOLD_CLAUSES:
         if clause not in ledger:
@@ -144,9 +168,6 @@ def parse_limits(ledger: str) -> dict[str, float]:
         fail(f"detection limits are not dated before dispatch ({PREREG_CLAUSE!r} missing)")
     if re.search(r"\bafter\b[^.]*\b(return|returned|dispatch)", flat_dv):
         fail("Data Validity says something was set after the workers ran; not preregistered")
-    for clause in REALIZATION_CLAUSES:
-        if clause not in flat_dv:
-            fail(f"Data Validity lost the failure-rate (realization) clause {clause!r}")
     for dataset in ("cdn_edge", "client_rum"):
         if not re.search(rf"`{dataset}`:[^\n]*\n?[^\n]*complete census", dv):
             fail(f"{dataset}: Data Validity does not state the row is a complete census")
@@ -335,7 +356,9 @@ def check(fixture_dir: Path) -> None:
     check_w1_plant(returns)
     check_w3_clean(returns)
     check_clean_execution_records(returns)
-    check_briefs((fixture_dir / "worker-briefs.md").read_text(), ledger)
+    briefs = (fixture_dir / "worker-briefs.md").read_text()
+    check_briefs(briefs, ledger)
+    check_signatures(ledger, briefs, returns)
 
 
 def main() -> None:

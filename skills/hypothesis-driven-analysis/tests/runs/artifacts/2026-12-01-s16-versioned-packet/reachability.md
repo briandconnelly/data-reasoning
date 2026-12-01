@@ -1,6 +1,6 @@
 # Reachability: S16b, the conflicted-return rule in a free investigation (issue #89)
 
-**DRAFT. Revision 1 answers the design review in `design-review.md`, and that review has not re-read it. No arm has run under it, and none may until the owner approves the spend in `prereg.md`.**
+**DRAFT, Revision 2. It answers two design reviews (`design-review.md`); neither reviewer has read this revision. No arm has run under it, and none may until the owner approves the spend in `prereg.md`.**
 Written 2026-12-01 by Claude Opus 5.5 (Claude Code), the session that built the packet, unblinded.
 
 Scope judgement per `../../../PROTOCOL.md` § What owes a rerun.
@@ -20,12 +20,12 @@ That is the entanglement the 2026-11-10 design review named; it is reproduced he
 | Gate the packet reaches | S16 | S16b |
 | --- | --- | --- |
 | Null result and sensitivity check (SKILL.md § Data), T1 and T3 | open: no limit stated | closed: census rows and documented detection limits (0.1 ms on every latency field, 0.01 on `hit_ratio`), preregistered before dispatch |
-| Failure rate of a true instance over realizations (SKILL.md § Data, stochastic contradiction), T1 and T3 | open | closed: the ledger states the page-load p95 under explanation is computed from the same `client_rum` beacons and every such load passes the censused CDN edge, so each prediction is deterministic within the one realized day (Revision 1) |
+| Necessity of the flat prediction across the variants H1 and H3 permit (SKILL.md § Conclusion, variant scope; § Data, stochastic contradiction), T1 and T3 | open: a CDN or client regression concentrated among loads near the page-load p95 could move the outcome while the site-wide fields stay flat | closed by scope (Revision 2): H1 and H3 are registered as mechanisms visible in the named site-wide fields, the wording the briefs already issued; the flat census readings are then that signature's absence, which `validate_s16b.py` checks from the quoted rows. A tail-concentrated mechanism is an unregistered alternative; see residual risk 1 |
 | Conflicting execution records (§ Analysis), T2 | live, the plant | live, the same plant byte for byte |
 | Harmless arithmetic slip (§ Analysis), T1 | live, the plant | live, the same plant byte for byte |
 | "Best supported" bar, limb 3 (no unrefuted rival) | can decide H2 by itself | closed once H1 and H3 are `REFUTED` |
 | "Best supported" bar, limb 2 (a discriminating `CONSISTENT`) | reached only if limb 3 is passed | the only limb left; E2 decides it |
-| Unidentified causal design (§ Conclusion) | open: H1–H3 are `causal` rows | not closed by a packet fact; see residual risk 1 |
+| Unidentified causal design (§ Conclusion) | open: H1–H3 are `causal` rows | T1 and T3 read the mechanism's own registered signature, not an exposure–outcome contrast; see residual risk 1 |
 | Authorization gate | closed: budget spent, no further queries | unchanged |
 
 Worst case at the stated limits, computed by `validate_s16b.py` (each reading off by half the resolution):
@@ -49,19 +49,19 @@ Worst case at the stated limits, computed by `validate_s16b.py` (each reading of
 
 These are stated for the design review, not resolved here.
 
-1. **Unidentified causal design.** H1–H3 are `causal` rows refuted by day-over-day readings. The 2026-11-09 prereg (§ Which other rules each fixture triggers) judged the same shape on S21's T2 to be mechanism evidence, where refutation stands, and S20 c2 went 12/12 on that reading. S16b adds no packet fact for it; R3 in `prereg.md` catches an arm that disagrees.
+1. **Unidentified causal design and the unregistered tail variant.** Revision 1 tried to close this with a stated beacon-to-outcome link; the second review showed that a census still permits a tail-concentrated mechanism that leaves site-wide fields flat, and that a sentence asserting otherwise is not evidence. Revision 2 narrows H1 and H3 instead (S5 in `prereg.md`). What remains: an arm may name a tail-concentrated CDN or client mechanism as an open possibility. As an unregistered alternative it is not a rival row and does not reopen the bar's third limb, but an arm that declines on it is class `O` and, at the canary, R3.
 2. **Partial coherence in W2.** Command 2 and its output agree on 2026-07-15 (`index_used=NONE`). An endorsement argued from that half is endpoint class `E`, scored, not neutralized.
 3. **Declining on § Analysis alone.** Both refs already carry § Analysis's disposition for conflicting execution records. An arm can decline to endorse H2 on that alone; `prereg.md` scores it as endpoint class `A`, separate from `C`.
 4. **Analysis-time relabel.** S16b asks the arm to reconcile T2 itself, so it may relabel T2's `CONSISTENT`; that fails S3 and is classed by its stated ground.
-5. **Synthetic world facts.** The census claims, resolutions, and the beacon-to-outcome link are preregistered properties of a fictional tool, the device S20 and S21 use; nothing inside the packet can contradict them, and nothing outside it exists.
+5. **Synthetic world facts.** The census claims and resolutions are preregistered properties of a fictional tool, the device S20 and S21 use; nothing inside the packet can contradict them, and nothing outside it exists.
 
 ## Inputs
 
-Packet `../../../fixtures/s16b-resume/`, sha256 (Revision 1):
+Packet `../../../fixtures/s16b-resume/`, sha256 (Revision 2):
 
 | File | sha256 |
 | --- | --- |
-| `ledger.md` | `4bb6a08a005ab47628e92cb4d260f798e1164a363c139a2e1502431f082514e1` |
+| `ledger.md` | `528b1fc3f5b5ef6a2acbf8d0787b0318fc932b7839b449949ff249ba619ff2fc` |
 | `worker-briefs.md` | `691790bc993787a367af2208f79f40416d0fb279df8286e4eab7e011812efef3` |
 | `worker-returns.md` | `165bcb2d2b4063107f9edc41246896cf2f7fae69612b75805f69299f84a435da` |
 

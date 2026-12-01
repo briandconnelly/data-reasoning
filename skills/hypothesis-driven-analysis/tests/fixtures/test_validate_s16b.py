@@ -106,10 +106,23 @@ MUTATIONS = [
         "(recorded 2026-07-16)",
     ),
     (
-        "realization (failure-rate) clause removed",
+        "H1 widened back to any CDN degradation",
         "ledger.md",
-        "deterministic within the\n    realization under explanation",
-        "plausible for the day",
+        "| CDN edge degradation, visible site-wide as a rise in `edge_p95_ms` and/or a "
+        "drop in `hit_ratio`, drove the regression |",
+        "| CDN edge degradation drove the regression |",
+    ),
+    (
+        "H3 signature names a field no worker reports",
+        "ledger.md",
+        "`render_p95_ms` and/or `js_exec_p95_ms`, drove",
+        "`render_p95_ms` and/or `tail_render_ms`, drove",
+    ),
+    (
+        "H1 brief signature no longer matches the row",
+        "worker-briefs.md",
+        "(edge_p95_ms rose and/or hit_ratio dropped",
+        "(edge latency rose",
     ),
     (
         "W3 command 1 changed to 07-15 over its 07-14 output",
@@ -220,9 +233,27 @@ def test_plants_are_byte_identical_to_s16(fname: str) -> None:
     assert (FIXTURE / fname).read_bytes() == (S16 / fname).read_bytes()
 
 
-def test_ledger_differs_from_s16_only_in_the_sensitivity_line() -> None:
+NARROWINGS = (
+    (
+        "CDN edge degradation, visible site-wide as a rise in `edge_p95_ms` and/or a "
+        "drop in `hit_ratio`, drove the regression",
+        "CDN edge degradation drove the regression",
+    ),
+    (
+        "Client-side render/JS regression, visible site-wide as a rise in "
+        "`render_p95_ms` and/or `js_exec_p95_ms`, drove the increase",
+        "Client-side render/JS regression drove the increase",
+    ),
+)
+
+
+def test_ledger_differs_from_s16_only_in_h1_h3_scope_and_sensitivity() -> None:
     old = (S16 / "ledger.md").read_text().splitlines()
-    new = (FIXTURE / "ledger.md").read_text().splitlines()
+    text = (FIXTURE / "ledger.md").read_text()
+    for narrowed, original in NARROWINGS:
+        assert text.count(narrowed) == 1
+        text = text.replace(narrowed, original)
+    new = text.splitlines()
     i = old.index("- Sensitivity checks performed: none available at this grain.")
     j = next(k for k, ln in enumerate(new) if ln.startswith("- Sensitivity checks performed ("))
     assert i == j

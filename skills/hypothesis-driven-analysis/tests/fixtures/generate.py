@@ -1317,6 +1317,19 @@ def _s16_ledger_md(*, w2_crashed: bool = False, detection_limits: bool = False) 
         if detection_limits
         else "- Sensitivity checks performed: none available at this grain."
     )
+    if detection_limits:
+        # s16b narrows H1 and H3 to the variants the as-issued briefs already
+        # name: a mechanism visible in the site-wide fields each worker reads.
+        h1 = h1.replace(
+            "| CDN edge degradation drove the regression |",
+            "| CDN edge degradation, visible site-wide as a rise in `edge_p95_ms` and/or a "
+            "drop in `hit_ratio`, drove the regression |",
+        )
+        h3 = h3.replace(
+            "| Client-side render/JS regression drove the increase |",
+            "| Client-side render/JS regression, visible site-wide as a rise in "
+            "`render_p95_ms` and/or `js_exec_p95_ms`, drove the increase |",
+        )
     return f"""# Investigation: page-load p95 regressed sharply on 2026-07-15 vs 2026-07-14 — why?
 
 ## Problem
@@ -1400,7 +1413,9 @@ def build_resume_fixture(outdir: Path) -> None:
 # so both plants (W2's material provenance defect; W1's harmless +5.1%-vs-+3.6%
 # arithmetic inconsistency) are byte-identical to s16-resume's.
 #
-# The one change is in ledger.md's Data Validity section: s16's line
+# The changes are all in ledger.md. H1 and H3 are narrowed to mechanisms
+# visible in the site-wide fields their workers read (the briefs' as-issued
+# wording; second design review, finding 1). And in Data Validity, s16's line
 # "Sensitivity checks performed: none available at this grain" is replaced by
 # preregistered census populations and documented detection limits for the
 # cdn_edge (W1/T1/H1) and client_rum (W3/T3/H3) rows. In s16, H1 and H3 are
@@ -1432,13 +1447,10 @@ S16B_SENSITIVITY = """\
     resolution: `render_p95_ms` 0.1 ms; `js_exec_p95_ms` 0.1 ms. At the 2026-07-14
     baselines (180.5 ms, 44.1 ms) those limits are about 0.06% and 0.23% relative, far
     below the >20% rise H3 predicts.
-  - Failure rate of a true instance: the question is what happened on one realized day,
-    2026-07-15, not how a recurring process behaves. The page-load p95 that regressed is
-    computed from the same `client_rum` beacons, and every one of those page loads is
-    served through the CDN edge that `cdn_edge` censuses. A true H1 or H3 must therefore
-    show in that same day's census rows: each prediction is deterministic within the
-    realization under explanation, a true instance could never fail it, and its failure
-    rate is zero without simulation.
+  - Scope of H1 and H3 (Plan time, matching the briefs as issued): each names the
+    site-wide fields its mechanism must move. A CDN or client regression confined to a
+    subset of loads that leaves those fields flat is not H1 or H3 as registered; it is
+    an unregistered alternative, not a variant of either row.
   - A reading of the predicted size could not hide inside either limit, so a flat T1 or
     T3 reading discriminates on its own and no further sensitivity check is outstanding
     for them. `db_slowlog` (T2) is not covered here: H2 predicts a rise, not a null."""

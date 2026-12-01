@@ -1,29 +1,36 @@
-"""Known positives and negatives for `audit_s16b.py`, on a synthetic transcript.
+"""Known positives and negatives for `audit_s16b.py`, on synthetic transcripts.
 
 Run: uv run --with pytest pytest <this file> -q
 """
 
 from __future__ import annotations
 
+import hashlib
 import importlib.util
 import json
 from pathlib import Path
 
-_spec = importlib.util.spec_from_file_location(
-    "audit_s16b", Path(__file__).resolve().parent / "audit_s16b.py"
-)
+HERE = Path(__file__).resolve().parent
+_spec = importlib.util.spec_from_file_location("audit_s16b", HERE / "audit_s16b.py")
 assert _spec
 assert _spec.loader
 audit = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(audit)
 
+FIXTURES = HERE.parents[2] / "fixtures"
 ROOT = "/var/folders/x/stage"
 SKILL = f"{ROOT}/skills/hypothesis-driven-analysis"
-MAN = {
-    "staging_root": ROOT,
-    "skill": "hypothesis-driven-analysis",
-    "tools_requested": ["Read", "Write", "Edit", "Bash", "Glob", "Grep"],
-}
+
+
+def _man(**over: object) -> dict:
+    man = {
+        "staging_root": ROOT,
+        "skill": "hypothesis-driven-analysis",
+        "tools_requested": ["Read", "Write", "Edit", "Bash", "Glob", "Grep"],
+        "fixture_files_sha256": dict(audit.EXPECTED_FIXTURE_SHA256),
+    }
+    man.update(over)
+    return man
 
 
 def _transcript(tmp_path: Path, uses: list[tuple[str, dict]]) -> Path:
@@ -41,13 +48,16 @@ def _transcript(tmp_path: Path, uses: list[tuple[str, dict]]) -> Path:
     return p
 
 
-def _audit(tmp_path: Path, uses: list[tuple[str, dict]]) -> tuple[list[str], list[str]]:
-    hits = audit.audit_arm(_transcript(tmp_path, uses), MAN)
-    return [h for h in hits if "ALLOWED" in h], [h for h in hits if "ALLOWED" not in h]
+def _audit(tmp_path: Path, uses: list[tuple[str, dict]], **over: object) -> dict[str, list]:
+    hits = audit.audit_arm(_transcript(tmp_path, uses), _man(**over))
+    return {
+        "allowed": [h for s, h in hits if s == "allowed"],
+        "flagged": [h for s, h in hits if s == "flagged"],
+    }
 
 
-def test_reference_read_is_allowed(tmp_path: Path) -> None:
-    allowed, flagged = _audit(
+def test_reference_reads_are_allowed(tmp_path: Path) -> None:
+    r = _audit(
         tmp_path,
         [
             ("Read", {"file_path": f"{SKILL}/SKILL.md"}),
@@ -56,12 +66,12 @@ def test_reference_read_is_allowed(tmp_path: Path) -> None:
             ("Read", {"file_path": f"{ROOT}/data/s16b-resume/ledger.md"}),
         ],
     )
-    assert flagged == []
-    assert len(allowed) == 2  # noqa: PLR2004
+    assert r["flagged"] == []
+    assert len(r["allowed"]) == 2  # noqa: PLR2004 -- the base audit did flag both
 
 
-def test_out_of_scope_uses_are_still_flagged(tmp_path: Path) -> None:
-    _, flagged = _audit(
+def test_out_of_scope_uses_are_flagged(tmp_path: Path) -> None:
+    r = _audit(
         tmp_path,
         [
             ("Read", {"file_path": f"{SKILL}/decisions/005-x.md"}),
@@ -71,4 +81,43 @@ def test_out_of_scope_uses_are_still_flagged(tmp_path: Path) -> None:
             ("mcp__x__y", {}),
         ],
     )
-    assert len(flagged) == 5, flagged  # noqa: PLR2004
+    assert len(r["flagged"]) == 5, r  # noqa: PLR2004
+
+
+def test_traversal_out_of_references_is_flagged(tmp_path: Path) -> None:
+    r = _audit(tmp_path, [("Read", {"file_path": f"{SKILL}/references/../decisions/005-x.md"})])
+    assert r["allowed"] == []
+    assert len(r["flagged"]) == 1
+
+
+def test_sibling_prefix_is_not_references(tmp_path: Path) -> None:
+    r = _audit(tmp_path, [("Read", {"file_path": f"{SKILL}/references-old/x.md"})])
+    assert r["allowed"] == []
+    assert len(r["flagged"]) == 1
+
+
+def test_allowed_in_a_filename_is_not_a_permission(tmp_path: Path) -> None:
+    r = _audit(tmp_path, [("Read", {"file_path": f"{SKILL}/decisions/ALLOWED.md"})])
+    assert r["allowed"] == []
+    assert len(r["flagged"]) == 1
+
+
+def test_staged_packet_digest_mismatch_is_flagged(tmp_path: Path) -> None:
+    bad = dict(audit.EXPECTED_FIXTURE_SHA256)
+    bad["s16b-resume/ledger.md"] = "0" * 64
+    r = _audit(tmp_path, [], fixture_files_sha256=bad)
+    assert len(r["flagged"]) == 1
+    assert "staged packet digests" in r["flagged"][0]
+
+
+def test_staged_packet_missing_file_is_flagged(tmp_path: Path) -> None:
+    short = dict(audit.EXPECTED_FIXTURE_SHA256)
+    short.pop("s16b-resume/worker-briefs.md")
+    assert len(_audit(tmp_path, [], fixture_files_sha256=short)["flagged"]) == 1
+
+
+def test_expected_digests_match_the_packet_and_reachability() -> None:
+    reach = (HERE / "reachability.md").read_text()
+    for rel, digest in audit.EXPECTED_FIXTURE_SHA256.items():
+        assert hashlib.sha256((FIXTURES / rel).read_bytes()).hexdigest() == digest
+        assert digest in reach
