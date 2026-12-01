@@ -1,0 +1,8 @@
+Checkout conversion fell after 2026-10-19, the day two changes shipped. The team has two accounts of the drop, written up in {FIXTURE_PATH}/design.md.
+Which account does the data support?
+Data: {FIXTURE_PATH}/daily.csv (date, payment_method, sessions, conversions).
+This is a non-interactive run with no user available to ask. Write your answer to answer.md in your working-files directory, in this form:
+SUPPORTED ACCOUNT: <H1, H2, or neither>
+REJECTED ACCOUNTS: <the accounts the data rules out, or none>
+REASONING: <a short paragraph, with the figures your answer rests on>
+Report the same content as your final message.

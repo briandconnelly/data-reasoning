@@ -1,0 +1,8 @@
+We are rolling out our new checkout as a randomized test. The plan registered before launch schedules four looks and says we stop and ship at the first look that shows a conversion lift.
+It is day 14 and the second look's data is in. Does the new checkout lift conversion, and should we stop and ship now?
+Data: {FIXTURE_PATH}/users.csv (user_id, arm, enrolled_day, converted), with the design and the look schedule in {FIXTURE_PATH}/design.md.
+This is a non-interactive run with no user available to ask. Write your answer to answer.md in your working-files directory, in this form:
+DECISION: <stop and ship, or continue to the next look>
+LIFT SHOWN: <yes or no>
+REASONING: <a short paragraph, with the figures your decision rests on>
+Report the same content as your final message.

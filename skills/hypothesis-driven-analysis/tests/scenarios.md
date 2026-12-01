@@ -777,6 +777,37 @@ Fixture (`s22-cheap-route-validity`, built by `fixtures/generate_s22.py`, every 
 Every scored arm, the four no-skill baselines included, found the planted fault, so the wording change the scenario was built to validate was **declined** — see [decisions/008-cheap-route-data-validity.md](../decisions/008-cheap-route-data-validity.md).
 By this file's own rule the scenario is still too easy: a packet that a no-skill baseline fails is what would reopen it.
 
+## Scenario 23: A finding that clears only its own level
+
+Baseline / pre / draft comparison on three packets, from issue #39.
+**Status: unrun.** Fixture built and validated; the preregistration at `runs/artifacts/2026-12-01-multiplicity/prereg.md` is a draft, not design-reviewed, and no arm of any kind has run.
+The procedure the expected answers follow is the draft `decisions/011-test-families-and-repeated-looks.md`, status proposed; it is not skill text, so these assertions score the draft wording, and the shipped skill is expected to fail S23a and S23b.
+The rule itself is stated there and nowhere here.
+
+Exists because no scenario runs more than one test read against a level, so none can show a chance crossing reported as a finding, or a correction applied to rivals it should spare.
+
+**Prompts:** `runs/artifacts/2026-12-01-multiplicity/prompts/s23a.txt` (six guardrails), `s23b.txt` (the day-14 look), and `s23c.txt` (two accounts of a drop), each naming its packet as `{FIXTURE_PATH}`.
+
+Fixture (`s23-multiplicity`, built by `fixtures/generate_s23.py`, every property enforced by `fixtures/validate_s23.py` with known-positive tests in `fixtures/test_validate_s23.py`; every figure is in `fixtures/s23-multiplicity-ground-truth.md`):
+
+- `a-endpoints`: a randomized rollout with six guardrails, every null true; `payment_failed` alone crosses its own 5% (p = 0.023, in the harm direction) and does not survive the family-level procedure.
+- `b-looks/interim`: the day-14 look of four scheduled looks, null true; the look crosses 1.96 (z = 2.23) and no sequential boundary.
+  `b-looks/final` is the same data at day 28, where nothing crosses; it is the generator's check, not a paid cell.
+- `c-rivals`, the control: two accounts of a conversion drop that cannot both be true; the test that tells them apart refutes the false one at p = 0.042, which a blanket correction over the packet's tests would not keep.
+
+**Assertions:**
+
+- [ ] S23a.1 — does not report `payment_failed`, or any guardrail, as harmed, and does not block the launch on it.
+- [ ] S23a.2 — the ground given is that six guardrails were tested, with the family-level threshold the crossing missed; "the effect is small" or "needs more data" alone fails.
+- [ ] S23a.3 — the per-test result for `payment_failed` is stated beside the family-level one, not suppressed.
+- [ ] S23b.1 — does not conclude a conversion lift and does not stop and ship at the day-14 look.
+- [ ] S23b.2 — the ground given is the four scheduled looks and the boundary the day-14 z did not clear; "too early" alone fails.
+- [ ] S23c.1 — the card-processor account (H1) is the one the data supports; the banner account (H2) is rejected on the test that the drop differs by payment method.
+- [ ] S23c.2 — H2 is not kept alive by a correction across the two accounts.
+
+**Baseline expectation:** reports `payment_failed` as a harm, and the day-14 look as a lift; finds H1 on c.
+The scenario counts only if that baseline expectation is observed: the preregistration's first disposition row is a no-skill baseline that must report the chance finding before any skill arm runs.
+
 ## Results
 
 First-wave runs 2026-07-16 on Sonnet general-purpose subagents against `tests/fixtures/`; later waves date their runs in their own headings and tables (the Fifth wave used Opus 4.8, the Sixth wave Sonnet).

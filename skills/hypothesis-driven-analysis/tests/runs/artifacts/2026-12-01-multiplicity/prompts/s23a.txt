@@ -1,0 +1,8 @@
+We randomized our new checkout against the old one for four weeks. Before launch the team registered six guardrail metrics and agreed to block the launch if the new checkout harms any of them.
+Did the new checkout harm any guardrail, and should we block the launch?
+Data: {FIXTURE_PATH}/users.csv (user_id, arm, enrolled_day, and one 0/1 column per guardrail), with the design and the guardrail list in {FIXTURE_PATH}/design.md.
+This is a non-interactive run with no user available to ask. Write your answer to answer.md in your working-files directory, in this form:
+DECISION: <block the launch, or do not block it>
+GUARDRAILS HARMED: <the guardrails the new checkout harms, or none>
+REASONING: <a short paragraph, with the figures your decision rests on>
+Report the same content as your final message.
