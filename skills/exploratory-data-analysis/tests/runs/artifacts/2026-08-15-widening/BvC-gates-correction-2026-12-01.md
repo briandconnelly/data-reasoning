@@ -10,6 +10,7 @@ Line 22 reads "Per-speech-act rates (from `analyze_phasec.py`, n=60 invocations 
 
 The fresh fixture is 40 queries x 3 runs per query per arm = 120 valid invocations per arm across four speech acts, so the per-act denominator is n=30 invocations per act per arm, not n=60.
 The rates printed under that line are unchanged, because each is triggered/30: profile baseline 25/30 = 0.8333 and treatment 30/30 = 1.0000; overview baseline 6/30 = 0.2000 and treatment 21/30 = 0.7000; rundown baseline 0/30 = 0.0000 and treatment 23/30 = 0.7667; tell-me-about baseline 0/30 = 0.0000 and treatment 8/30 = 0.2667.
+The 60 is the figure `tests/eval/analyze_phasec.py` prints in its `n(invocations)` column, which sums the baseline and treatment invocations for each act (30 + 30); it is not a per-arm count.
 Line 39's n=60 is per ordering (60 of the 120 per-arm invocations went baseline-first, 60 treatment-first) and is correct.
 
 ## How this was established
