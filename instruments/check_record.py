@@ -1556,14 +1556,16 @@ def _check_causal_identification(body: str, findings: list[str]) -> None:
         return
     if _normalize(claim).split()[0:1] != ["causal"]:
         return
-    if _normalize(basis).upper() == "NONE":
+    # A sentinel may carry an annotation (`NONE — not reviewed`), as every
+    # leading-token slot may; the dev checker's _bare strips it the same way.
+    if _leading_token(re.sub(r"[`*]", "", basis).upper(), {"NONE"}):
         findings.append(
             "## Decision-state model: 'Claim class: causal' needs an Identification basis "
             "licensing it, not NONE (SKILL.md § The Decide Route)"
         )
         return
     conditions = _slot_value(model, "Identification conditions")
-    if conditions is not None and _normalize(conditions).lower() == "none":
+    if conditions is not None and _leading_token(re.sub(r"[`*]", "", conditions).lower(), {"none"}):
         findings.append(
             "## Decision-state model: a causal claim with an Identification basis restates "
             "its identifying assumptions as Identification conditions, not 'none' "

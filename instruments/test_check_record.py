@@ -2446,3 +2446,33 @@ def test_causal_coupling_waits_for_unfilled_slots_outside_final():
         "- Identification basis: <design or review licensing the causal conclusion>",
     )
     assert not any("Identification basis" in f for f in cr.check(draft))
+
+
+@pytest.mark.parametrize(
+    "basis", ["NONE — no licensing review", "none (not reviewed)", "`NONE`; see Handoff"]
+)
+def test_annotated_none_basis_is_caught(basis):
+    bad = RESOLVED_DECISION.replace(
+        "- Identification basis: structural exclusion — see Resolution",
+        f"- Identification basis: {basis}",
+    )
+    assert any("Identification basis" in f for f in cr.check(bad))
+
+
+@pytest.mark.parametrize("conditions", ["none — not stated", "None (see Resolution)", "none; n/a"])
+def test_annotated_none_conditions_are_caught(conditions):
+    bad = re.sub(
+        r"- Identification conditions: .*",
+        f"- Identification conditions: {conditions}",
+        RESOLVED_DECISION,
+    )
+    assert any("Identification conditions" in f for f in cr.check(bad))
+
+
+def test_conditions_that_only_start_with_none_pass():
+    ok = re.sub(
+        r"- Identification conditions: .*",
+        "- Identification conditions: none of the partition's files was replicated; the accounting is complete",
+        RESOLVED_DECISION,
+    )
+    assert not any("Identification conditions" in f for f in cr.check(ok))
