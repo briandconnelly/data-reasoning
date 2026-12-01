@@ -395,3 +395,71 @@ def test_filled_generator_output_round_trips_through_the_checker(repo):
     result = check(prereg)
     assert result.returncode == 1
     assert "estimand" in result.stderr
+
+
+def test_archived_prompt_that_no_longer_matches_the_catalog_leaves_a_blank(repo):
+    first = run(repo, cell="DA-S4")
+    assert first.returncode == 0, first.stderr
+    slug = "2026-12-01-second-wave"
+    wave = repo / TESTS / "runs" / "artifacts" / slug
+    unchanged = run(repo, cell="DA-S4", slug=slug)
+    assert unchanged.returncode == 0, unchanged.stderr
+    assert "found by name" not in (wave / "prereg.md").read_text(encoding="utf-8")
+    shutil.rmtree(wave)
+    catalog = repo / TESTS / "scenarios.md"
+    text = catalog.read_text(encoding="utf-8")
+    assert "Total the amounts" in text
+    catalog.write_text(text.replace("Total the amounts", "Average the amounts"), encoding="utf-8")
+    second = run(repo, cell="DA-S4", slug=slug)
+    assert second.returncode == 0, second.stderr
+    prereg = (wave / "prereg.md").read_text(encoding="utf-8")
+    archive = f"runs/artifacts/{SLUG}/prompts/da-s4.txt"
+    assert f"[[FILL: the prompt was found by name in `{archive}`" in prereg
+    checker = SCRIPT.with_name("check-wave-prereg.py")
+    checked = subprocess.run(
+        [sys.executable, str(checker), str(wave / "prereg.md")],
+        check=False,
+        capture_output=True,
+        text=True,
+    )
+    assert checked.returncode == 1
+    assert "found by name" in checked.stderr
+
+
+def test_archived_prompt_is_found_when_the_cell_declares_none(repo):
+    assert run(repo, cell="DA-S4").returncode == 0
+    catalog = repo / TESTS / "scenarios.md"
+    text = catalog.read_text(encoding="utf-8")
+    line = '**Prompt:** "Total the amounts in `solo.csv`."\n'
+    assert line in text
+    catalog.write_text(text.replace(line, ""), encoding="utf-8")
+    slug = "2026-12-01-second-wave"
+    result = run(repo, cell="DA-S4", slug=slug)
+    assert result.returncode == 0, result.stderr
+    prereg = (repo / TESTS / "runs" / "artifacts" / slug / "prereg.md").read_text(encoding="utf-8")
+    assert f"`{TESTS}/runs/artifacts/{SLUG}/prompts/da-s4.txt`" in prereg
+
+
+def add_cell(repo, body):
+    catalog = repo / TESTS / "scenarios.md"
+    catalog.write_text(catalog.read_text(encoding="utf-8") + body, encoding="utf-8")
+
+
+def test_file_fixture_read_as_a_directory_stages_the_packet_directory(repo):
+    (repo / TESTS / "fixtures" / "da-s6.txt").write_bytes(b"Run `{FIXTURE_PATH}/table.csv`.\n")
+    add_cell(repo, "\n### DA-S6 \u2014 a file fixture\n\n**Fixture:** `packet/table.csv`\n")
+    result = run(repo, cell="DA-S6")
+    assert result.returncode == 0, result.stderr
+    prereg = (repo / WAVE / "prereg.md").read_text(encoding="utf-8")
+    assert f"--fixture {TESTS}/fixtures/packet " in prereg
+    assert "packet/table.csv --out" not in prereg
+
+
+def test_file_fixture_incompatible_with_the_prompt_fails_loudly(repo):
+    (repo / TESTS / "fixtures" / "da-s7.txt").write_bytes(b"Run `{FIXTURE_PATH}/solo.csv`.\n")
+    add_cell(repo, "\n### DA-S7 \u2014 a top-level file\n\n**Fixture:** `fixtures/solo.csv`\n")
+    result = run(repo, cell="DA-S7")
+    assert result.returncode != 0
+    assert "cannot resolve cell DA-S7" in result.stderr
+    assert "treats it as a directory" in result.stderr
+    assert not (repo / TESTS / "runs").exists()

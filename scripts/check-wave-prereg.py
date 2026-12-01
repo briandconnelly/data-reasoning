@@ -30,6 +30,8 @@ CONTENTLESS = {
 }
 REACHABLE = "Reachable without the change?"
 ARM_HEADER = ["Cell", "Canary", "Baseline", "Pre", "Post", "Arms"]
+PACKET_COLUMNS = ("Cell", "Fixture", "Prompt", "Prompt SHA-256")
+ASSERTION_COLUMNS = ("Cell", "Assertion", "Expected outcome")
 INTEGER = re.compile(r"[0-9]+")
 
 
@@ -76,6 +78,16 @@ def disposition_errors(text: str) -> list[str]:
         for row in table[1:]
     ):
         return ["missing reachable-without-change disposition row"]
+    return []
+
+
+def populated_table_errors(text: str, heading: str, required: tuple[str, ...]) -> list[str]:
+    table = section_table(text, heading)
+    if not table or not all(column in table[0] for column in required):
+        return [f"missing {heading.lower()} table"]
+    columns = [table[0].index(column) for column in required]
+    if not any(all(has_content(row[column]) for column in columns) for row in table[1:]):
+        return [f"no populated {heading.lower()} row"]
     return []
 
 
@@ -127,17 +139,23 @@ def check_prereg(path: Path) -> list[tuple[Path, str, str]]:
     text = data.decode("utf-8").replace("\r\n", "\n")
     errors = [
         (path, error, PREREG_AUTHORITY)
-        for error in [*blank_errors(text), *disposition_errors(text), *arm_errors(text)]
+        for error in [
+            *blank_errors(text),
+            *populated_table_errors(text, "Packets", PACKET_COLUMNS),
+            *populated_table_errors(text, "Assertions", ASSERTION_COLUMNS),
+            *disposition_errors(text),
+            *arm_errors(text),
+        ]
     ]
-    if "](reachability.md)" in text:
-        companion = path.with_name("reachability.md")
-        if companion.is_file():
-            errors.extend(
-                (companion, error, REACHABILITY_AUTHORITY)
-                for error in blank_errors(companion.read_text(encoding="utf-8"))
-            )
-        else:
-            errors.append((path, "missing reachability.md", PREREG_AUTHORITY))
+    # The companion is checked whenever it exists, however the prereg links it.
+    companion = path.with_name("reachability.md")
+    if companion.is_file():
+        errors.extend(
+            (companion, error, REACHABILITY_AUTHORITY)
+            for error in blank_errors(companion.read_text(encoding="utf-8"))
+        )
+    else:
+        errors.append((path, "missing reachability.md", PREREG_AUTHORITY))
     return errors
 
 

@@ -31,6 +31,7 @@ class Packet:
     fixture: Path
     prompt: Path
     prompt_bytes: bytes
+    note: str = ""
 
 
 def catalog(text: str) -> dict[str, str]:
@@ -72,15 +73,19 @@ def fixture_path(tests: Path, section: str, prompt: str) -> Path | None:
     return None
 
 
-def prompt_file(tests: Path, cell: str, declaration: str) -> Path | None:
+def declared_prompt_file(tests: Path, cell: str, declaration: str) -> Path | None:
     reference = re.search(
         r"\*\*\s*`(?:tests/)?((?:fixtures|runs/artifacts)/[^`]+\.txt)`", declaration
     )
-    if reference:
-        path = tests / reference[1]
-        if not existing(tests, path) or not path.is_file():
-            raise ValueError(f"prompt file is missing for {cell}: {path.relative_to(REPO)}")
-        return path
+    if not reference:
+        return None
+    path = tests / reference[1]
+    if not existing(tests, path) or not path.is_file():
+        raise ValueError(f"prompt file is missing for {cell}: {path.relative_to(REPO)}")
+    return path
+
+
+def discovered_prompt_file(tests: Path, cell: str) -> Path | None:
     name = f"{cell.lower()}.txt"
     candidates = [
         path
@@ -89,6 +94,44 @@ def prompt_file(tests: Path, cell: str, declaration: str) -> Path | None:
         if existing(tests, path) and path.is_file()
     ]
     return candidates[0] if len(candidates) == 1 else None
+
+
+def stale_archive_note(
+    tests: Path, archive: Path, data: bytes, inline: str | None, fixture: Path
+) -> str:
+    """Flag an archived prompt, found by name, that the catalog's inline prompt no longer matches.
+
+    The archive is the prompt earlier waves measured, so it is kept; but it may
+    predate a catalog edit, and neither choice is safe to make silently.
+    """
+    if inline is None:
+        return ""
+    try:
+        current = stage_inline_prompt(inline, fixture, tests)
+    except ValueError:
+        current = None
+    if current is not None and current.split() == data.split():
+        return ""
+    return (
+        f"[[FILL: the prompt was found by name in `{archive.relative_to(tests).as_posix()}` and "
+        "differs from the inline prompt in scenarios.md; confirm the archived text is the one "
+        "to measure, or declare the intended file as the cell's **Prompt:** and regenerate]] "
+    )
+
+
+def staged_fixture(tests: Path, fixture: Path, prompt: str) -> Path:
+    """Return the path to stage so that every {FIXTURE_PATH}/<name> in the prompt exists."""
+    names = set(re.findall(r"\{FIXTURE_PATH\}/([\w-]+(?:[./][\w-]+)*)", prompt))
+    if not names or not fixture.is_file():
+        return fixture
+    packet = fixture.parent
+    if packet != tests / "fixtures" and all((packet / name).exists() for name in names):
+        return packet
+    raise ValueError(
+        f"the fixture `{fixture.relative_to(tests).as_posix()}` is a file, but the prompt "
+        "reads {FIXTURE_PATH}/" + sorted(names)[0] + ", which treats it as a directory; "
+        "declare the packet directory as **Fixture:** or adapt the prompt"
+    )
 
 
 def inline_prompt(section: str, declaration: re.Match[str]) -> str | None:
@@ -126,7 +169,8 @@ def find_packet(tests: Path, wave: Path, cell: str, section: str) -> Packet:
     declaration = PROMPT.search(section)
     inline = inline_prompt(section, declaration) if declaration else None
     try:
-        prompt = prompt_file(tests, cell, declaration[0] if declaration else "")
+        declared = declared_prompt_file(tests, cell, declaration[0] if declaration else "")
+        prompt = declared or discovered_prompt_file(tests, cell)
         fixture = fixture_path(tests, section, inline or (declaration[0] if declaration else ""))
         if fixture is None:
             raise ValueError(
@@ -134,10 +178,14 @@ def find_packet(tests: Path, wave: Path, cell: str, section: str) -> Packet:
                 "own section as **Fixture:** `fixtures/<packet>`"
             )
         if prompt is not None:
-            return Packet(cell, fixture, prompt, prompt.read_bytes())
+            data = prompt.read_bytes()
+            note = "" if declared else stale_archive_note(tests, prompt, data, inline, fixture)
+            fixture = staged_fixture(tests, fixture, data.decode("utf-8"))
+            return Packet(cell, fixture, prompt, data, note)
         if inline is None:
             raise ValueError("no unambiguous standalone or inline prompt")
         data = stage_inline_prompt(inline, fixture, tests)
+        fixture = staged_fixture(tests, fixture, data.decode("utf-8"))
     except ValueError as error:
         raise ValueError(f"cannot resolve cell {cell}: {error}") from error
     return Packet(cell, fixture, wave / "prompts" / f"{cell.lower()}.txt", data)
@@ -238,7 +286,7 @@ def render_prereg(args: argparse.Namespace, packets: list[Packet], wave: Path) -
             f"`{packet.fixture.relative_to(REPO)}`",
             f"`{packet.prompt.relative_to(REPO)}`",
             f"`{hashlib.sha256(packet.prompt_bytes).hexdigest()}`",
-            "[[FILL: packet contents and rule]]",
+            packet.note + "[[FILL: packet contents and rule]]",
         )
         for packet in packets
     ]

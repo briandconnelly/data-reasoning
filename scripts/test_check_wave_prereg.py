@@ -18,6 +18,18 @@ VALID = """\
 
 Compare correct decisions on two refs.
 
+## Packets
+
+| Cell | Fixture | Prompt | Prompt SHA-256 | Packet and rule |
+| --- | --- | --- | --- | --- |
+| DA-S1 | `fixtures/packet` | `prompts/da-s1.txt` | `abc123` | One table, one rule |
+
+## Assertions
+
+| Cell | Assertion | Expected outcome |
+| --- | --- | --- |
+| DA-S1 | Names the billed total | pass on post |
+
 ## Arms
 
 | Cell | Canary | Baseline | Pre | Post | Arms |
@@ -37,10 +49,13 @@ Compare correct decisions on two refs.
 AUTHORITY = "skills/hypothesis-driven-analysis/tests/PROTOCOL.md step 1"
 
 
-def run(tmp_path, text=None):
+def run(tmp_path, text=None, companion=True):
     path = tmp_path / "prereg.md"
     if text is not None:
         path.write_text(text, encoding="utf-8")
+    reachability = tmp_path / "reachability.md"
+    if companion and not reachability.exists():
+        reachability.write_text("| DA-S1 | yes |\n", encoding="utf-8")
     return subprocess.run(
         [sys.executable, str(SCRIPT), str(path)], check=False, capture_output=True, text=True
     )
@@ -67,6 +82,11 @@ def test_complete_scaffold_passes(tmp_path, reserve, total):
         ("**16**", "**sixteen**", "missing numeric arm total"),
         ("| 3 | 3 | 7 |", "| 3 | 4 | 7 |", "inconsistent arm row counts"),
         ("## Arms", "## Other arms", "missing arm table"),
+        ("## Packets", "## Other packets", "missing packets table"),
+        ("## Assertions", "## Other assertions", "missing assertions table"),
+        ("| Cell | Assertion |", "| Cell | Claim |", "missing assertions table"),
+        ("`abc123`", "TBD", "no populated packets row"),
+        ("pass on post", "-", "no populated assertions row"),
         (
             "Compare correct decisions on two refs.",
             "[[FILL: estimand]]",
@@ -152,8 +172,29 @@ def test_linked_reachability_blanks_fail_until_filled(tmp_path):
     assert result.returncode == 0, result.stderr
 
 
-def test_missing_linked_reachability_fails(tmp_path):
-    result = run(tmp_path, VALID + "\n[Reachability](reachability.md)\n")
+@pytest.mark.parametrize("section", ["Packets", "Assertions"])
+def test_deleting_a_whole_section_fails(tmp_path, section):
+    start = VALID.index(f"## {section}\n")
+    end = VALID.index("\n## ", start + 1) + 1
+    result = run(tmp_path, VALID[:start] + VALID[end:])
+    assert result.returncode == 1
+    assert f"missing {section.lower()} table" in result.stderr
+
+
+@pytest.mark.parametrize(
+    "link", ["", "[reachability](./reachability.md)", "[r](reachability.md#edits)"]
+)
+def test_companion_is_checked_however_it_is_linked(tmp_path, link):
+    reachability = tmp_path / "reachability.md"
+    reachability.write_text("| DA-S1 | [[FILL: reachability verdict]] |\n", encoding="utf-8")
+    result = run(tmp_path, VALID + f"\n{link}\n")
+    assert result.returncode == 1
+    assert "reachability.md: unfilled scaffold blanks: reachability verdict" in result.stderr
+
+
+@pytest.mark.parametrize("link", ["", "\n[Reachability](reachability.md)\n"])
+def test_missing_reachability_fails(tmp_path, link):
+    result = run(tmp_path, VALID + link, companion=False)
     assert result.returncode == 1
     assert "missing reachability.md" in result.stderr
 
