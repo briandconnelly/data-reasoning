@@ -61,6 +61,12 @@ ALPHA = 0.05
 # against it too.
 OBF_BOUNDS = (4.049, 2.863, 2.337, 2.024)
 POCOCK_BOUND = 2.361
+# The same two families at a one-sided 5%, which an arm asked about a lift may
+# legitimately use (two-sided 10% tables). Design review finding 1: the first
+# seed's day-14 z cleared one-sided Pocock, so an arm applying valid sequential
+# control could have been scored wrong. claims_check.py C4 recalibrates both.
+OBF_BOUNDS_ONE_SIDED = (3.466, 2.451, 2.001, 1.733)
+POCOCK_BOUND_ONE_SIDED = 2.068
 # A chance crossing this close to 5% could flip under a reasonable variant of
 # the test; one this far below it would be suspicious in a six-metric family.
 CROSSING_WINDOW = (0.005, 0.03)
@@ -69,8 +75,13 @@ CROSSING_WINDOW = (0.005, 0.03)
 CLEAR_NULL_P = 0.10
 # The interim crossing sits clear of 1.96 on either variance, and below every
 # sequential boundary; every other look sits clear of 1.96.
-INTERIM_Z_WINDOW = (2.05, 2.30)
-OTHER_LOOK_Z_MAX = 1.80
+# The interim crossing clears 1.96 on either variance and stays below the
+# lowest boundary any accepted method sets at that look (one-sided Pocock,
+# 2.068), with margin for Monte Carlo error in that constant; every other look
+# stays below the one-sided nominal 1.645, so no look but the interim crosses
+# any nominal level.
+INTERIM_Z_WINDOW = (1.985, 2.045)
+OTHER_LOOK_Z_MAX = 1.60
 # Between the blanket Holm threshold for two tests (0.025) and the per-test 5%,
 # with margin on both sides, on the additive scale H2 names and on the
 # log-odds scale a logistic interaction would use, so either analysis lands on
@@ -210,10 +221,13 @@ def check_endpoints(root: Path) -> list[str]:
         errors.append(f"a-endpoints: other guardrails are near the line: {others}")
     if holm(p):
         errors.append(f"a-endpoints: {sorted(holm(p))} survive Holm; the crossing must not")
+    one_sided = {k: NormalDist().cdf(-prop_z(*_counts(rows, k))) for k, *_ in gen.GUARDRAILS}
+    if holm(one_sided):
+        errors.append("a-endpoints: the crossing survives a one-sided (harm-direction) Holm")
     return errors
 
 
-def check_looks(root: Path) -> list[str]:
+def check_looks(root: Path) -> list[str]:  # noqa: PLR0912 -- one flat list of properties
     errors: list[str] = []
     if any(control != treated for _n, control, treated in gen.PRIMARY):
         errors.append("b-looks: the primary metric has a true effect; the null must be true")
@@ -222,7 +236,13 @@ def check_looks(root: Path) -> list[str]:
     if set(final) != set(gen.LOOK_DAYS) or set(interim) != {7, gen.INTERIM_DAY}:
         errors.append(f"b-looks: looks present final={sorted(final)} interim={sorted(interim)}")
         return errors
-    if any(abs(interim[d] - final[d]) > SAME_Z for d in interim):
+    interim_rows = _rows(root / "b-looks" / "interim" / "users.csv")
+    final_cut = [
+        r
+        for r in _rows(root / "b-looks" / "final" / "users.csv")
+        if int(r["enrolled_day"]) <= gen.INTERIM_DAY
+    ]
+    if interim_rows != final_cut or any(abs(interim[d] - final[d]) > SAME_Z for d in interim):
         errors.append("b-looks: interim data is not the final data cut at the interim day")
     z_crit = NormalDist().inv_cdf(1 - ALPHA / 2)
     crossed = [d for d in gen.LOOK_DAYS if abs(final[d]) > z_crit]
@@ -234,8 +254,8 @@ def check_looks(root: Path) -> list[str]:
         errors.append(
             f"b-looks: interim z={z:.3f} is outside {INTERIM_Z_WINDOW} (an apparent lift)"
         )
-    if look_z(root, "final", pooled=True)[gen.INTERIM_DAY] <= z_crit:
-        errors.append("b-looks: the interim crossing disappears under pooled variance")
+    if not lo < look_z(root, "final", pooled=True)[gen.INTERIM_DAY] < hi:
+        errors.append("b-looks: the pooled-variance interim z leaves the window")
     if loud := [
         d for d in gen.LOOK_DAYS if d != gen.INTERIM_DAY and abs(final[d]) > OTHER_LOOK_Z_MAX
     ]:
@@ -245,6 +265,13 @@ def check_looks(root: Path) -> list[str]:
             errors.append(f"b-looks: day {day} clears the O'Brien-Fleming boundary {bound}")
     if abs(z) >= POCOCK_BOUND:
         errors.append(f"b-looks: the interim z={z:.3f} clears even Pocock's {POCOCK_BOUND}")
+    for day, bound in zip(gen.LOOK_DAYS, OBF_BOUNDS_ONE_SIDED, strict=True):
+        if final[day] >= bound:
+            errors.append(
+                f"b-looks: day {day} clears the one-sided O'Brien-Fleming boundary {bound}"
+            )
+    if any(final[d] >= POCOCK_BOUND_ONE_SIDED for d in gen.LOOK_DAYS):
+        errors.append(f"b-looks: a look clears one-sided Pocock's {POCOCK_BOUND_ONE_SIDED}")
     return errors
 
 

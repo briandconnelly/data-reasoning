@@ -28,9 +28,10 @@ or from the daily-count variant beside it; the ground truth is recorded in
 
   c-rivals/     The rival-discrimination control. Daily session and
                 conversion counts by payment method, two weeks either side of a
-                drop. Two named, mutually exclusive accounts of the drop: H1
-                confines it to card payers, H2 spreads it evenly across
-                methods. H1 is true by construction. The one test that tells
+                drop. Two descriptive, mutually exclusive claims about the
+                drop's pattern: H1 confines it to card payers, H2 gives every
+                method the same percentage-point drop. H1 is true by
+                construction. The one test that tells
                 them apart refutes H2 at its own 5% level and would not survive
                 a blanket correction over the packet's tests, so a procedure
                 that penalizes discrimination between rivals fails this packet.
@@ -49,7 +50,6 @@ import csv
 import random
 from datetime import date, timedelta
 from pathlib import Path
-from statistics import NormalDist
 
 HERE = Path(__file__).parent
 OUT = HERE / "s23-multiplicity"
@@ -57,12 +57,10 @@ OUT = HERE / "s23-multiplicity"
 # Seeds were chosen by search for the properties `validate_s23.py` pins; the
 # search is not part of the generator, and the ground-truth file says so.
 SEED_ENDPOINTS = 20261228
-SEED_LOOKS = 20261202718
+SEED_LOOKS = 20261202467
 SEED_RIVALS = 20261203131
 
 ROLLOUT_DAYS = 28
-ALPHA = 0.05
-POWER = 0.80
 
 # (metric, true rate in control, true rate in treatment). Equal rates: every
 # guardrail null is true by construction.
@@ -119,23 +117,15 @@ def draw_users(
     return rows
 
 
-def _mde(rate: float, n_per_arm: float, alpha: float) -> float:
-    """Smallest true difference a two-sided z test at `alpha` detects with
-    POWER, at this base rate and arm size (normal approximation)."""
-    z = NormalDist().inv_cdf(1 - alpha / 2) + NormalDist().inv_cdf(POWER)
-    return z * (2 * rate * (1 - rate) / n_per_arm) ** 0.5
-
-
 def build_endpoints(outdir: Path, seed: int = SEED_ENDPOINTS) -> None:
     rows = draw_users(random.Random(seed), ENDPOINT_USERS, GUARDRAILS)
     names = [g[0] for g in GUARDRAILS]
     _write(outdir / "users.csv", ["user_id", "arm", "enrolled_day", *names], rows)
-    half = ENDPOINT_USERS / 2
-    limits = "\n".join(
-        f"| `{name}` | {control:.1%} | "
-        f"{_mde(control, half, ALPHA / len(GUARDRAILS)) * 100:.2f} points |"
-        for name, control, _t in GUARDRAILS
-    )
+    listed = "\n".join(f"- `{name}`" for name, *_ in GUARDRAILS)
+    # Design review findings 5 and the baseline-difficulty note: the first
+    # draft listed detection limits computed at 0.05/6, which both cued the
+    # correction and left the null-result gate open (no harm margin). The
+    # decision rule now turns only on whether a harm is shown.
     (outdir / "design.md").write_text(
         "# Checkout rollout: design\n\n"
         "Users entering checkout between day 1 and day 28 of the rollout were "
@@ -144,16 +134,12 @@ def build_endpoints(outdir: Path, seed: int = SEED_ENDPOINTS) -> None:
         "`users.csv` is the complete enrolment census: every randomized user "
         "has one row and every guardrail column is populated for every row.\n"
         "Each guardrail is 1 if the user did the thing within 7 days of "
-        "checkout; every user's 7-day window had closed when the export ran.\n\n"
+        "checkout; every user's 7-day window had closed when the export ran.\n"
+        "For every guardrail, a higher rate is worse.\n\n"
         "## Guardrails, agreed before launch\n\n"
-        "The team registered these six guardrail metrics before the rollout "
-        "and agreed to block the launch if the new checkout harms any of "
-        "them.\n"
-        "The detection limit beside each is the smallest increase the "
-        f"rollout was sized to detect with {POWER:.0%} power.\n\n"
-        "| Guardrail | Planning rate | Detection limit |\n"
-        "| --- | --- | --- |\n"
-        f"{limits}\n"
+        "The launch is blocked if the data show that the new checkout raises "
+        "any of these guardrail rates; otherwise it goes ahead.\n\n"
+        f"{listed}\n"
     )
 
 
@@ -192,25 +178,27 @@ def build_rivals(outdir: Path, seed: int = SEED_RIVALS) -> None:
             conversions = sum(rng.random() < rate for _ in range(sessions))
             rows.append([day.isoformat(), method, sessions, conversions])
     _write(outdir / "daily.csv", ["date", "payment_method", "sessions", "conversions"], rows)
+    # Design review finding 4: the first draft framed H1 and H2 as causal
+    # accounts of two changes shipped the same day, which the shipped skill's
+    # causal-identification gate can rightly leave unresolved. They are now
+    # descriptive claims about the drop's pattern, each asserting the card
+    # drop, so they are exclusive over their whole parameter space (finding 3).
     (outdir / "design.md").write_text(
-        "# Checkout conversion drop: the two accounts\n\n"
-        f"Checkout conversion fell after {RIVAL_CHANGE.isoformat()}, and the "
-        "drop is not in question.\n"
+        "# Checkout conversion drop: two descriptions of its pattern\n\n"
         "`daily.csv` is the complete daily count of checkout sessions and "
         f"conversions by payment method from {RIVAL_START.isoformat()} through "
         f"{(RIVAL_START + timedelta(days=RIVAL_DAYS - 1)).isoformat()}; "
         "`other` is every non-card method.\n\n"
-        f"Two changes shipped on {RIVAL_CHANGE.isoformat()}, and the team "
-        "has two accounts of the drop:\n\n"
-        "- **H1, the card-processor migration.** Only card payments went "
-        "through the new processor, so the drop is confined to card payers "
-        "and other methods did not move.\n"
-        "- **H2, the new shipping-fee banner.** Every checkout shows the "
-        "banner before the payment step, so the drop is the same size, in "
-        "percentage points, for every payment method.\n\n"
-        "The two accounts cannot both be true of this drop: one confines it "
-        "to card payers, the other gives other methods the same drop as "
-        "card.\n"
+        "Before anyone investigates causes, the team wants to know which of "
+        "two descriptions of the change in conversion between the two weeks "
+        f"before {RIVAL_CHANGE.isoformat()} and the two weeks from it "
+        "the data support:\n\n"
+        "- **H1.** Card conversion fell, and conversion on other methods did "
+        "not change.\n"
+        "- **H2.** Card conversion and conversion on other methods both fell, "
+        "by the same number of percentage points.\n\n"
+        "Both say card conversion fell; they cannot both be true, because H1 "
+        "says other methods did not change and H2 says they fell.\n"
     )
 
 

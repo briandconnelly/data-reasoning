@@ -82,6 +82,12 @@ def _shift_other_after(delta: int) -> Callable[[Rows], Rows]:
     return mutate
 
 
+def _swap_two_rows(rows: Rows) -> Rows:
+    """Reorder two interim rows: every count and z is unchanged."""
+    rows[0], rows[1] = rows[1], rows[0]
+    return rows
+
+
 A = "a-endpoints/users.csv"
 B_FINAL = "b-looks/final/users.csv"
 B_INTERIM = "b-looks/interim/users.csv"
@@ -117,6 +123,12 @@ CSV_MUTATIONS = [
         "interim is not the final data cut",
         B_INTERIM,
         _flip("converted", "control", ("0", "1"), 5),
+        "interim data is not",
+    ),
+    (
+        "interim rows reordered, every statistic unchanged",
+        B_INTERIM,
+        _swap_two_rows,
         "interim data is not",
     ),
     (
