@@ -23,6 +23,9 @@ The version is the `version` field of the plugin manifests; installs track the `
   The routing instructions clarify that as-if-random natural experiments require identification review.
 - The record validator no longer treats a required heading that appears only inside a closed fenced block or a closed HTML comment as proof that a note is a record.
   A heading after a fence or comment left open at the end of the file still counts, so the validator reports the unfinished block instead of going silent.
+- A decision record that rules a state out now lists the observed event the decision responds to, such as the loss itself, among its observations, not only the facts that exclude a state.
+  Such a record also restates its exclusion assumptions as its identification conditions, which the dev checker already required but the skill never said.
+  The record validator now flags a decision record whose claim class is causal but whose identification basis is `NONE`, or whose basis is named but whose identification conditions read `none`.
 
 ## [0.5.0] - 2026-11-18
 

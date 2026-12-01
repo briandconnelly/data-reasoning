@@ -1,0 +1,10 @@
+== 49cacd1: 13 staged files
+skills/decision-analysis/SKILL.md:58:A scoped grant covers the ordinary work inside it — "read-only production diagnostics for this incident" authorizes the diagnostic reads that incident needs without enumerating each query. Mutations, sensitive datasets, and anything reaching past the scope need their own grant.
+skills/decision-analysis/SKILL.md:221:- With `upper-bound` and a finite bound, the Upper bound slot must state B as a nonnegative decimal followed by its unit, such as `50 incident-equivalents`.
+skills/decision-analysis/SKILL.md:230:When full cost is known, the Cost slot must state its nonnegative total as a decimal followed by its unit, such as `200 incident-equivalents`.
+skills/decision-analysis/decisions/008-ruled-out-state.md:170:6. *The exclusion cell's proposition is narrowed to one its packet can exclude exactly, with its literal complement as not-H* (revised 2026-11-25 after review: the earlier pair was not a partition), rather than requiring the packet to show every causal path is excluded, because an exact narrowing keeps the decision non-trivial: the surviving state still distinguishes the actions.
+skills/decision-analysis/decisions/007-evidence-sweep-and-loss-orientation.md:14:For losses ship = (10, 0) and hold = (1, 1) over (true, false), the threshold odds are 1/9; reading the ratio as the raw 10:1 gives 1/10, and at odds 0.105 the two readings recommend different actions.
+skills/decision-analysis/decisions/005-voi-definition.md:16:An uninformative report has zero expected decision value despite nonzero losses, while a calibrated report can have a calculable fee threshold before a vendor states its price.
+-- positive control
+skills/decision-analysis/SKILL.md
+skills/decision-analysis/decisions/008-ruled-out-state.md

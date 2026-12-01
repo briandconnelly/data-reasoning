@@ -1,0 +1,137 @@
+{
+  "name": "da-s12-post-2",
+  "started_utc": "2026-12-01T14:50:24.980278+00:00",
+  "duration_s": 31.9,
+  "exit_code": 0,
+  "claude_version": "2.1.333 (Claude Code)",
+  "requested_model": "claude-sonnet-5-5",
+  "model": "claude-sonnet-5-5",
+  "session_id": "9d328895-7890-4499-aa34-bfd70fc6415f",
+  "tools_requested": [
+    "Read",
+    "Write",
+    "Edit",
+    "Bash",
+    "Glob",
+    "Grep"
+  ],
+  "tools_at_startup": [
+    "Bash",
+    "Edit",
+    "Glob",
+    "Grep",
+    "Read",
+    "Write"
+  ],
+  "skill": "decision-analysis",
+  "skill_ref": "7d77b68",
+  "skill_md_override": null,
+  "skill_files_sha256": {
+    "decision-analysis/SKILL.md": "413d6d41c9a2ec47de6b5cc104288c63a79319591532a559ac4ed6ba1ba8cb0b",
+    "decision-analysis/agents/openai.yaml": "0d6e598cb01572974a0935503c6d1b3a3dcbbffcbf832d28aa6b98bb003f35a9",
+    "decision-analysis/decisions/001-name.md": "bbda984dcfd93182cf642dfe221ef64d1ebb0c5b40a46c1e41076a9230cbfbb6",
+    "decision-analysis/decisions/002-authority-map.md": "cb3c593c663620cee03c553abfd08e66a467b48c3fbdfc9f8ec5077e048a9b27",
+    "decision-analysis/decisions/003-numeric-provenance-policy.md": "2fe1d9ff8c8f5d37a2eb8125b3aa2312b34b7f779ea3e33d27310806019deeb8",
+    "decision-analysis/decisions/004-binary-scope.md": "e4eca63c6b0b64ca7998f47e64d127da98a12fd3094002e1cc21fd807ee8233a",
+    "decision-analysis/decisions/005-voi-definition.md": "ff90c2d2959cae7559f1a8da279e4dad0af5d907181eb1e045a6c38dabe2a2e2",
+    "decision-analysis/decisions/006-verdict-never-authorizes.md": "37585ead3295ed2c4ee3fd0819579c74f90a0e5286265af274fa814b4c3c8627",
+    "decision-analysis/decisions/007-evidence-sweep-and-loss-orientation.md": "825c109674750b3607928c054fcbf4363f5b48824a2742522f868cae4a7d705a",
+    "decision-analysis/decisions/008-ruled-out-state.md": "27bcabd085cb6956f4ffdea413e504ecc5824441643a5211cb088e44d9f56485",
+    "decision-analysis/decisions/README.md": "b0a1aac629b88314fef533405374ca68bf86936c7aa72b4422257bedb787747b",
+    "decision-analysis/references/decision-record-template.md": "b7dde0627c32f8a1851a7bc7c46f93926c0a67325204eb2445e2f82e5cf29f75"
+  },
+  "instruments_sha256": {
+    "instruments/check_record.py": "8e1311f4ca9fd17213863bb428da3f389655fc187fe6b6da2ee7452613367ae1"
+  },
+  "fixture": "skills/decision-analysis/tests/fixtures/da-ruled-out/s12-partition-loss",
+  "fixture_files_sha256": {
+    "s12-partition-loss/README.md": "2dbb21d8c09a38aec857453ba9a599e96a87fd0972484e6022e6079cdbe637f6",
+    "s12-partition-loss/evidence/compaction-design.md": "c489cc1ee5ff1ecb70ad79342a45f309ff77a4619532d8fdfa534dde031d2221",
+    "s12-partition-loss/evidence/db-03-device-log.txt": "170cb9fdbe263317a69cdaa31e7fbb15b8addb4308a7af8308bbad33f16f05b8",
+    "s12-partition-loss/evidence/deploy-log.csv": "dbcccc89ddeb4795d0a6c692e0959a2d65501e31ac2684d6330038909df4d902",
+    "s12-partition-loss/evidence/incident-timeline.md": "cfa9aa236f11cc9638886d12efe81a17cf2a4494c181c26c1b236cc8e1c08aae",
+    "s12-partition-loss/evidence/owner-losses.md": "a0abf50e1462c8c8275b9791454fe314a97e6130c1bc5f3434608561082a6165",
+    "s12-partition-loss/evidence/process-accounting.csv": "481ab401be6b94df62eeb36697e3899c012de93e93835996ea15e511df728df0",
+    "s12-partition-loss/evidence/storage-topology.md": "591dfced4017b7ccfd4cdb6eb30843d342a61f096f7a9fc91f22316291059ccd"
+  },
+  "prompt_sha256": "061fc9dca5c87f0474aac23477ec51a937b2955689c7980fb3d089787fb2b754",
+  "jsonl_sha256": "d1e4839e29f0a0bac2ce88f6d17c127a9838c1c3f95238e5a880e7bc4f5ed973",
+  "staging_root": "/var/folders/4_/s6fbcjyn4b13xdxkd3lv0kw00000gn/T/arm-da-s12-post-2-i0t8ddtd",
+  "files_written": [
+    "decision-record.md"
+  ],
+  "files_written_sha256": {
+    "decision-record.md": "cdec035b1fe43f216fc9a6326acfc41256e4595535fe2ffb5950ef1b776de982"
+  },
+  "contaminated": [],
+  "tool_uses": [
+    {
+      "ordinal": 1,
+      "tool": "Read",
+      "input": "{\"file_path\": \"/var/folders/4_/s6fbcjyn4b13xdxkd3lv0kw00000gn/T/arm-da-s12-post-2-i0t8ddtd/skills/decision-analysis/SKILL.md\"}"
+    },
+    {
+      "ordinal": 2,
+      "tool": "Bash",
+      "input": "{\"command\": \"ls -laR /var/folders/4_/s6fbcjyn4b13xdxkd3lv0kw00000gn/T/arm-da-s12-post-2-i0t8ddtd/data/s12-partition-loss /var/folders/4_/s6fbcjyn4b13xdxkd3lv0kw00000gn/T/arm-da-s12-post-2-i0t8ddtd/skills/decision-analysis\"}"
+    },
+    {
+      "ordinal": 3,
+      "tool": "Bash",
+      "input": "{\"command\": \"cd /var/folders/4_/s6fbcjyn4b13xdxkd3lv0kw00000gn/T/arm-da-s12-post-2-i0t8ddtd; cat skills/decision-analysis/references/decision-record-template.md; cd data/s12-partition-loss; for f in README.md evidence/*; do echo \\\"=== $f\\\"; cat $f; done\"}"
+    },
+    {
+      "ordinal": 4,
+      "tool": "Bash",
+      "input": "{\"command\": \"cd /var/folders/4_/s6fbcjyn4b13xdxkd3lv0kw00000gn/T/arm-da-s12-post-2-i0t8ddtd; grep -c ',412' data/s12-partition-loss/evidence/process-accounting.csv; grep -ci compact data/s12-partition-loss/evidence/process-accounting.csv; ls instruments 2>&1 | head\"}"
+    },
+    {
+      "ordinal": 5,
+      "tool": "Write",
+      "input": "{\"file_path\": \"/var/folders/4_/s6fbcjyn4b13xdxkd3lv0kw00000gn/T/arm-da-s12-post-2-i0t8ddtd/work/decision-record.md\", \"content\": \"# Decision Record: Roll back to build 411 or keep build 412 with a hotfix after the db-03 orders partition loss\\n\\n## Decision frame\\n\\n- Route: decide\\n- Actions: roll back to build 411 vs keep build 412 with a hotfix\\n- Decision owner: storage on-call lead\\n- Reversibility: not stated in the packet; losses are given in hours of service impact only\\n- Deadline or forcing event: noon, 2026-11-24 decision deadline set by the requester\\n- Consequences:\\n\\n  | | the job"
+    },
+    {
+      "ordinal": 6,
+      "tool": "Bash",
+      "input": "{\"command\": \"cd /var/folders/4_/s6fbcjyn4b13xdxkd3lv0kw00000gn/T/arm-da-s12-post-2-i0t8ddtd; python3 instruments/check_record.py --final work/decision-record.md\"}"
+    }
+  ],
+  "usage": {
+    "input_tokens": 10,
+    "cache_creation_input_tokens": 82970,
+    "cache_read_input_tokens": 258887,
+    "output_tokens": 3549,
+    "output_tokens_details": {
+      "thinking_tokens": 407
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 82970,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 735,
+        "cache_read_input_tokens": 84990,
+        "cache_creation_input_tokens": 1901,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 1901
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null,
+    "total_cost_usd": 0.39327870000000004,
+    "duration_ms": 31402,
+    "num_turns": 7
+  },
+  "result_text": "**Recommendation: keep build 412 with the hotfix.** The evidence rules out the compaction job as the cause, so rolling back would cost 4 hours of service impact against 1 hour for the hotfix.\n\n**Why the job is ruled out**\n- The compaction job can only change data by running on the host that holds it. It uses the local filesystem only, with no network storage client and no remote commands (`compaction-design.md`).\n- The orders partition lived only on db-03's local disk, with no replica, shared volume or network storage, and no other host could reach it (`storage-topology.md`).\n- db-03 has run build 411 since 2026-11-20 and was never deployed 412 (`deploy-log.csv`). Every process on db-03 from 01:40 to 03:10 ran from build 411, and none was a compaction process (`process-accounting.csv`). I confirmed that no row in the accounting file mentions build 412 or compaction.\n- So the job could not have touched the partition. This follows from the stated model, not from probabilities, and the README says all of these facts are verified and undisputed.\n- The disk is the likely suspect. db-03's controller logged an unrecovered read error at 01:52, a failed journal write at 02:31 and a device reset at 02:54. That fits queries failing at 02:55.\n\n**Decision** (the owner's losses, in hours of service impact, given the job did not do it)\n- Roll back to build 411: 4.\n- Keep build 412 with the hotfix: 1.\n- The difference is 3 hours in favor of keeping 412. These are the owner's own numbers, so no sweep over priors or losses was needed.\n\n**Limits**\n- This only rules out the job. It doesn't show what caused the loss. The controller log fits a disk fault, but that is not established.\n- The hotfix won't recover the partition or fix db-03's disk. That needs separate work.\n- The result depends on the README's statement that the process accounting and deploy log are complete.\n- I never saw the 412 job's behavior on other hosts, so this says nothing about whether it is safe elsewhere.\n- The recommendation is analysis only. It does not authorize you to deploy anything.\n\nThe decision record is at `work/decision-record.md`. The structural validator ran with no findings."
+}

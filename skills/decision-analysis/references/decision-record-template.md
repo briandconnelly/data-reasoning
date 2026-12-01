@@ -119,7 +119,7 @@ It does not recommend or prescribe which route a receiving skill takes.
 
   | observation | source |
   | --- | --- |
-  | <one verified part of the accepted evidence> | <file or source it comes from> |
+  | <one verified part of the accepted evidence, which these rows cover whole — see ../SKILL.md § The Decide Route, Resolution> | <file or source it comes from> |
 
 - Accepted evidence: <the whole observation, as the conjunction of the rows above>
 - Structural exclusion: <the logical or mechanical reason the accepted evidence is impossible under the excluded state>
