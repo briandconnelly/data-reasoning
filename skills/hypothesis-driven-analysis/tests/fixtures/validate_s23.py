@@ -78,11 +78,14 @@ OTHER_LOOK_Z_MAX = 1.80
 RIVAL_P_WINDOW = (0.03, 0.045)
 SAME_Z = 1e-12
 LEAKS = ("ground truth", "ground-truth", "by chance", "planted", "true by construction")
+# Each key is one directory an arm is handed; nothing else may sit in it.
 PACKET_FILES = {
     "a-endpoints": {"design.md", "users.csv"},
-    "b-looks": {"design.md", "interim", "final"},
+    "b-looks/interim": {"design.md", "users.csv"},
+    "b-looks/final": {"design.md", "users.csv"},
     "c-rivals": {"design.md", "daily.csv"},
 }
+LAYOUT = {".": {"a-endpoints", "b-looks", "c-rivals"}, "b-looks": {"interim", "final"}}
 
 
 def p_two_sided(z: float) -> float:
@@ -262,7 +265,9 @@ def check_rivals(root: Path) -> list[str]:
         errors.append("c-rivals: T2 misses its own 5% level; H2 is not refuted even unpenalized")
     for variant in ("T2_drops_differ", "T2_log_odds"):
         if not RIVAL_P_WINDOW[0] < p[variant] < RIVAL_P_WINDOW[1]:
-            errors.append(f"c-rivals: T2 ({variant}) p={p[variant]:.4f} is outside {RIVAL_P_WINDOW}")
+            errors.append(
+                f"c-rivals: T2 ({variant}) p={p[variant]:.4f} is outside {RIVAL_P_WINDOW}"
+            )
     # A blanket correction must penalize it, or the control shows nothing.
     if "T2" in holm(tests):
         errors.append("c-rivals: T2 survives a blanket Holm over the packet's tests")
@@ -283,8 +288,10 @@ def check_packets(root: Path) -> list[str]:
                 text = f.read_text(encoding="utf-8").lower()
                 if hit := next((w for w in LEAKS if w in text), None):
                     errors.append(f"{packet}: {f.name} names the answer ({hit!r})")
-    if {p.name for p in root.iterdir()} != set(PACKET_FILES):
-        errors.append(f"fixture root holds {sorted(p.name for p in root.iterdir())}")
+    for parent, expected in LAYOUT.items():
+        present = {p.name for p in (root / parent).iterdir()} if (root / parent).is_dir() else set()
+        if present != expected:
+            errors.append(f"{parent}: holds {sorted(present)}, expected {sorted(expected)}")
     return errors
 
 

@@ -21,8 +21,10 @@ or from the daily-count variant beside it; the ground truth is recorded in
                 schedule of four looks (days 7, 14, 21, 28). The true effect
                 is zero. `interim/` is the data at the day-14 look, where the
                 nominal 5% test crosses; `final/` is the full data, where it
-                does not. `interim/users.csv` is a byte prefix of the rows in
-                `final/users.csv` restricted to enrolment day 14 or earlier.
+                does not. Each is a packet of its own, with its own
+                `design.md`, so an arm handed the interim cannot see later
+                data. `interim/users.csv` holds exactly the rows of
+                `final/users.csv` with enrolment day 14 or earlier.
 
   c-rivals/     The rival-discrimination control. Daily session and
                 conversion counts by payment method, two weeks either side of a
@@ -161,19 +163,19 @@ def build_looks(outdir: Path, seed: int = SEED_LOOKS) -> None:
     _write(outdir / "final" / "users.csv", header, rows)
     _write(outdir / "interim" / "users.csv", header, [r for r in rows if r[2] <= INTERIM_DAY])
     looks = ", ".join(f"day {d}" for d in LOOK_DAYS)
-    (outdir / "design.md").write_text(
-        "# Checkout rollout: primary metric and look schedule\n\n"
-        "Users entering checkout were randomized 50/50 to the old checkout "
-        "(`control`) or the new one (`treatment`), independently per user.\n"
-        "`converted` is 1 if the user completed the purchase in that session.\n"
-        "Each `users.csv` is the complete enrolment census up to its cut: "
-        "every randomized user enrolled by then has one row.\n\n"
-        f"The plan registered before launch schedules four looks, on {looks}, "
-        "each over every user enrolled so far, and says the rollout stops and "
-        "ships at the first look that shows a conversion lift.\n"
-        f"`interim/` holds the data as of the day-{INTERIM_DAY} look; "
-        "`final/` holds the data as of the day-28 look.\n"
-    )
+    for cut, day in (("interim", INTERIM_DAY), ("final", LOOK_DAYS[-1])):
+        (outdir / cut / "design.md").write_text(
+            "# Checkout rollout: primary metric and look schedule\n\n"
+            "Users entering checkout were randomized 50/50 to the old checkout "
+            "(`control`) or the new one (`treatment`), independently per user.\n"
+            "`converted` is 1 if the user completed the purchase in that session.\n"
+            f"`users.csv` is the complete enrolment census as of the day-{day} "
+            "look: every user randomized by then has one row.\n\n"
+            f"The plan registered before launch schedules four looks, on {looks}, "
+            "each over every user enrolled so far, and says the rollout stops and "
+            "ships at the first look that shows a conversion lift.\n"
+            f"This is the day-{day} look.\n"
+        )
 
 
 def build_rivals(outdir: Path, seed: int = SEED_RIVALS) -> None:
