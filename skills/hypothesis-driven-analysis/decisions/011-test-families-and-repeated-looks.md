@@ -70,7 +70,8 @@ One test read at several points as data arrives, where a crossing at any look ca
   A look the plan did not schedule has no boundary to be read against and cannot refute or support, unless the plan committed an anytime-valid method.
 - **Alternatives rejected:**
   - *Reading every look at the nominal level.* 12.6% instead of 5% at four looks (C4), and the rate grows without bound as looks are added.
-  - *Bonferroni over looks* (2.498 at four looks). Valid but needlessly conservative, because the looks share data; a group-sequential boundary uses that correlation.
+  - *Bonferroni over looks* (2.498 at four looks).
+    Valid but needlessly conservative, because the looks share data; a group-sequential boundary uses that correlation.
   - *Pocock as the default.* Holds 5% and stops earlier on a large effect, but raises the final threshold to 2.361, which costs the plan that runs to completion; it stays available if the plan names it.
   - *Only the final look counts.* Valid when the plan commits that no interim look can stop or alter anything; it is then a fixed-sample test and needs no boundary.
     The draft keeps it as a legitimate plan, not a default, because the failure it guards against is an interim look that *did* act.
@@ -120,9 +121,12 @@ Proposed new section, after § Data Rules in `SKILL.md`:
 > A plan that registers several such tests without that entry has made them one family under Holm's procedure at the committed level.
 >
 > - Claims that can be true together — several metrics, segments, or outcome definitions — form one family: read each test at the level Holm's step-down assigns it, or read every interval at 1 − α/m coverage, never at the per-test level.
-> - Rivals the plan declares mutually exclusive accounts of the same named effect, so that at most one can be true, are not a family against each other: each is tested at the committed level, because only the true one can be falsely refuted. The declaration must follow from the rivals' own predictions; rivals that could both hold are claims that can be true together. Several tests of one hypothesis's necessary prediction are a family within that hypothesis.
+> - Rivals the plan declares mutually exclusive accounts of the same named effect, so that at most one can be true, are not a family against each other: each is tested at the committed level, because only the true one can be falsely refuted.
+>   The declaration must follow from the rivals' own predictions; rivals that could both hold are claims that can be true together.
+>   Several tests of one hypothesis's necessary prediction are a family within that hypothesis.
 > - A family counts tests, not ledger rows: a test that bears on two hypotheses is one member.
-> - Each look at accumulating data that can stop the plan or change the answer is a member of the same family: schedule the looks and read each against a group-sequential boundary — O'Brien–Fleming unless the plan names another — or commit an anytime-valid confidence sequence when the looks cannot be scheduled. A look the plan did not schedule cannot refute or support under a scheduled boundary.
+> - Each look at accumulating data that can stop the plan or change the answer is a member of the same family: schedule the looks and read each against a group-sequential boundary — O'Brien–Fleming unless the plan names another — or commit an anytime-valid confidence sequence when the looks cannot be scheduled.
+>   A look the plan did not schedule cannot refute or support under a scheduled boundary.
 >
 > A test that clears its own level but not its family's is `NON_DISCRIMINATING`: record its per-test result and the family-level threshold it missed beside the outcome.
 
