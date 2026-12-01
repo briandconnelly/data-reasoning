@@ -129,6 +129,7 @@ Evidence impossible under both states reaches no verdict: the disposition is mod
 The surviving-state comparison reads the loss difference: the first row of the Surviving-state losses table minus the second, computed jointly only when both losses depend on one uncertain quantity, which Conditions then names, and otherwise the endpoint interval [low(first) − high(second), high(first) − low(second)].
 With belief-grade provenance on both losses and the difference, a difference whose high endpoint is below 0 recommends the first row's action, one whose low endpoint is above 0 the second row's, and exactly the point 0 `no preference`; any other difference, including one reaching or spanning 0 and `none supported`, returns the choice to the owner.
 A structural exclusion licenses causal wording only for the negation of the excluded causal proposition, and only when every causal path it names requires a condition the accepted evidence shows absent; what did cause the outcome stays an identification gap, and asserting a cause needs an ordinary licensing basis.
+A record whose Identification basis is that structural exclusion restates its exclusion assumptions as the Identification conditions, never `none`.
 
 Evidence items multiplied together state why they are conditionally independent given each state, or are combined into one item; sequential multiplication of unconditional likelihood ratios double-counts shared evidence.
 
@@ -172,6 +173,7 @@ The block states facts, crossovers, and open questions only; it never prescribes
 
 **Resolution.**
 A `resolved` record uses the template's resolved skeleton: no Evidence and update or Robustness block and no Favored if true, Loss ratio, or Decision threshold, with a Resolution block before Verdict stating the excluded and surviving states, the observations with their sources, the accepted evidence, the structural exclusion and its assumptions, why the evidence is possible under the surviving state, and the surviving-state losses and their difference (§ Numeric Policy).
+The observations are the whole accepted evidence, one row per verified part: the observed event the decision responds to (the loss, failure, or result) is a row with its source, beside the facts that exclude a state.
 When the evidence is impossible under both states, the draft keeps `Surviving state: none` and an unfilled Verdict, and is neither completed nor rewritten to clear a finding.
 The response then gives no recommendation: it states the accepted evidence, why it is impossible under each state, and which exclusion assumptions or binary framing must be wrong, with the draft's path, reports the record not validated with the model-review finding as the expected limitation (§ Record Delivery), and hands the dispute to `hypothesis-driven-analysis`.
 

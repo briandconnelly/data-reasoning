@@ -1541,6 +1541,36 @@ def _check_decision_provenance(body: str, final: bool, findings: list[str]) -> N
     the verdict-to-provenance coupling SKILL.md § Numeric Policy states."""
     _check_provenance_vocab(body, findings)
     _check_verdict_coupling(body, final, findings)
+    _check_causal_identification(body, findings)
+
+
+def _check_causal_identification(body: str, findings: list[str]) -> None:
+    """A causal claim names its licensing basis, and a named basis restates its
+    identifying assumptions (decision-analysis SKILL.md § The Decide Route and
+    § Numeric Policy). A slot still in template state waits; final mode
+    already reports it unfilled."""
+    model = _section(body, "## Decision-state model")
+    claim = _slot_value(model, "Claim class")
+    basis = _slot_value(model, "Identification basis")
+    if claim is None or basis is None or _unfilled(claim) or _unfilled(basis):
+        return
+    if _normalize(claim).split()[0:1] != ["causal"]:
+        return
+    # A sentinel may carry an annotation (`NONE — not reviewed`), as every
+    # leading-token slot may; the dev checker's _bare strips it the same way.
+    if _leading_token(re.sub(r"[`*]", "", basis).upper(), {"NONE"}):
+        findings.append(
+            "## Decision-state model: 'Claim class: causal' needs an Identification basis "
+            "licensing it, not NONE (SKILL.md § The Decide Route)"
+        )
+        return
+    conditions = _slot_value(model, "Identification conditions")
+    if conditions is not None and _leading_token(re.sub(r"[`*]", "", conditions).lower(), {"none"}):
+        findings.append(
+            "## Decision-state model: a causal claim with an Identification basis restates "
+            "its identifying assumptions as Identification conditions, not 'none' "
+            "(SKILL.md § Numeric Policy)"
+        )
 
 
 def check(text: str, *, final: bool = False) -> list[str]:  # noqa: PLR0912, PLR0915 -- one findings pass per record kind
