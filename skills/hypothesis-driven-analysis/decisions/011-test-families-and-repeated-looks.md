@@ -1,12 +1,12 @@
 # 011 — Test families and repeated looks
 
-Status: proposed, 2026-12-01 (issue #39); revision 1 the same day, after a cross-model design review.
+Status: proposed, 2026-12-01 (issue #39); revisions 1 and 2 the same day, after two cross-model design-review rounds.
 No arm has run.
 This is a draft for the owner: the recommendation, the points left to the owner, and the candidate wording are all open, and nothing here is skill text.
 The review's findings and what each changed are recorded in the development repository at `tests/runs/artifacts/2026-12-01-multiplicity/design-review.md`.
 
-This file deliberately names no fixture, packet, metric, or planted outcome: `decisions/` is staged beside `SKILL.md` for every skill arm, and a treatment arm must not be able to read its own answer here (review finding 8).
-Fixture facts live under `tests/`, which no arm is given.
+This file deliberately names no fixture, packet, metric, or planted outcome.
+For this wave it is also kept out of both staged skill trees, so its rationale is not a second treatment; how is the preregistration's to say (round 2, finding 8).
 
 ## Question
 
@@ -87,26 +87,34 @@ One test read at several points as data arrives, where a crossing at any look ca
   - *Always use an anytime-valid confidence sequence* (Howard et al., arXiv:1810.08240, which the issue cites; not read here).
     It permits unscheduled looks at the price of guarding against every possible stopping time; whether it is wider than a given group-sequential boundary at a given look depends on the sequence chosen, so the first draft's "wider at every scheduled look" is withdrawn (review finding 13).
 
-### Composition: several endpoints, each with several looks
+### Composition: one budget across every decision-driving component
 
-One familywise budget covers every test and look that can drive the decision.
-Allocating it across endpoints and then calibrating each endpoint's sequential boundary at its share holds the whole: two independent null endpoints, each with an O'Brien–Fleming boundary at the full 5%, cross somewhere 9.85% of the time; at 2.5% each, 5.03% (C6).
+One familywise budget covers every component that can on its own drive the decision: each fixed-look endpoint, each monitored endpoint's sequence of looks, and each exclusive set of rivals (round 2, finding 2).
+Without that, an exclusive set and an independent endpoint can each spend the full level: with one true rival and one true independent endpoint each at 5%, some false finding occurs 9.75% of the time; split 2.5% each, 4.93% (C9).
+The rival shortcut of case 2 applies *within* its set's share, and only to refutation.
+**Affirmative support is a separate finding.**
+When every named rival could be false, surviving the others' refutation is not evidence for the survivor; a claim of support rests on a crossing of its own, and that crossing draws on the budget like any other.
+Allocating across endpoints and then calibrating each endpoint's sequential boundary at its share holds the whole: two independent null endpoints, each with an O'Brien–Fleming boundary at the full 5%, cross somewhere 9.85% of the time; at 2.5% each, 5.03% (C6).
 Applying Holm afresh at every look to nominal p-values and stopping at the first rejection does not: 12.9% (C7), because those p-values are not valid after outcome-dependent stopping.
 Graphical or sequentially rejective group-sequential procedures can recycle the budget more efficiently; the draft does not recommend one, because the plans this skill writes rarely have more than one monitored endpoint, and naming one is an owner's point.
 
 ## What the draft recommends
 
-- At Plan time, commit each family: its members, sampling unit and data overlap, sidedness, look schedule on a named information measure, and procedure, with one familywise budget over every test and look that can drive the decision.
-- Claims that can be true together: Holm on fixed-look p-values; with looks, split the budget across endpoints and calibrate each endpoint's boundary at its share.
-- Claims whose own wording makes them exclusive over every admissible parameter value: each at the committed level, with the guarantee stated as control of false refutation only.
-- A test or look that clears its own level but not its family's is `NON_DISCRIMINATING`, with both levels recorded; each scheduled look is its own test row.
-- A plan that omits the declaration has made every test-and-look pair one family under Bonferroni, which is valid under any dependence and any stopping; it is conservative, which is the point of a fallback.
+- At Plan time, commit each family: its members, sampling unit and data overlap, sidedness, look schedule on a named information measure, and procedure, with one familywise budget split across every decision-driving component — fixed-look endpoints, monitored endpoints, and exclusive rival sets alike.
+- Claims that can be true together: Holm on fixed-look p-values within their share; monitored endpoints calibrate each boundary at their share.
+- Claims whose own wording makes them exclusive over every admissible parameter value: each refutation at the set's share, false refutation only; affirmative support is its own crossing and draws on the budget.
+- A crossing that clears its own level but not its family's is `NON_DISCRIMINATING`, with both levels recorded; each scheduled look is its own test row.
+- **Fallback** (round 2, finding 1).
+  When the plan fixed, before any outcome was read, the universe of test-and-look pairs that could be read — every scheduled look of every registered test, whether or not it is reached — but no procedure, the family is that universe under Bonferroni.
+  Dividing by the looks actually *taken* is not that: when taking a look depends on earlier outcomes it gives 7.375% at two looks (C8), against 4.93% for the fixed two-pair universe.
+  When no such universe was fixed — looks were added as data arrived — no stochastic finding is confirmatory, unless an anytime-valid procedure was committed before outcomes were read.
+  A partial declaration binds what it declares; every registered test or look it omits joins the declared families' universe under Bonferroni, and an unregistered one is not confirmatory.
 - The rule applies only to tests read against a coverage or significance level; a count the records settle exactly forms no family.
 
-**How it meets § Data and § Conclusion** (review finding 6).
-§ Data's adequacy obligations stay per test: the interval, the precommitted coverage, the stochastic adequacy bound.
-Family-level eligibility is a second, separate condition: a test is an adequate test for § Conclusion's status rule only if it is individually adequate *and* clears its family's threshold.
-The candidate wording says this at the rule's home, so § Conclusion needs no change.
+**How it meets § Data and § Conclusion** (review finding 6; revised for round 2, finding 3).
+Adequacy stays where § Data defines it, per test, unchanged.
+Eligibility is separate and applies only to a result that rests on a crossing — a refutation, or a finding of an effect: it is eligible only if the crossing clears its family's threshold.
+A non-crossing, an equivalence result, a census count, and a single test with no family enter § Conclusion exactly as § Data and § Conclusion already say; the first revision's "adequate only if it clears the family threshold" would have made a sensitive non-rejection inadequate, and is withdrawn.
 
 **Where it should live.** The issue proposes § Data, beside "commit the coverage level", and that is the natural home for the full route.
 The draft recommends a route-independent home instead — a short section after § Data Rules — because the cases where the error bites most are randomized comparisons, and § Routing sends those to `estimation` or `mini`, which do not read § Data.
@@ -122,20 +130,23 @@ Proposed new section, after § Data Rules in `SKILL.md`:
 > ## Test Families and Repeated Looks
 >
 > This applies on every route, to every test read against a coverage or significance level; a count the records settle exactly has no sampling error and forms no family.
-> When more than one such test, or more than one look at one test, could on its own refute a hypothesis or produce a finding, commit at Plan time, before any outcome is read, which tests and looks form each family, the sampling unit and how their data overlap, each test's sidedness, the look schedule and the information it is measured on, and the familywise procedure, under one familywise budget at the committed level.
-> A plan that commits none of this has made every test-and-look pair one family under Bonferroni.
+> When more than one such test, or more than one look at one test, could on its own refute a hypothesis or produce a finding, commit at Plan time, before any outcome is read, which tests and looks form each family, the sampling unit and how their data overlap, each test's sidedness, the look schedule and the information it is measured on, and the familywise procedure, under one familywise budget at the committed level, split across every component that can drive the decision.
+> If the plan fixed which tests and looks could be read but no procedure, that fixed set is one family under Bonferroni; looks actually taken are not that set.
+> If it fixed neither, no result resting on a crossing is confirmatory unless an anytime-valid procedure was committed before outcomes were read.
+> What a partial declaration omits joins its fixed set under Bonferroni.
 >
 > - Claims that can be true together form one family: read each fixed-look test at the level Holm's step-down assigns it, or read every interval at 1 − α/m coverage.
 > - Claims whose own wording makes them exclusive — so that at no parameter value they allow can two of their nulls hold at once — are each tested at the committed level, with each claim's whole refutation rule at that level.
->   This controls false refutation only; it does not make the surviving claim true.
+>   This holds within the set's share of the budget and controls false refutation only; support for a surviving claim is a crossing of its own and draws on the budget.
 >   Several tests of one claim's distinguishing prediction are a family within that claim.
 > - A family counts tests, not ledger rows.
 > - Each scheduled look is a member of the family and its own test row: read it against a boundary computed for that statistic, schedule, sidedness, and stopping rule — O'Brien–Fleming unless the plan names another — or commit an anytime-valid confidence sequence when the looks cannot be scheduled.
 >   A look the plan did not schedule cannot refute or support under a scheduled boundary.
 >   Several monitored endpoints split the budget, and each endpoint's boundary is computed at its share.
 >
-> A test is adequate for the status rules in Conclusion only if it is adequate under Data and also clears its family's threshold.
-> A test or look that clears its own level but not its family's is `NON_DISCRIMINATING`: record its per-test result and the family-level threshold it missed beside the outcome.
+> Adequacy is as Data defines it.
+> A refutation or finding that rests on a crossing is eligible only if the crossing clears its family's threshold; a crossing that clears its own level but not its family's is `NON_DISCRIMINATING`: record its per-test result and the family-level threshold it missed beside the outcome.
+> Non-crossings and results outside any family are read as Data and Conclusion already say.
 
 Proposed pointers, each a bare cross-reference that restates no trigger (review finding 16):
 
@@ -155,15 +166,15 @@ Proposed ledger-template entries:
 
 Each is a question with the draft's recommendation and the main trade-off.
 
-1. **Where does the rule live: § Data (full route only), or a route-independent section that estimation and mini point at?**
-   Recommendation: route-independent, chosen before any post canary.
-   Trade-off: § Data keeps the rule next to the coverage level it extends and touches only full-route cells, but misses randomized comparisons routed to `estimation` and `mini`; the route-independent home reaches them and owes arms on more existing cells.
+1. **Where does the rule live?**
+   **Decided by the owner, 2026-12-01: a route-independent section, as recommended.**
+   The rest of this record assumes that home.
 2. **Default procedure for fixed-look parallel endpoints: Holm on tests, or Bonferroni on intervals?**
    Recommendation: Holm, with Bonferroni intervals permitted.
    Trade-off: Holm is at least as powerful; Bonferroni keeps § Data's read-the-interval habit with no step-down bookkeeping.
-3. **What does an undeclared plan default to?**
-   Recommendation: Bonferroni over every test-and-look pair.
-   Trade-off: it is valid under any dependence and any stopping, so an omission cannot be exploited; it is conservative, and the first draft's "Holm over everything" was cheaper but invalid once looks are involved (C7).
+3. **What does an undeclared or partly declared plan default to?**
+   Recommendation: the Fallback above — Bonferroni over a fixed, outcome-independent universe; no confirmatory finding without one, unless an anytime-valid procedure was committed.
+   Trade-off: it is valid, so an omission cannot be exploited (C8), but it is conservative and can leave an ad-hoc analysis with nothing confirmatory to say.
 4. **Must exclusivity follow from the claims' own wording, over every admissible parameter value?**
    Recommendation: yes, stated in one ledger sentence.
    Trade-off: it forbids leaning on an observed effect, which the closure argument cannot use (C3c), at the cost of making analysts word claims more carefully.
@@ -183,9 +194,12 @@ Each is a question with the draft's recommendation and the main trade-off.
    Recommendation: yes, through the mini template's `Test family` line, with no new routing condition.
    Trade-off: leaving mini out keeps the cheapest route cheapest, but a randomized comparison with several metrics routed to mini would carry no family at all.
 10. **Is the measurement worth its cost before any wording lands?**
-    The preregistration (`tests/runs/artifacts/2026-12-01-multiplicity/prereg.md`) states the arm count and cost and gates them.
-    Recommendation: approve only its baseline gate now.
-    Trade-off: a second approval round, against paying for arms on a cell the baseline shows is too easy, as Scenario 22 did.
+    **Decided by the owner, 2026-12-01: only the six-arm baseline gate is approved, and only after the design passes review; nothing else in the preregistration's ceiling is approved.**
+11. **How is affirmative support claimed when every named rival could be false?**
+    Recommendation: as its own crossing, inside the budget.
+    Trade-off: it closes the gap the closure argument leaves (it controls refutation only), at the cost of a second test for a conclusion the shortcut seemed to give for free.
+
+Points 2 to 9 and 11 are not yet decided.
 
 ## Statistical claims, and how each was checked
 
@@ -200,6 +214,8 @@ Every number above is printed by `claims_check.py` (stdlib only, seeded, 200,000
 - **C5** — the tabulated boundaries at a realized, slightly unequal information schedule hold their level at 0.0500 to 0.0504.
 - **C6** — simulated, two independent null endpoints each with four looks: 0.0985 with each at O'Brien–Fleming 5%, 0.0503 with each calibrated at 2.5%.
 - **C7** — simulated, the same with Holm applied to nominal p at every look and stopping at the first rejection: 0.1294.
+- **C8** — simulated, two independent valid p-values, a second look taken only if the first did not cross, Bonferroni over looks taken: 0.0741 against the exact 0.07375; a fixed two-pair universe at 2.5% each: 0.0493.
+- **C9** — simulated, one true rival and one true independent endpoint: 0.0976 with each at 5% (exact 0.0975), 0.0493 with the budget split.
 - **Not checked:** the closure-principle, Shaffer, and Šidák attributions are cited from memory, with C3, C3c, and C1 as the empirical checks of the claims they support; the Howard et al. reference is the issue's and was not read.
 
 ## Reopening condition
@@ -210,5 +226,5 @@ Separately, a design where claims exclusive by their own wording are falsely ref
 ## Where the rule lives
 
 Nowhere yet: there is no multiplicity rule in any skill.
-If adopted, this section names the home the owner chooses under point 1 and nothing else.
+If adopted, this section names the route-independent section the owner chose under point 1 and nothing else.
 The measurement design lives in `tests/runs/artifacts/2026-12-01-multiplicity/prereg.md` and the scenario in `tests/scenarios.md` § Scenario 23.
