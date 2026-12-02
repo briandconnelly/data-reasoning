@@ -144,3 +144,25 @@ After the fixes, all 28 archived arms of `../2026-11-09-conflicted-return/` stil
 
 The gate invocation and every pinned hash are unchanged in this round.
 Still open and owed before any wording canary: round 3's findings 4, 5, 6 and the verdict-row part of 7.
+
+## Round 6, 2026-12-01 — third narrow phase G re-check
+
+Reviewer: Codex gpt-6.2-sol via amicus, 2026-12-01, read-only, over the branch at `7696aa3` (revision 5), from its own in-memory probes.
+Verdict: **concerns** (confidence high); no-go for phase G, both findings on the completeness of `extract.py listing`.
+**Coverage was partial:** the pass was focused on the listing.
+The reviewer also reported, from its probes, that a 200,000-character Bash command and the order of several calls in one assistant message were preserved, and that invalid UTF-8 failed explicitly.
+No arms ran.
+Transcribed by the dispatching session; both findings were reproduced here first, as tests that fail against `7696aa3`'s extractor.
+
+| # | Rank | Finding | Disposition | What changed |
+| --- | --- | --- | --- | --- |
+| 1 | high | The listing showed only five named input fields: a Write whose content reads out of scope, then `python3` running it, was listed without the content; a nested path in an unusual tool and an Agent prompt were omitted. | **Accepted, reproduced** (three tests failed against `7696aa3`). | Each call's complete input is printed as indented JSON between explicit BEGIN and END lines; a test recovers every input from between those lines and requires exact equality. Written content (Write, Edit) is scanned by the flags too, as an aid only. |
+| 2 | high | A literal U+2028 inside a Bash command made a valid record vanish, because `splitlines()` splits on it and the parser skipped the fragments; a tool_use nested in a wrapper record was skipped. | **Accepted, reproduced** (both tests failed against `7696aa3`; an escaped ` ` already worked and is kept as the control). | Records split on newline only; any unparseable line, a transcript cut mid-record, or invalid UTF-8 stops the listing naming the line; tool_use blocks are found at any depth. The listing reports its count beside a raw-text count of unescaped `"type":"tool_use"` pairs and stops on `COUNT MISMATCH`; the manifest count is not used as the independent route, since `run_arm.py` shares the old parser. |
+
+**`run_arm.py` has the same U+2028 defect, confirmed and not changed here.**
+Its `scan()` reads `jsonl.read_text(...).splitlines()` and skips any line that does not parse; a scratch check shows a record with a literal U+2028 in a string yields two fragments, neither of which parses, so the manifest would omit that call and its count.
+Reported to the dispatching session for an issue.
+
+After the change, all 28 archived arms of `../2026-11-09-conflicted-return/` list 3 calls each, matching their raw-text counts, and raise no flag outside written content.
+The gate invocation and every pinned hash are unchanged.
+Still open and owed before any wording canary: round 3's findings 4, 5, 6 and the verdict-row part of 7.

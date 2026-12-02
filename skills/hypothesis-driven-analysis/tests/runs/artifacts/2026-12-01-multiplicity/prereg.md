@@ -1,8 +1,8 @@
 Preregistration DRAFT: 2026-12-01 test families and repeated looks (issue #39)
 
-**Status: draft, revision 5.**
+**Status: draft, revision 6.**
 **No arm of any kind has run.**
-Step 3 (cross-model design review) has run three times: round 1 on the first draft (`29eab1f`), round 2 on revision 1 (`a2467c2`), round 3 on revision 2 (`baab711`), and narrow phase-G re-checks, rounds 4 and 5, on revision 3 (`d69b10a`) and revision 4 (`ef44b72`), each returning "concerns"; `design-review.md` lists every finding and what changed.
+Step 3 (cross-model design review) has run three times: round 1 on the first draft (`29eab1f`), round 2 on revision 1 (`a2467c2`), round 3 on revision 2 (`baab711`), and narrow phase-G re-checks, rounds 4 to 6, on revision 3 (`d69b10a`), revision 4 (`ef44b72`) and revision 5 (`7696aa3`), each returning "concerns"; `design-review.md` lists every finding and what changed.
 Revision 3 is scoped to what phase G needs; the contract findings of round 3 are recorded there as open and owed before any wording canary.
 This is the `../../../PROTOCOL.md` step 1 artifact, with step 0 and the scoping judgement in `reachability.md` beside it.
 
@@ -93,14 +93,16 @@ For each phase G arm, the scorer runs, from the repository root,
 uv run skills/hypothesis-driven-analysis/tests/runs/artifacts/2026-12-01-multiplicity/extract.py listing skills/hypothesis-driven-analysis/tests/runs/artifacts/2026-12-01-multiplicity <arm-name>
 ```
 
-which prints every tool call in order, with every path argument and every Bash command in full and unmasked, and the heuristic flags beside each call, and reads every listed call against § Inputs per cell.
+which prints, for every tool call in order, its complete input — every field, nested ones included, Write and Edit content and Bash commands in full and unmasked — as indented JSON between a `--- call #N: <tool> ---- BEGIN INPUT` line and a `---- END INPUT call #N` line, followed by the heuristic flags, and reads every listed call against § Inputs per cell.
+The listing opens with the number of calls it listed beside a count taken by a separate route, the unescaped `"type":"tool_use"` pairs in the raw transcript text, and stops with a `COUNT MISMATCH` error if they differ; it also stops, naming the line, on any line that does not parse, on a transcript cut mid-record, and on invalid UTF-8, so nothing is skipped silently (round 6).
 An arm is void for scope only on an out-of-scope access the scorer confirms in that read.
 A heuristic flag that the read clears is recorded as cleared, with the reason (for example, a path that appears only inside text the arm wrote to a file).
 Zero flags is not evidence of a clean arm and does not replace the read.
 
 The flags are an incomplete heuristic: a regular expression cannot establish what arbitrary Bash touches.
 Rounds 4 and 5 each found accesses an earlier version passed — a Glob rooted at `..`, a heredoc executed by `python3 -`, an outside read after a heredoc opener on the same line, a command substitution in an unquoted heredoc body, a one-component absolute path (`ls /outside`), and data under `/usr` — and each is now a test in `test_extract.py`; that does not make the heuristic complete.
-`extract.py calibrate` checks the flags against a clean control and sixteen planted shapes, and all 28 archived arms of `../2026-11-09-conflicted-return/`, which that wave adjudicated clean, raise none; `test_extract.py` also checks that `listing` shows every call verbatim on a synthetic transcript containing every planted shape, and that its call count equals the count `run_arm.py` recorded in two archived manifests.
+`extract.py calibrate` checks the flags against a clean control and sixteen planted shapes; the flags also scan written content (Write, Edit) as an aid; all 28 archived arms of `../2026-11-09-conflicted-return/`, which that wave adjudicated clean, raise no flag outside written content, and each lists 3 calls matching its raw-text count.
+`test_extract.py` also checks that `listing` reproduces every call's input exactly on a synthetic transcript containing every planted shape, shows a Write's content when a later Bash call runs it, shows nested and unusual inputs, loses no call to a literal U+2028, finds a tool_use nested in a wrapper record, and fails loudly on a malformed line, a truncated transcript, and a count mismatch.
 
 ## Staging
 

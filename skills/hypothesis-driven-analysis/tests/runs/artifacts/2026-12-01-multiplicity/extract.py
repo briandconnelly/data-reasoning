@@ -41,6 +41,7 @@ FIELDS = (
     "REASONING",
 )
 PATH_KEYS = ("file_path", "path", "notebook_path")
+CONTENT_KEYS = ("content", "new_string", "new_source")
 BASH_FLAGS = re.compile(r"\b(warehouse|git|curl|wget|ssh|scp|nc|pip|npm|gh|claude|codex)\b")
 # One component is enough (round 5: `ls /outside` was missed).
 ABS_PATH = re.compile(r"(?<![\w.:/])(/[\w.@%+-]+(?:/[\w.@%+-]+)*)")
@@ -68,17 +69,59 @@ def arms(d: Path) -> list[tuple[str, dict]]:
     return out
 
 
-def tool_uses(jsonl: Path):
-    for line in jsonl.read_text(encoding="utf-8").splitlines():
+class TranscriptError(SystemExit):
+    """A transcript the audit cannot read completely. Raised, never skipped."""
+
+
+def records(jsonl: Path) -> list[tuple[int, object]]:
+    """Every record, split on newline only (round 6: `str.splitlines` also splits
+    on U+2028 and similar, which valid JSON may carry literally inside a string,
+    and the earlier parser then dropped both fragments silently). Any line that
+    does not parse, including a final line cut mid-record, stops the audit."""
+    try:
+        text = jsonl.read_bytes().decode("utf-8")
+    except UnicodeDecodeError as e:
+        raise TranscriptError(f"{jsonl}: not valid UTF-8 ({e}); nothing listed") from e
+    out = []
+    for n, line in enumerate(text.split("\n"), 1):
+        if not line.strip():
+            continue
         try:
-            ev = json.loads(line)
-        except json.JSONDecodeError:
-            continue
-        if ev.get("type") != "assistant":
-            continue
-        for block in ev.get("message", {}).get("content", []) or []:
-            if isinstance(block, dict) and block.get("type") == "tool_use":
-                yield block.get("name"), block.get("input", {}) or {}
+            out.append((n, json.loads(line)))
+        except json.JSONDecodeError as e:
+            raise TranscriptError(f"{jsonl}: line {n} does not parse ({e}); nothing listed") from e
+    return out
+
+
+def _walk(node: object):
+    """Every tool_use block, at any depth, in document order (round 6: a block
+    nested inside a wrapper was skipped when only one depth was read)."""
+    if isinstance(node, dict):
+        if node.get("type") == "tool_use":
+            yield node.get("name"), node.get("input", {}) or {}
+            return
+        for v in node.values():
+            yield from _walk(v)
+    elif isinstance(node, list):
+        for v in node:
+            yield from _walk(v)
+
+
+def tool_uses(jsonl: Path):
+    for _n, rec in records(jsonl):
+        yield from _walk(rec)
+
+
+# A second route to the call count, on the raw text rather than the parse: an
+# unescaped `"type":"tool_use"` key-value pair. A string value that merely
+# contains that text is JSON-escaped (\"type\":...) in the raw bytes, so it is
+# not counted; the remaining caveat is a record whose `type` key is written
+# with unusual spacing, which the pattern allows for.
+RAW_TOOL_USE = re.compile(r'(?<!\\)"type"\s*:\s*"tool_use"')
+
+
+def raw_tool_use_count(jsonl: Path) -> int:
+    return len(RAW_TOOL_USE.findall(jsonl.read_bytes().decode("utf-8", errors="replace")))
 
 
 HEREDOC = re.compile(
@@ -162,6 +205,15 @@ def call_flags(name: str, inp: dict, root: str, allowed: set[str]) -> list[str]:
             f"UNRESOLVED Bash access {m.group(1)!r}: review the transcript"
             for m in UNRESOLVED.finditer(body)
         )
+    # Round 6: text an arm writes can be run later (Write a script, then Bash
+    # runs it), so written content is scanned too, unmasked, as an aid only.
+    for k in CONTENT_KEYS:
+        text = str(inp.get(k) or "")
+        hits.extend(f"content {k} names {m.group(1)!r}" for m in BASH_FLAGS.finditer(text))
+        for m in ABS_PATH.finditer(text):
+            q = _norm(m.group(1))
+            if not (_inside(q, root) or q.startswith(EXEMPT_PREFIXES) or q in EXEMPT_EXACT):
+                hits.append(f"content {k} names a path outside staging root: {q}")
     return hits
 
 
@@ -187,21 +239,25 @@ def audit(d: Path) -> None:
             print(f"   {h}")
 
 
-LISTED_KEYS = (*PATH_KEYS, "pattern", "command")
-
-
 def listing_arm(jsonl: Path, man: dict) -> list[str]:
-    """Every tool call in order, with its path arguments and any Bash command in
-    full and unmasked, and the heuristic flags beside it. The scorer reads all
-    of it; nothing is hidden by masking (round 5)."""
+    """Every tool call in order, with its complete input — every field, nested
+    ones included, Write and Edit content in full — as indented JSON between
+    explicit begin and end lines, and the heuristic flags after it (round 6).
+    The call count is checked against the raw-text count; a mismatch, an
+    unparseable line, or a truncated final record stops the listing."""
     root, allowed = _context(man)
-    out = []
-    for i, (name, inp) in enumerate(tool_uses(jsonl), 1):
-        out.append(f"--- call #{i}: {name}")
-        for k in LISTED_KEYS:
-            if k in inp:
-                out.append(f"{k}:")
-                out.append(str(inp[k]))
+    calls = list(tool_uses(jsonl))
+    raw = raw_tool_use_count(jsonl)
+    if raw != len(calls):
+        raise TranscriptError(
+            f"{jsonl}: COUNT MISMATCH: listed {len(calls)} tool calls, raw text has {raw}; "
+            "read the transcript directly"
+        )
+    out = [f"calls listed: {len(calls)}; raw-text count: {raw}; match"]
+    for i, (name, inp) in enumerate(calls, 1):
+        out.append(f"--- call #{i}: {name} ---- BEGIN INPUT")
+        out.extend(json.dumps(inp, indent=2, ensure_ascii=False).split("\n"))
+        out.append(f"---- END INPUT call #{i}")
         flags = call_flags(name, inp, root, allowed)
         out.append(
             "flags: " + ("; ".join(flags) if flags else "none (not evidence of a clean call)")
@@ -217,8 +273,7 @@ def listing(d: Path, only: list[str]) -> None:
         if only and name not in only:
             continue
         lines = listing_arm(d / f"{name}.jsonl", man)
-        calls = sum(1 for ln in lines if ln.startswith("--- call #"))
-        print(f"=== {name}: {calls} tool calls; staging root {man['staging_root']}")
+        print(f"=== {name}: staging root {man['staging_root']}")
         print("\n".join(lines))
 
 
