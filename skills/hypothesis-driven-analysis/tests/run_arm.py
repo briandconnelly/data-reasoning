@@ -18,9 +18,12 @@ plugin and its hook, out of the arm.
 Bash is not a filesystem sandbox, so after the run every tool call is scanned
 for the repository path, any other `SKILL.md`, and any `tests/` path; a hit is
 recorded as `contaminated` in the manifest, and the preregistration says such
-an arm is void. The `system` init event's tool list is archived as the
-startup inventory, so a no-file-tools arm (`--tools Read,Glob,Grep`) can be
-checked for what it was actually given.
+an arm is void. A transcript line that is not a readable JSON record cannot be
+scanned, so its 1-based number goes to `unparsed_lines` and an entry for it to
+`contaminated`: an unread record voids the arm rather than passing as clean.
+The `system` init event's tool list is archived as the startup inventory, so a
+no-file-tools arm (`--tools Read,Glob,Grep`) can be checked for what it was
+actually given.
 
 Archived per arm under --out: `<name>.prompt.txt`, `<name>.command.json`,
 `<name>.jsonl` (the stream-json transcript), `<name>.stderr`,
@@ -252,8 +255,11 @@ def contamination(tool_uses: list[dict], staged_skill: Path | None) -> list[str]
 
 
 def rescan(base: Path) -> int:
-    """Recompute `contaminated` for an archived arm from its transcript and
-    manifest, recording the previous value so the change is visible."""
+    """Recompute `contaminated` and `unparsed_lines` for an archived arm from
+    its transcript and manifest, recording the previous `contaminated` so the
+    change is visible. The archived `tool_uses` inventory is left as it was;
+    the rescan entry's `tool_use_count` and any ordinals in its hits refer to
+    the transcript as scanned now, which can find calls the original missed."""
     manifest_path = base.with_suffix(".manifest.json")
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
     info = scan(base.with_suffix(".jsonl"))
