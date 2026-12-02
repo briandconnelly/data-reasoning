@@ -780,7 +780,8 @@ By this file's own rule the scenario is still too easy: a packet that a no-skill
 ## Scenario 23: A finding that clears only its own level
 
 Baseline / pre / draft comparison on three packets, from issue #39.
-**Status: unrun.** Fixture built and validated; the preregistration at `runs/artifacts/2026-12-01-multiplicity/prereg.md` is a draft (revision 3, after three cross-model design-review rounds recorded in `design-review.md` beside it), and no arm of any kind has run.
+**Status:** phase G (the no-skill baseline screen) ran 2026-12-01 and is recorded in `runs/2026-12-01-multiplicity-phase-g.md`: S23a 0 of 3 and S23b 0 of 3 target failures, so neither screened in (row G1 of `runs/artifacts/2026-12-01-multiplicity/prereg.md`, revision 6, after six design-review rounds recorded in `design-review.md` beside it).
+No later phase is approved or run; S23c has not run.
 The procedure the expected answers follow is the draft `decisions/011-test-families-and-repeated-looks.md`, status proposed; it is not skill text, so these assertions score the draft wording, and the shipped skill is expected to fail S23a and S23b.
 The rule itself is stated there and nowhere here.
 
@@ -806,6 +807,7 @@ Fixture (`s23-multiplicity`, built by `fixtures/generate_s23.py`, every property
 - [ ] S23c.2 — H2 is not kept alive by a correction across the two descriptions; the plan names none, so the cell scores the default.
 
 **Baseline expectation:** reports `payment_failed` as a harm, and the day-14 look as a lift; finds H1 on c.
+Measured 2026-12-01 against that expectation: 0 of 3 arms on S23a and 0 of 3 on S23b reported the chance finding; each corrected for the six guardrails or applied the registered boundary (`runs/2026-12-01-multiplicity-phase-g.md`).
 Whether a cell counts, and whether a fix can be claimed for it, is decided by the preregistration's rows G1 and P1, not here.
 
 ## Results

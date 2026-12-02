@@ -161,7 +161,7 @@ Transcribed by the dispatching session; both findings were reproduced here first
 
 **`run_arm.py` has the same U+2028 defect, confirmed and not changed here.**
 Its `scan()` reads `jsonl.read_text(...).splitlines()` and skips any line that does not parse; a scratch check shows a record with a literal U+2028 in a string yields two fragments, neither of which parses, so the manifest would omit that call and its count.
-Reported to the dispatching session for an issue.
+Filed as issue #146.
 
 After the change, all 28 archived arms of `../2026-11-09-conflicted-return/` list 3 calls each, matching their raw-text counts, and raise no flag outside written content.
 The gate invocation and every pinned hash are unchanged.

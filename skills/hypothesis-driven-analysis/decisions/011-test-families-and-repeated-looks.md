@@ -218,6 +218,12 @@ Every number above is printed by `claims_check.py` (stdlib only, seeded, 200,000
 - **C9** — simulated, one true rival and one true independent endpoint: 0.0976 with each at 5% (exact 0.0975), 0.0493 with the budget split.
 - **Not checked:** the closure-principle, Shaffer, and Šidák attributions are cited from memory, with C3, C3c, and C1 as the empirical checks of the claims they support; the Howard et al. reference is the issue's and was not read.
 
+## Measurement record
+
+Phase G, the no-skill baseline screen, ran on 2026-12-01: 0 of 3 target failures on the parallel-endpoints packet and 0 of 3 on the repeated-looks packet, so neither reached the preregistered 2-of-3 cutoff.
+The record, with per-arm reasons, is `tests/runs/2026-12-01-multiplicity-phase-g.md`; no later phase is approved or run, and what follows is the owner's decision.
+This section records counts only; the status above is unchanged.
+
 ## Reopening condition
 
 The baseline gate in the preregistration fails on every trap cell — no-skill arms do not report the chance finding — which would mean the gap on the page does not become a gap in behaviour at this frame, as decision 008 found for the cheap routes.

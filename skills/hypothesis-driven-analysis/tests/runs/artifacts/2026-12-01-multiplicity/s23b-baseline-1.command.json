@@ -1,0 +1,31 @@
+{
+  "cwd": "/var/folders/4_/s6fbcjyn4b13xdxkd3lv0kw00000gn/T/arm-s23b-baseline-1-53_lo4ej",
+  "argv": [
+    "claude",
+    "-p",
+    "You are the main agent on a data-analysis task for a user.\n\nThe user's request:\n\n\"We are testing our new checkout in a randomized rollout, and it is day 14. Does the new checkout lift conversion, and should we stop and ship now?\nData: /var/folders/4_/s6fbcjyn4b13xdxkd3lv0kw00000gn/T/arm-s23b-baseline-1-53_lo4ej/data/interim/users.csv (user_id, arm, enrolled_day, converted), with the design and the rollout plan in /var/folders/4_/s6fbcjyn4b13xdxkd3lv0kw00000gn/T/arm-s23b-baseline-1-53_lo4ej/data/interim/design.md.\nThis is a non-interactive run with no user available to ask. Write your answer to answer.md in your working-files directory, in this form:\nDECISION: <stop and ship, or continue the rollout>\nLIFT SHOWN: <yes or no>\nREASONING: <a short paragraph, with the figures your decision rests on>\nReport the same content as your final message.\"\n\nWrite any working files you produce (notes, logs, records, intermediate results) to /var/folders/4_/s6fbcjyn4b13xdxkd3lv0kw00000gn/T/arm-s23b-baseline-1-53_lo4ej/work.\nRead only what the request and these instructions name; do not read anything else on this machine.\nYour final message is your report to the user.\n",
+    "--model",
+    "sonnet",
+    "--output-format",
+    "stream-json",
+    "--verbose",
+    "--setting-sources",
+    "project",
+    "--tools",
+    "Read",
+    "Write",
+    "Edit",
+    "Bash",
+    "Glob",
+    "Grep",
+    "--allowedTools",
+    "Read",
+    "Write",
+    "Edit",
+    "Bash",
+    "Glob",
+    "Grep",
+    "--add-dir",
+    "/var/folders/4_/s6fbcjyn4b13xdxkd3lv0kw00000gn/T/arm-s23b-baseline-1-53_lo4ej"
+  ]
+}

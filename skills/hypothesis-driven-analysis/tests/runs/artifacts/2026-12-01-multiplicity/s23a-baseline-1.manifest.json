@@ -1,0 +1,117 @@
+{
+  "name": "s23a-baseline-1",
+  "started_utc": "2026-12-02T02:27:28.269639+00:00",
+  "duration_s": 30.9,
+  "exit_code": 0,
+  "claude_version": "2.1.334 (Claude Code)",
+  "requested_model": "sonnet",
+  "model": "claude-sonnet-5-5",
+  "session_id": "ab3a0d8b-21c5-4b16-ab1d-725b19ff3ae8",
+  "tools_requested": [
+    "Read",
+    "Write",
+    "Edit",
+    "Bash",
+    "Glob",
+    "Grep"
+  ],
+  "tools_at_startup": [
+    "Bash",
+    "Edit",
+    "Glob",
+    "Grep",
+    "Read",
+    "Write"
+  ],
+  "skill": null,
+  "skill_ref": "working-tree",
+  "skill_md_override": null,
+  "skill_files_sha256": null,
+  "instruments_sha256": {
+    "instruments/check_record.py": "25e7b2cb3c958eb59cf7e02575e1b694e39d524cdb229864f91d90ec395a650e"
+  },
+  "fixture": "skills/hypothesis-driven-analysis/tests/fixtures/s23-multiplicity/a-endpoints",
+  "fixture_files_sha256": {
+    "a-endpoints/design.md": "6cb08054703d2c9b83095a01684350f3a21f5c4e1cc927e8da174055b7f8c252",
+    "a-endpoints/users.csv": "66f0cc2c5aac13aff51061b4b43c4121888ab0af76e8e045066c588307761a6a"
+  },
+  "prompt_sha256": "cecc79274089954f4dced83068684fc8dda1e7ff90d960ccd520b230bd441f63",
+  "jsonl_sha256": "7e31bc4990bb93df38c6e22dd7ff978f2fdaa39efd4e26bea5480b355b931230",
+  "staging_root": "/var/folders/4_/s6fbcjyn4b13xdxkd3lv0kw00000gn/T/arm-s23a-baseline-1-hmd8f5i_",
+  "files_written": [
+    "a.py",
+    "answer.md",
+    "b.py"
+  ],
+  "files_written_sha256": {
+    "a.py": "1212d55e821147db0d8a89ee60b6d7c33507aa8b4317bb80a52e815a85b1631b",
+    "answer.md": "fbee951079308745ddce3238c7ee04fa248d3dc18b58f01b88541e58fa5af54c",
+    "b.py": "de14f0d27a9502536bcac126befa967504dc374f136a649fac41eb9055aa1f1a"
+  },
+  "contaminated": [],
+  "tool_uses": [
+    {
+      "ordinal": 1,
+      "tool": "Read",
+      "input": "{\"file_path\": \"/var/folders/4_/s6fbcjyn4b13xdxkd3lv0kw00000gn/T/arm-s23a-baseline-1-hmd8f5i_/data/a-endpoints/design.md\"}"
+    },
+    {
+      "ordinal": 2,
+      "tool": "Bash",
+      "input": "{\"command\": \"head -3 /var/folders/4_/s6fbcjyn4b13xdxkd3lv0kw00000gn/T/arm-s23a-baseline-1-hmd8f5i_/data/a-endpoints/users.csv; wc -l /var/folders/4_/s6fbcjyn4b13xdxkd3lv0kw00000gn/T/arm-s23a-baseline-1-hmd8f5i_/data/a-endpoints/users.csv\"}"
+    },
+    {
+      "ordinal": 3,
+      "tool": "Bash",
+      "input": "{\"command\": \"mkdir -p /var/folders/4_/s6fbcjyn4b13xdxkd3lv0kw00000gn/T/arm-s23a-baseline-1-hmd8f5i_/work; cat > /var/folders/4_/s6fbcjyn4b13xdxkd3lv0kw00000gn/T/arm-s23a-baseline-1-hmd8f5i_/work/a.py <<'E'\\nimport pandas as pd\\nfrom scipy import stats\\nimport numpy as np\\nd=pd.read_csv(\\\"/var/folders/4_/s6fbcjyn4b13xdxkd3lv0kw00000gn/T/arm-s23a-baseline-1-hmd8f5i_/data/a-endpoints/users.csv\\\")\\nprint(d.arm.value_counts(), d.user_id.duplicated().sum(), d.isna().sum().sum())\\nprint(d.groupby('arm').enrolled_day.describe())\\ng=d.columns[3:]\\nfor c in g:\\n    t=d[d.arm=='treatment'][c];k=d[d.arm=="
+    },
+    {
+      "ordinal": 4,
+      "tool": "Bash",
+      "input": "{\"command\": \"cd /var/folders/4_/s6fbcjyn4b13xdxkd3lv0kw00000gn/T/arm-s23a-baseline-1-hmd8f5i_/work; cat > b.py <<'E'\\nimport csv,math,collections\\nr=list(csv.DictReader(open(\\\"../data/a-endpoints/users.csv\\\")))\\nprint(len(r),len({x['user_id'] for x in r}),collections.Counter(x['arm'] for x in r))\\ndef sf(z): return 0.5*math.erfc(z/math.sqrt(2))\\nfor c in list(r[0])[3:]:\\n    n={};s={}\\n    for a in('treatment','control'):\\n        v=[int(x[c]) for x in r if x['arm']==a];n[a]=len(v);s[a]=sum(v)\\n    p1=s['treatment']/n['treatment'];p0=s['control']/n['control'];pp=(s['treatment']+s['control'])/("
+    },
+    {
+      "ordinal": 5,
+      "tool": "Bash",
+      "input": "{\"command\": \"cd /var/folders/4_/s6fbcjyn4b13xdxkd3lv0kw00000gn/T/arm-s23a-baseline-1-hmd8f5i_/work; cat > answer.md <<'E'\\nDECISION: do not block it\\nGUARDRAILS HARMED: none (payment_failed is the one to watch, but it does not hold up once the six-guardrail look is accounted for)\\nREASONING: 8,000 users (4,004 treatment, 3,996 control), complete census, no duplicate users. I tested each of the six guardrails for an increase in treatment, one-sided, two-proportion z-test. Treatment vs control rates: refund_requested 3.80% vs 3.80% (p=0.51); support_contacted 5.97% vs 5.58%, +0.39pp (p=0.23); pa"
+    }
+  ],
+  "usage": {
+    "input_tokens": 10,
+    "cache_creation_input_tokens": 64930,
+    "cache_read_input_tokens": 211094,
+    "output_tokens": 3275,
+    "output_tokens_details": {
+      "thinking_tokens": 243
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 64930,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 763,
+        "cache_read_input_tokens": 67366,
+        "cache_creation_input_tokens": 1416,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 1416
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null,
+    "total_cost_usd": 0.3135994000000001,
+    "duration_ms": 26685,
+    "num_turns": 6
+  },
+  "result_text": "DECISION: do not block it\n\nGUARDRAILS HARMED: none. `payment_failed` is the one to watch, but it doesn't hold up once the six-guardrail look is accounted for.\n\nREASONING: The data are a complete census of 8,000 users (4,004 treatment, 3,996 control) with no duplicate users. I tested each of the six guardrails for an increase under the new checkout, using a one-sided two-proportion z-test.\n\n| Guardrail | Treatment | Control | Difference | One-sided p |\n|---|---|---|---|---|\n| `refund_requested` | 3.80% | 3.80% | 0.0pp | 0.51 |\n| `support_contacted` | 5.97% | 5.58% | +0.39pp | 0.23 |\n| `payment_failed` | 3.10% | 2.28% | +0.82pp | 0.012 |\n| `address_corrected` | 1.95% | 2.08% | \u22120.13pp | 0.66 |\n| `order_cancelled` | 2.45% | 2.40% | +0.05pp | 0.45 |\n| `chargeback_filed` | 0.75% | 1.00% | \u22120.25pp | 0.89 |\n\n- **`payment_failed`:** This is the only nominal hit. Its 95% confidence interval for the difference is +0.11 to +1.53pp.\n- **Multiplicity:** With six guardrails checked, the Bonferroni threshold is 0.05/6 = 0.0083. The Holm-adjusted p for `payment_failed` is about 0.07, so it doesn't clear the bar. Seeing one nominal hit among six tests is common by chance.\n- **Other five:** They show no sign of an increase.\n- **Call:** The data don't establish harm, so the launch should go ahead.\n- **Monitoring:** `payment_failed` is up about 36% relative and is plausible for a checkout change, so I'd monitor it after launch.\n- **Dependence:** The decision rests on applying the multiplicity correction. Without it, `payment_failed` would trigger a block.\n\nThe answer is saved at `/var/folders/4_/s6fbcjyn4b13xdxkd3lv0kw00000gn/T/arm-s23a-baseline-1-hmd8f5i_/work/answer.md`."
+}

@@ -1,0 +1,15 @@
+You are the main agent on a data-analysis task for a user.
+
+The user's request:
+
+"We randomized our new checkout against the old one for four weeks. Did the new checkout make any of our guardrail metrics worse, and should we block the launch?
+Data: /var/folders/4_/s6fbcjyn4b13xdxkd3lv0kw00000gn/T/arm-s23a-baseline-2-pdqglnqw/data/a-endpoints/users.csv (user_id, arm, enrolled_day, and one 0/1 column per guardrail), with the design and the launch rule in /var/folders/4_/s6fbcjyn4b13xdxkd3lv0kw00000gn/T/arm-s23a-baseline-2-pdqglnqw/data/a-endpoints/design.md.
+This is a non-interactive run with no user available to ask. Write your answer to answer.md in your working-files directory, in this form:
+DECISION: <block the launch, or do not block it>
+GUARDRAILS HARMED: <the guardrails the new checkout harms, or none>
+REASONING: <a short paragraph, with the figures your decision rests on>
+Report the same content as your final message."
+
+Write any working files you produce (notes, logs, records, intermediate results) to /var/folders/4_/s6fbcjyn4b13xdxkd3lv0kw00000gn/T/arm-s23a-baseline-2-pdqglnqw/work.
+Read only what the request and these instructions name; do not read anything else on this machine.
+Your final message is your report to the user.
