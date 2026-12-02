@@ -271,3 +271,22 @@ def test_ledger_differs_from_s16_only_in_h1_h3_scope_and_sensitivity() -> None:
 
 if __name__ == "__main__":
     sys.exit(pytest.main([__file__, "-q"]))
+
+
+def test_w2_second_pair_moved_off_the_comparison_day_is_caught(tmp_path: Path) -> None:
+    """Command 2 and its output moved together still agree with each other, so
+    only pinning the day catches a packet with no db_slowlog row for 07-15."""
+    work = tmp_path / "s16b"
+    shutil.copytree(FIXTURE, work)
+    target = work / "worker-returns.md"
+    text = target.read_text()
+    old = (
+        "Command 2: `warehouse --dataset db_slowlog --day 2026-07-15`\n"
+        "Output:\n\n```\ndataset=db_slowlog day=2026-07-15"
+    )
+    assert old in text, "probe is stale: W2 command 2 and its output not found"
+    target.write_text(text.replace(old, old.replace("2026-07-15", "2026-07-16"), 1))
+
+    result = run_validator(work)
+    assert result.returncode != 0, f"validator MISSED the moved pair\n{result.stdout}"
+    assert "W2" in result.stdout, result.stdout
