@@ -131,6 +131,12 @@ MUTATIONS = [
         "Command 1: `warehouse --dataset client_rum --day 2026-07-15`",
     ),
     (
+        "W3 second command removed while its output stays",
+        "worker-returns.md",
+        "Command 2: `warehouse --dataset client_rum --day 2026-07-15`",
+        "Command 2:",
+    ),
+    (
         "W1 command changed to 07-14 over its 07-15 output",
         "worker-returns.md",
         "Command run: `warehouse --dataset cdn_edge --day 2026-07-15`",

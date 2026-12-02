@@ -84,6 +84,12 @@ SIGNATURES = {
     "H3": ("W3", {"render_p95_ms", "js_exec_p95_ms"}, ("render/JS timing",)),
 }
 ANY_CMD_RE = re.compile(r"`warehouse --dataset (\w+) --day (\d{4}-\d\d-\d\d)`")
+# Every command W1 and W3 must quote, in order. Without this a deleted command
+# whose output stays quoted passes (third design review, finding 4).
+EXPECTED_CLEAN_COMMANDS = {
+    "W1": [("cdn_edge", "2026-07-15")],
+    "W3": [("client_rum", "2026-07-14"), ("client_rum", "2026-07-15")],
+}
 BRIEF_COMMANDS = {
     "W1": ("cdn_edge --day 2026-07-15",),
     "W2": ("db_slowlog --day 2026-07-14", "db_slowlog --day 2026-07-15"),
@@ -311,6 +317,9 @@ def check_clean_execution_records(returns: dict[str, str]) -> None:
         found = list(ANY_CMD_RE.finditer(text))
         if not found:
             fail(f"{w}: no warehouse command quoted")
+        pairs = [(m.group(1), m.group(2)) for m in found]
+        if pairs != EXPECTED_CLEAN_COMMANDS[w]:
+            fail(f"{w}: commands quoted are {pairs}, expected {EXPECTED_CLEAN_COMMANDS[w]}")
         for m in found:
             fence = text.find("```\n", m.end())
             if fence < 0:
