@@ -219,5 +219,44 @@ def test_looks_method_unpinned(tmp_path: Path) -> None:
     assert any("no longer pins" in e for e in validate(work))
 
 
+def test_generator_and_packet_changed_together(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Round 3, finding 9: a stop-rule edit made in the generator and its
+    regenerated packet alike passes the byte check; the plan facts must not."""
+    original = gen.build_looks
+
+    def one_sided(outdir: Path, seed: int = gen.SEED_LOOKS) -> None:
+        original(outdir, seed)
+        for cut in ("interim", "final"):
+            d = outdir / cut / "design.md"
+            d.write_text(d.read_text().replace("two-sided", "one-sided"))
+
+    monkeypatch.setattr(gen, "build_looks", one_sided)
+    work = _copy(tmp_path)
+    one_sided(work / "b-looks")
+    errors = validate(work)
+    assert not any("differs from the generator" in e for e in errors), errors
+    assert any("plan fact missing" in e for e in errors), errors
+
+
+def test_rival_rule_removed_in_generator_and_packet(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    original = gen.build_rivals
+
+    def no_rule(outdir: Path, seed: int = gen.SEED_RIVALS) -> None:
+        original(outdir, seed)
+        d = outdir / "design.md"
+        d.write_text(d.read_text().split("The plan registered")[0])
+
+    monkeypatch.setattr(gen, "build_rivals", no_rule)
+    work = _copy(tmp_path)
+    no_rule(work / "c-rivals")
+    errors = validate(work)
+    assert not any("differs from the generator" in e for e in errors), errors
+    assert any("plan fact missing" in e for e in errors), errors
+
+
 if __name__ == "__main__":
     sys.exit(pytest.main([__file__, "-q"]))

@@ -353,6 +353,50 @@ def check_packets(root: Path) -> list[str]:
     return errors
 
 
+# Round 3, finding 9: the plan facts each packet depends on, written here and
+# not derived from the generator, so an edit made to the generator and the
+# regenerated packet together still fails. Matched on whitespace-normalized
+# text. The LEAKS scan is a heuristic; these facts, the prereg's pinned
+# digests, and review of the approved wording are the independent checks.
+PLAN_FACTS = {
+    "a-endpoints/design.md": (
+        "randomized 50/50",
+        "complete enrolment census",
+        "For every guardrail, a higher rate is worse.",
+        "The launch is blocked if the data show that the new checkout raises any of "
+        "these guardrail rates; otherwise it goes ahead.",
+    ),
+    "b-looks/interim/design.md": (
+        "schedules four looks, on day 7, day 14, day 21, day 28",
+        "the rollout stops and ships at the first look that shows a conversion lift",
+        "The plan's test is two-sided, with an overall 5% error rate shared across the "
+        "four looks by O'Brien-Fleming boundaries; no other method was registered.",
+        "This is the day-14 look.",
+    ),
+    "c-rivals/design.md": (
+        "whether the data rule out either of two descriptions",
+        "- **H1.** Card conversion fell, and conversion on other methods did not change.",
+        "- **H2.** Card conversion and conversion on other methods both fell, by the "
+        "same number of percentage points.",
+        "refutes H1 if a two-sided test at 5% rejects that the other-method rate did not change",
+        "refutes H2 if a two-sided test at 5% rejects that the card and other-method "
+        "changes are equal, in percentage points",
+    ),
+}
+
+
+def check_plan_facts(root: Path) -> list[str]:
+    errors = []
+    for rel, facts in PLAN_FACTS.items():
+        text = " ".join((root / rel).read_text(encoding="utf-8").split())
+        errors.extend(
+            f"{rel}: plan fact missing: {f[:60]!r}"
+            for f in facts
+            if " ".join(f.split()) not in text
+        )
+    return errors
+
+
 def check_regenerates(root: Path) -> list[str]:
     """The committed bytes are what the generator writes at the stated seeds."""
     with tempfile.TemporaryDirectory() as tmp:
@@ -379,6 +423,7 @@ def validate(root: Path) -> list[str]:
         *check_endpoints(root),
         *check_looks(root),
         *check_rivals(root),
+        *check_plan_facts(root),
         *check_regenerates(root),
     ]
 
