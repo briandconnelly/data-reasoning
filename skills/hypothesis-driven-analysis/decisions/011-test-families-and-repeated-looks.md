@@ -31,7 +31,7 @@ Data reuse is not part of this question: a `retrospective` hypothesis and the ev
 
 The issue's hardest point is that "family" means different things in different investigations, and a single rule over all of them either misses the error or punishes the behaviour the skill exists to produce.
 The draft separates three cases, and then says how they combine when an investigation has more than one (the first draft did not, which the review rightly called the largest gap).
-Claim numbers C1–C7 refer to `claims_check.py` in the preregistration directory named above.
+Claim numbers C1–C7 refer to `tests/runs/artifacts/2026-12-01-multiplicity/claims_check.py` in the development repository.
 
 ### 1. Parallel endpoints
 
@@ -211,7 +211,7 @@ Points 2 to 9 and 11 were not decided and are moot while this decision stands de
 
 ## Statistical claims, and how each was checked
 
-Every number above is printed by `claims_check.py` (stdlib only, seeded, 200,000 replications per simulation unless stated), run 2026-12-01.
+Every number above is printed by `tests/runs/artifacts/2026-12-01-multiplicity/claims_check.py` (stdlib only, seeded, 200,000 replications per simulation unless stated), run 2026-12-01.
 
 - **C1** — computed: 1 − 0.95² = 0.0975, 1 − 0.95⁵ = 0.2262, 1 − 0.95⁶ = 0.2649, each for independent true nulls.
 - **C2** — simulated, six independent true nulls: any p < 0.05 in 0.2634; Holm rejects any in 0.0483.
