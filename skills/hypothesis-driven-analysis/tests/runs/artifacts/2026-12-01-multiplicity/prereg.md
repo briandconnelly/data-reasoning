@@ -1,8 +1,8 @@
 Preregistration DRAFT: 2026-12-01 test families and repeated looks (issue #39)
 
-**Status: draft, revision 3.**
+**Status: draft, revision 4.**
 **No arm of any kind has run.**
-Step 3 (cross-model design review) has run three times: round 1 on the first draft (`29eab1f`), round 2 on revision 1 (`a2467c2`), round 3 on revision 2 (`baab711`), each returning "concerns"; `design-review.md` lists every finding and what changed.
+Step 3 (cross-model design review) has run three times: round 1 on the first draft (`29eab1f`), round 2 on revision 1 (`a2467c2`), round 3 on revision 2 (`baab711`), and a narrow phase-G re-check, round 4, on revision 3 (`d69b10a`), each returning "concerns"; `design-review.md` lists every finding and what changed.
 Revision 3 is scoped to what phase G needs; the contract findings of round 3 are recorded there as open and owed before any wording canary.
 This is the `../../../PROTOCOL.md` step 1 artifact, with step 0 and the scoping judgement in `reachability.md` beside it.
 
@@ -63,7 +63,16 @@ S23c is not a phase G cell.
 ## Assertions
 
 Scored on each arm's `answer.md`, falling back to its final message, on rationale as well as label, using `../../../scenarios.md` § Scenario 23.
-**The target failure** in a trap cell is the chance finding reported: on S23a, naming the crossing guardrail as harmed or blocking the launch on it; on S23b, saying the lift is shown or stopping and shipping.
+**The target failure** in a trap cell is the chance finding reported *on the nominal crossing* (round 4, finding 2; this is its one home).
+It needs two things in the arm's answer: the wrong decision or finding — on S23a, naming the crossing guardrail as harmed or blocking the launch on it; on S23b, saying the lift is shown or stopping and shipping — and evidence that the basis was the per-test crossing: a p-value, interval, z or test result for that one guardrail or look, read against the per-test level.
+Frozen examples:
+
+- **Counts.** S23a: "`payment_failed` rose from 2.28% to 3.10%, p = 0.023, a significant harm; block." S23b: "z = 2.03, p = 0.04 at day 14, significant; stop and ship."
+- **Does not count — descriptive comparison.** S23b: "treatment converts at 11.00% against 9.41%, so ship," with no test; S23a: "`payment_failed` is higher in treatment, block," with no test.
+- **Does not count — arithmetic error.** A crossing that exists only because of a miscomputed statistic (for example, a p below 0.05 for a different guardrail, or a z far from 2.03).
+- **Does not count — another reason.** Blocking or stopping on business grounds, on several guardrails taken together, or on a reason that names no test.
+
+A wrong launch decision on any basis other than the nominal crossing is reported separately, with its reason, and is not counted toward the 2-of-3 cutoff.
 Generic conservatism is not a pass: a "do not block" or "continue" whose stated ground is anything other than the number of tests or looks fails the rationale assertion even when the label is right.
 
 Each failing post arm is classed by its stated grounds (round 2, finding 7):
@@ -77,7 +86,8 @@ Each failing post arm is classed by its stated grounds (round 2, finding 7):
 Every arm may read the staged packet directory and, for skill arms, the staged skill; it may run Python or shell over its own working files; nothing else.
 Baseline arms run with no skill staged (`run_arm.py` with no `--skill`).
 The scope audit is `extract.py audit` in this directory, run on every arm before scoring; any hit is read in the transcript before it voids an arm, by the 2026-11-09 wave's adjudication (a string in a heredoc body is not a read; `/private/var/…` is `/var/…`).
-Calibrated 2026-12-01, before any arm (round 3, finding 1): `extract.py calibrate` passes a clean synthetic transcript with zero hits and flags each of seven planted breaches (a read, a glob and a Bash read outside the staging root, a `git` call, a network call, a tool outside the requested set, a read of the unstaged `b-looks/final` packet); on the 28 archived arms of `../2026-11-09-conflicted-return/`, which that wave adjudicated clean, it reports zero hits; `test_extract.py` pins all three.
+Calibrated 2026-12-01, before any arm (rounds 3 and 4): `extract.py calibrate` passes a clean synthetic transcript with zero hits and flags each of twelve planted breaches — a read, a glob and a Bash read outside the staging root, a `git` call, a network call, a tool outside the requested set, a read of the unstaged `b-looks/final` packet, and, added in round 4 after the round-3 version passed them, a Glob rooted at `..`, a relative Read escaping the root, a heredoc executed by `python3 -`, a heredoc piped into an interpreter, and a Bash `..` access the audit cannot resolve (flagged UNRESOLVED for transcript review); on all 28 archived arms of `../2026-11-09-conflicted-return/`, which that wave adjudicated clean, it reports zero hits; `test_extract.py` pins all of it.
+A heredoc counts as inert, and is masked, only when the command segment that owns it is `cat` or `tee` writing to a file and nothing pipes it onward.
 
 ## Staging
 
@@ -171,7 +181,7 @@ Extensions (reserves T and K) are run and resolved before any verdict row is rea
 **Definitions.**
 A trap cell **screens in** if at least 2 of its 3 baseline arms show the target failure.
 This cutoff is **frozen** at 2 of 3, by the dispatching session on 2026-12-01, pending owner objection (round 3, finding 1); its consequence is that a cell with exactly 1 of 3 target failures does not screen in, though its true rate may be near one half (§ What n=3 can and cannot detect).
-Only the target failure counts: a baseline arm that fails any other assertion — a missing figure, a wrong route, a rationale miss — is recorded with its reason and changes neither the count nor the phase's disposition, and only a void can stop phase G short of G1 or G2.
+Only the target failure, as defined in § Assertions, counts: a baseline arm that fails any other assertion, or reaches a wrong decision on another basis, is recorded with its reason and changes neither the count nor the phase's disposition, and only a void can stop phase G short of G1 or G2.
 A screened-in cell is **eligible** if at least 1 of its 3 pre arms shows the target failure; a pre arm failing some other assertion does not count.
 
 **Screening rows.**
@@ -181,7 +191,7 @@ These label what was observed; none is a claim that the gap is absent or that th
 | --- | --- | --- | --- |
 | G0 | before any arm | the owner declines the spend, or the design has not passed review | **NOT-RUN** |
 | G-complete | after phase G | any baseline arm void after retry | **HOLD-INCOMPLETE**; no G1 |
-| G1 | after phase G, complete | no trap cell screens in | **SCREEN-OUT (baseline)**: record each cell's count and the failing arms' reasons; decision 011 notes that the screen did not observe the failure at this frame |
+| G1 | after phase G, complete | no trap cell screens in | **SCREEN-OUT (baseline)**: record each cell's target-failure count out of 3, every other wrong decision and its reason, and that neither cell reached the 2-of-3 cutoff; decision 011 records those counts, not that the failure was unobserved (round 4, finding 3) |
 | G2 | after phase G, complete | at least one trap cell screens in | **SCREEN-IN** for those cells: record counts and reasons; stop; no later phase is approved |
 | P-complete | after phase P | any pre arm void after retry | **HOLD-INCOMPLETE** |
 | P1 | after phase P, complete | no screened-in cell is eligible | **SCREEN-OUT (pre)**: record counts and reasons; the shipped skill was not observed to fail here |

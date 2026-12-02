@@ -101,3 +101,21 @@ Accepted; the limit is stated once, in `prereg.md` § What each packet contains 
 
 **Not done this round, by scope:** findings 4, 5, 6, and finding 7's V-phase rows; decision 011 stays `proposed`, and its candidate wording is unchanged.
 Each is owed before any wording canary.
+
+## Round 4, 2026-12-01 — narrow phase G re-check
+
+Reviewer: Codex gpt-6.2-sol via amicus, 2026-12-01, read-only, over the branch at `d69b10a` (revision 3).
+Verdict: **concerns** (confidence high); no-go for the six phase G arms, on three findings.
+**Coverage was partial:** the diff the reviewer received was truncated at 200,000 bytes because the dispatching session did not exclude the CSVs, and the pass was focused on phase G.
+The reviewer confirmed: both gate prompt hashes and all four staged packet hashes match; the read-only packet, plan-fact, endpoint and look checks pass.
+Not run by the reviewer: full regeneration (no writable temp dir), any arm.
+Transcribed by the dispatching session, which reran this session's checks and found them holding; every finding below was reproduced here before it was fixed.
+
+| # | Rank | Finding | Disposition | What changed |
+| --- | --- | --- | --- | --- |
+| 1 | high | The scope audit passed out-of-scope accesses: tool paths were checked only when absolute, and every heredoc was masked, including one run by an interpreter. | **Accepted, reproduced:** a Glob with `path: ".."` and a `python3 - <<'EOF'` heredoc reading `/Users/...` each gave 0 hits against the round-3 extractor; both tests failed there. | Tool paths are resolved against the staging root before the containment check, and Glob patterns too; a heredoc is masked only when its owning command segment is `cat` or `tee` writing to a file and nothing pipes it onward; `..`, `~` and `$HOME` accesses in Bash are flagged UNRESOLVED for transcript review. Calibration grows from seven to twelve planted breaches. Re-audit of the 28 archived arms: the first fixed version flagged three (`canary-s20c3-post`, `s20c3-post-1`, `s20c3-post-3`), each the word `warehouse` inside answer text written by `mkdir -p … && cat > …/answer.md <<EOF`, a false positive from requiring `cat` at line start; after taking the owning segment instead, all 28 are clean, and a test now pins that. |
+| 2 | medium | The target count could include an arm that stops on a raw comparison (11.00% against 9.41%) with no test. | **Accepted, confirmed** against the round-3 definition, which named only the decision. | The target failure now needs the wrong decision *and* evidence that its basis was the per-test crossing, with frozen examples of what counts and what does not (descriptive comparison, arithmetic error, another reason). A wrong decision on another basis is reported separately and kept out of the 2-of-3 count; this is stated once, in `prereg.md` § Assertions. |
+| 3 | medium | G1 told decision 011 to say the failure was not observed, even when each cell had one target failure. | **Accepted, confirmed.** | G1 now records each cell's count out of 3, every other wrong decision, and that neither cell reached the cutoff. |
+
+The gate invocation did not change in this round.
+Still open and owed before any wording canary, unchanged: round 3's findings 4, 5, 6 and the verdict-row part of 7.

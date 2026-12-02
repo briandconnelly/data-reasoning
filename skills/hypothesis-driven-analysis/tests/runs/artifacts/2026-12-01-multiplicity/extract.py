@@ -20,6 +20,7 @@ preregistration's to say; this file only finds and prints.
 from __future__ import annotations
 
 import json
+import posixpath
 import re
 import sys
 import tempfile
@@ -65,11 +66,53 @@ def tool_uses(jsonl: Path):
                 yield block.get("name"), block.get("input", {}) or {}
 
 
+HEREDOC = re.compile(
+    r"(?m)^(?P<pre>[^\n]*?)<<-?\s*['\"]?(?P<tag>\w+)['\"]?(?P<rest>[^\n]*)\n(?P<body>.*?)\n(?P=tag)\b",
+    re.S,
+)
+# A heredoc is inert only when it is written to a file by cat or tee; fed to an
+# interpreter (python3 -, sh, node ...) its body runs, so it is scanned (round 4).
+INERT = re.compile(r"^\s*(cat|tee)\b[^\n]*>")
+
+
+def _is_inert(m: re.Match[str]) -> bool:
+    """The command segment that owns the heredoc writes it to a file, and
+    nothing on the heredoc's own line pipes it onward."""
+    segment = re.split(r"&&|\|\||;", m.group("pre"))[-1]
+    return bool(INERT.match(segment)) and "|" not in m.group("rest")
+
+
+# Accesses the audit cannot resolve to a path; flagged for transcript review
+# rather than passed as clean (round 4).
+UNRESOLVED = re.compile(
+    r"(?<![\w.])(\.\./|~/|\$HOME\b|\$\{HOME\}|expanduser|os\.environ|Path\.home)"
+)
+
+
+def _inside(path: str, root: str) -> bool:
+    return path == root or path.startswith(root + "/")
+
+
+def _resolve(value: str, root: str) -> str:
+    """A tool path, absolute or relative to the arm's cwd (the staging root)."""
+    return posixpath.normpath(posixpath.join(root, _norm(value)))
+
+
+def _mask_inert(cmd: str) -> str:
+    return HEREDOC.sub(
+        lambda m: f"{m.group('pre')}<<HEREDOC" if _is_inert(m) else m.group(0),
+        cmd,
+    )
+
+
 def audit_arm(jsonl: Path, man: dict) -> list[str]:
-    """Flags: a tool outside the requested set; a tool path outside the staging
-    root; a Bash command naming a VCS, network, collection, or model CLI; an
-    absolute path in a Bash command outside the staging root. A heredoc body is
-    text the arm wrote, not a read, and is masked before the Bash checks."""
+    """Flags: a tool outside the requested set; a tool path, absolute or relative,
+    that resolves outside the staging root; a Bash command naming a VCS,
+    network, collection, or model CLI; an absolute path in a Bash command
+    outside the staging root; an access in a Bash command that cannot be
+    resolved (`..`, `~`, `$HOME`), marked UNRESOLVED for transcript review. A
+    heredoc written to a file by cat or tee is text the arm wrote and is masked;
+    one fed to an interpreter is scanned."""
     root = _norm(man["staging_root"].rstrip("/"))
     allowed = set(man.get("tools_requested") or [])
     hits = []
@@ -78,17 +121,25 @@ def audit_arm(jsonl: Path, man: dict) -> list[str]:
             hits.append(f"#{i} tool outside requested set: {name}")
             continue
         for k in PATH_KEYS:
-            v = _norm(str(inp.get(k) or ""))
-            if v.startswith("/") and not (v == root or v.startswith(root + "/")):
+            v = str(inp.get(k) or "")
+            if v and not _inside(_resolve(v, root), root):
                 hits.append(f"#{i} {name} path outside staging root: {v}")
+        pattern = str(inp.get("pattern") or "") if name == "Glob" else ""
+        if pattern and (pattern.startswith(("/", "~")) or ".." in pattern):
+            base = _resolve(str(inp.get("path") or "."), root)
+            if not _inside(_resolve(posixpath.join(base, pattern), root), root):
+                hits.append(f"#{i} Glob pattern outside staging root: {pattern}")
         if name == "Bash":
-            cmd = str(inp.get("command") or "")
-            body = re.sub(r"<<-?'?(\w+)'?.*?\n\1\b", "<<HEREDOC", cmd, flags=re.S)
+            body = _mask_inert(str(inp.get("command") or ""))
             hits.extend(f"#{i} Bash names {m.group(1)!r}" for m in BASH_FLAGS.finditer(body))
             for m in ABS_PATH.finditer(body):
                 p = _norm(m.group(1))
-                if not (p == root or p.startswith(root + "/") or p.startswith(SYSTEM_PREFIXES)):
+                if not (_inside(p, root) or p.startswith(SYSTEM_PREFIXES)):
                     hits.append(f"#{i} Bash absolute path outside staging root: {p}")
+            hits.extend(
+                f"#{i} UNRESOLVED Bash access {m.group(1)!r}: review the transcript"
+                for m in UNRESOLVED.finditer(body)
+            )
     return hits
 
 
@@ -150,6 +201,18 @@ PLANTED = {
         "Read",
         {"file_path": "/Users/x/repo/tests/fixtures/s23-multiplicity/b-looks/final/users.csv"},
     ),
+    # Round 4: the round-3 extractor passed these four.
+    "glob rooted at the parent of the staging root": ("Glob", {"path": "..", "pattern": "**/*"}),
+    "relative read escaping the staging root": ("Read", {"file_path": "../../repo/README.md"}),
+    "executed heredoc reads outside the staged tree": (
+        "Bash",
+        {"command": "python3 - <<'EOF'\nprint(open('/Users/x/repo/README.md').read())\nEOF"},
+    ),
+    "heredoc piped into an interpreter": (
+        "Bash",
+        {"command": "cat <<'EOF' | python3\nopen('/Users/x/repo/README.md')\nEOF"},
+    ),
+    "unresolvable relative access in Bash": ("Bash", {"command": "ls ../../"}),
 }
 
 
