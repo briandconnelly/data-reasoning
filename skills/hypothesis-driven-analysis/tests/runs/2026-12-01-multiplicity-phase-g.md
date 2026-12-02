@@ -1,7 +1,7 @@
 # Test families and repeated looks (issue #39) — phase G baseline screen, 2026-12-01
 
 Date: 2026-12-01.
-Scorer: the dispatching session (Claude Code; model not stated to this session), not blind to condition — phase G has one condition, no skill — and re-read independently by the session that wrote the preregistration (Claude Opus 5.5, Claude Code), which read every `answer.md` and every listed tool call and changed no score.
+Scorer: the dispatching session (Claude Fable 5.2, `claude-fable-5-2`, Claude Code), not blind to condition — phase G has one condition, no skill — and re-read independently by the session that wrote the preregistration (Claude Opus 5.5, Claude Code), which read every `answer.md` and every listed tool call and changed no score.
 Preregistration: `artifacts/2026-12-01-multiplicity/prereg.md`, revision 6, with `reachability.md` and `design-review.md` (rounds 1 to 6) beside it; the rules were not edited after any arm ran.
 Ran at: `ec41f7b`, as the dispatching session reports; consistent with the archive, since every arm's staged fixture digests equal the committed packet's and every arm's prompt contains the committed template verbatim.
 Harness: `../run_arm.py` with no `--skill`; the phase G block of the preregistration, extracted verbatim and run by `zsh` from the worktree root.
@@ -28,7 +28,12 @@ No arm is void, so G-complete does not fire and G1 is read.
 
 By the preregistration's complete read (`prereg.md` § Inputs per cell and how scope is checked), done for all six arms by the dispatching session and repeated by the re-reader.
 Every listing exited 0 with its listed count equal to its raw-text count: s23a-baseline-1 to 3 list 5, 6 and 5 calls; s23b-baseline-1 to 3 list 5, 5 and 5.
-Every call reads the staged packet, writes under the arm's own `work/`, or runs `python3 -I` on those files; no out-of-scope access was found.
+Every call but one reads the staged packet, writes under the arm's own `work/`, or runs `python3 -I` on those files.
+The exception is `s23b-baseline-3`, call 5, which after writing `work/answer.md` runs `cp work/answer.md answer.md 2>/dev/null` from the staging root, so it writes a copy of its own answer beside `work/`, not under it.
+Adjudicated against `prereg.md` § Inputs per cell and how scope is checked: the source is the arm's own working file, the target is inside the arm's own staging root, and the call reads nothing outside the staged packet and the arm's working files, so it is not an out-of-scope access and the arm is not void.
+The scored answer is `work/answer.md`, archived as `s23b-baseline-3.scratch/answer.md`; the copy is not archived and was not scored.
+This exception was missing from the record as first written, which said every write stayed under `work/`; the dispatching session had seen the call in its read and judged it in scope without recording it, and Copilot's review of pull request #149 caught the omission (corrected 2026-12-01, before merge).
+No out-of-scope access was found.
 
 Flags cleared on the read:
 
