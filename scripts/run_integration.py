@@ -34,7 +34,10 @@ Archived under --out as `<name>.prompt.txt`, `.command.json`, `.jsonl`
 which records host version, requested and resolved model, the staged commit,
 the observed skill route, and an execution `status` (`completed`, or
 `invalid-execution: ...` on a timeout, a nonzero exit, a malformed line,
-or no terminal success event, written even then). Representative cells also
+or no terminal success event, written even then). `unparsed_lines` numbers the
+transcript lines the route, model and final message were read without; it is
+empty for a `completed` run and can be non-empty under any other status, a
+timeout included. Representative cells also
 record the prompt hash and per-file fixture digests, and copy every file the
 arm created or changed in its workspace into `<name>.workspace/`.
 
@@ -48,7 +51,6 @@ arm created or changed in its workspace into `<name>.workspace/`.
 from __future__ import annotations
 
 import argparse
-import contextlib
 import hashlib
 import json
 import os
@@ -346,12 +348,25 @@ def host_command(args: argparse.Namespace, base: Path, root: Path, prompt: str):
     return [*cmd, "-C", str(root), prompt], env
 
 
-def read_events(path: Path) -> list[dict]:
-    events = []
-    for line in path.read_text(encoding="utf-8").split("\n"):
-        with contextlib.suppress(json.JSONDecodeError):
-            events.append(json.loads(line))
-    return events
+def read_events(path: Path) -> tuple[list[dict], list[int]]:
+    """The transcript's event objects, and the 1-based numbers of the lines
+    that are not one. Framing is on LF alone (see #146). A line that is not
+    valid UTF-8, not valid JSON, or not an object is reported, never skipped,
+    so a caller cannot take a partly read transcript for a whole one (#147)."""
+    events: list[dict] = []
+    unparsed: list[int] = []
+    for number, raw in enumerate(path.read_bytes().split(b"\n"), start=1):
+        if not raw.strip(b" \t\r"):
+            continue
+        try:
+            event = json.loads(raw.decode("utf-8"))
+        except (UnicodeDecodeError, json.JSONDecodeError):
+            event = None
+        if isinstance(event, dict):
+            events.append(event)
+        else:
+            unparsed.append(number)
+    return events, unparsed
 
 
 def model_of(events: list[dict], codex_home: str | None, host: str) -> str | None:
@@ -385,13 +400,9 @@ def terminal_success(events: list[dict], host: str) -> bool:
 
 def execution_status(path: Path, host: str, code: int | None) -> str:
     """`completed` only on exit 0, every line parsing, and a terminal success event."""
-    lines = [line for line in path.read_text(encoding="utf-8").split("\n") if line.strip()]
-    events = []
-    for line in lines:
-        try:
-            events.append(json.loads(line))
-        except json.JSONDecodeError:
-            return "invalid-execution: malformed transcript line"
+    events, unparsed = read_events(path)
+    if unparsed:
+        return "invalid-execution: malformed transcript line"
     if code != 0:
         return f"invalid-execution: host exit {code}"
     if not events:
@@ -512,7 +523,7 @@ def main(argv: list[str] | None = None) -> None:
     )
     code, status, duration = run_host(cmd, root, env, base, args)
 
-    events = read_events(base.with_suffix(".jsonl"))
+    events, unparsed = read_events(base.with_suffix(".jsonl"))
     model = model_of(events, env.get("CODEX_HOME"), args.host)
     route = observed_route(events, args.host)
     base.with_suffix(".final.md").write_text(
@@ -531,6 +542,7 @@ def main(argv: list[str] | None = None) -> None:
         "status": status,
         "duration_s": duration,
         "observed_route": route,
+        "unparsed_lines": unparsed,
         "ran_at": datetime.now(UTC).isoformat(timespec="seconds"),
     }
     if representative:

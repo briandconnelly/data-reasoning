@@ -502,5 +502,77 @@ def test_transcript_readers_keep_a_record_containing_u2028(tmp_path: Path) -> No
         json.dumps(tool, ensure_ascii=False) + "\n" + json.dumps(done) + "\n", encoding="utf-8"
     )
     assert LINE_SEPARATOR in path.read_text(encoding="utf-8")
-    assert ri.read_events(path) == [tool, done]
+    assert ri.read_events(path) == ([tool, done], [])
     assert ri.execution_status(path, "claude", 0) == "completed"
+
+
+def test_read_events_reports_every_line_it_could_not_read(tmp_path: Path) -> None:
+    """#147: a line that is not UTF-8, not JSON, or not an object is numbered, not skipped."""
+    path = tmp_path / "t.jsonl"
+    path.write_bytes(
+        b"\n".join(
+            [
+                CLAUDE_INIT.encode(),
+                b'{"type": "assi',  # cut mid-record
+                b"",  # blank: neither a record nor a failure
+                b"[1, 2]",  # valid JSON, not an event object
+                b'{"type": "assistant", "t": "\xff"}',  # not UTF-8
+                CLAUDE_OK.encode(),
+            ]
+        )
+        + b"\n"
+    )
+    events, unparsed = ri.read_events(path)
+    assert events == [json.loads(CLAUDE_INIT), json.loads(CLAUDE_OK)]
+    assert unparsed == [2, 4, 5]
+
+
+@pytest.mark.parametrize(
+    "bad", [b"[1, 2]", b"7", b'"text"', b'{"t": "\xff"}'], ids=["list", "number", "string", "utf8"]
+)
+def test_an_unreadable_line_is_an_invalid_execution_not_a_crash(tmp_path: Path, bad) -> None:
+    """A non-object or non-UTF-8 line used to raise out of the status check,
+    so no manifest was written for the arm."""
+    path = tmp_path / "t.jsonl"
+    path.write_bytes(CLAUDE_INIT.encode() + b"\n" + bad + b"\n" + CLAUDE_OK.encode() + b"\n")
+    assert ri.execution_status(path, "claude", 0) == "invalid-execution: malformed transcript line"
+
+
+def test_the_manifest_names_the_lines_the_route_was_read_without(monkeypatch, tmp_path) -> None:
+    """A timeout skips execution_status, so its transcript is read without that
+    gate; the manifest still has to show the read was partial."""
+    name = "I1-claude-none-1"
+
+    def fake_run(_cmd, _root, _env, base, _args):
+        base.with_suffix(".jsonl").write_text(CLAUDE_INIT + '\n{"type": "assi', encoding="utf-8")
+        return None, "invalid-execution: timeout after 5s", 5
+
+    parent = tmp_path / "tmp"
+    parent.mkdir()
+    real_mkdtemp = ri.tempfile.mkdtemp
+    monkeypatch.setattr(
+        ri.tempfile, "mkdtemp", lambda *, prefix: real_mkdtemp(prefix=prefix, dir=parent)
+    )
+    monkeypatch.setattr(ri, "host_command", lambda *_a: (["host"], {}))
+    monkeypatch.setattr(ri, "run_host", fake_run)
+    monkeypatch.setattr(
+        subprocess, "run", lambda *_a, **_k: subprocess.CompletedProcess([], 0, stdout="x")
+    )
+    out = tmp_path / "out"
+    ri.main(
+        [
+            "--cell",
+            "I1",
+            "--host",
+            "claude",
+            "--condition",
+            "none",
+            "--name",
+            name,
+            "--out",
+            str(out),
+        ]
+    )
+    manifest = json.loads((out / f"{name}.manifest.json").read_text(encoding="utf-8"))
+    assert manifest["unparsed_lines"] == [2]
+    assert manifest["model"] == "m"
