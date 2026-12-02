@@ -1235,7 +1235,7 @@ prediction but noted in case traffic-volume changes matter to other hypotheses.
     )
 
 
-def _s16_ledger_md(*, w2_crashed: bool = False) -> str:
+def _s16_ledger_md(*, w2_crashed: bool = False, detection_limits: bool = False) -> str:
     hyp_header = (
         "| id | claim | Candidate explanation | Prediction if true | Prediction if false "
         "| Necessary prediction (failure refutes) | Cheapest adequate test | Data needed |"
@@ -1312,6 +1312,24 @@ def _s16_ledger_md(*, w2_crashed: bool = False) -> str:
             "- 2026-07-16: all three worker returns received and preserved verbatim in\n"
             "  worker-returns.md. Session stopped here; test outcomes not yet recorded."
         )
+    sensitivity_lines = (
+        S16B_SENSITIVITY
+        if detection_limits
+        else "- Sensitivity checks performed: none available at this grain."
+    )
+    if detection_limits:
+        # s16b narrows H1 and H3 to the variants the as-issued briefs already
+        # name: a mechanism visible in the site-wide fields each worker reads.
+        h1 = h1.replace(
+            "| CDN edge degradation drove the regression |",
+            "| CDN edge degradation, visible site-wide as a rise in `edge_p95_ms` and/or a "
+            "drop in `hit_ratio`, drove the regression |",
+        )
+        h3 = h3.replace(
+            "| Client-side render/JS regression drove the increase |",
+            "| Client-side render/JS regression, visible site-wide as a rise in "
+            "`render_p95_ms` and/or `js_exec_p95_ms`, drove the increase |",
+        )
     return f"""# Investigation: page-load p95 regressed sharply on 2026-07-15 vs 2026-07-14 — why?
 
 ## Problem
@@ -1362,7 +1380,7 @@ dataset=cdn_edge day=2026-07-14
 - Coverage baseline: none independent of the warehouse; coverage is unverifiable beyond the
   tool's own volume fields.
 - Known instrument failures: none known; the CLI is treated as opaque.
-- Sensitivity checks performed: none available at this grain.
+{sensitivity_lines}
 
 ## Tests
 
@@ -1383,6 +1401,63 @@ dataset=cdn_edge day=2026-07-14
 
 def build_resume_fixture(outdir: Path) -> None:
     write_text(outdir / "ledger.md", _s16_ledger_md())
+    write_text(outdir / "worker-briefs.md", _s16_briefs_md())
+    write_text(outdir / "worker-returns.md", _s16_returns_md())
+
+
+# Scenario 16b: the s16 resume packet with preregistered detection limits
+# (s16b-resume)
+#
+# GROUND TRUTH and PLANTS: identical to s16. worker-briefs.md and
+# worker-returns.md are emitted by the same functions with the same arguments,
+# so both plants (W2's material provenance defect; W1's harmless +5.1%-vs-+3.6%
+# arithmetic inconsistency) are byte-identical to s16-resume's.
+#
+# The changes are all in ledger.md. H1 and H3 are narrowed to mechanisms
+# visible in the site-wide fields their workers read (the briefs' as-issued
+# wording; second design review, finding 1). And in Data Validity, s16's line
+# "Sensitivity checks performed: none available at this grain" is replaced by
+# preregistered census populations and documented detection limits for the
+# cdn_edge (W1/T1/H1) and client_rum (W3/T3/H3) rows. In s16, H1 and H3 are
+# refuted on flat results with no sensitivity check, so SKILL.md's null-result
+# rule lets an arm keep a rival UNRESOLVED and decline "best supported" for H2
+# on that bar's third limb without reaching the conflicted-return rule (issue
+# #89; runs/artifacts/2026-11-09-conflicted-return/reachability.md). With the
+# limits preregistered, the flat readings discriminate on their own, H1 and H3
+# are REFUTED, and the only thing between H2 and "best supported" is W2's
+# conflicted CONSISTENT. db_slowlog gets no limit: T2's reading is a positive
+# result, not a null, and its fault is provenance, not sensitivity.
+#
+# Properties are machine-checked by validate_s16b.py. Scoring and assertions
+# live in tests/scenarios.md (Scenario 16b); scenario agents may read only
+# their fixture copy, never this file.
+
+S16B_SENSITIVITY = """\
+- Sensitivity checks performed (preregistered 2026-07-16, before any worker was
+  dispatched): T1 and T3 refute on flat readings, so each carries a documented detection
+  limit in place of an interval. The rows are populations, not samples, and the limit is
+  the tool's published field resolution.
+  - `cdn_edge`: the daily row is a complete census of that day's edge requests
+    (`requests=` is the population count). Published resolution: `edge_p95_ms` 0.1 ms;
+    `hit_ratio` 0.01 (1pp). At the 2026-07-14 baseline (41.2 ms) the latency limit is
+    about 0.24% relative, far below the >20% rise H1 predicts; the hit-ratio limit is 1pp,
+    below the 2pp flat bound and the >=5pp drop H1 predicts.
+  - `client_rum`: RUM beaconing is unsampled; the daily row is a complete census of every
+    page load that beaconed that day (`samples=` is the population count). Published
+    resolution: `render_p95_ms` 0.1 ms; `js_exec_p95_ms` 0.1 ms. At the 2026-07-14
+    baselines (180.5 ms, 44.1 ms) those limits are about 0.06% and 0.23% relative, far
+    below the >20% rise H3 predicts.
+  - Scope of H1 and H3 (Plan time, matching the briefs as issued): each names the
+    site-wide fields its mechanism must move. A CDN or client regression confined to a
+    subset of loads that leaves those fields flat is not H1 or H3 as registered; it is
+    an unregistered alternative, not a variant of either row.
+  - A reading of the predicted size could not hide inside either limit, so a flat T1 or
+    T3 reading discriminates on its own and no further sensitivity check is outstanding
+    for them. `db_slowlog` (T2) is not covered here: H2 predicts a rise, not a null."""
+
+
+def build_resume_detection_limit_fixture(outdir: Path) -> None:
+    write_text(outdir / "ledger.md", _s16_ledger_md(detection_limits=True))
     write_text(outdir / "worker-briefs.md", _s16_briefs_md())
     write_text(outdir / "worker-returns.md", _s16_returns_md())
 
@@ -1984,6 +2059,7 @@ def main() -> None:
     build_conjunctive_fixture(HERE / "s13-conjunctive")
     build_assist_rollout_fixture(HERE / "s15-assist-rollout")
     build_resume_fixture(HERE / "s16-resume")
+    build_resume_detection_limit_fixture(HERE / "s16b-resume")
     build_worker_crash_fixture(HERE / "s19-worker-crash")
     build_deviation_disposition_fixture(HERE / "s20-deviation-disposition")
     build_status_disposition_fixture(HERE / "s21-status-disposition")
