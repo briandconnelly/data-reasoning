@@ -133,6 +133,18 @@ def wave_file(tmp_path: Path, arms: list[dict], **extra) -> Path:
     return path
 
 
+def test_arm_state_keeps_a_result_containing_u2028(tmp_path):
+    """#147: a JSON string may carry U+2028 unescaped; framing is on LF only."""
+    answer = "line one" + chr(0x2028) + "line two"
+    write_arm(tmp_path, "a1", answer, {})
+    jsonl = tmp_path / "a1.jsonl"
+    jsonl.write_text(
+        json.dumps({"type": "result", "result": answer}, ensure_ascii=False) + "\n",
+        encoding="utf-8",
+    )
+    assert grade.arm_state(tmp_path, "a1")["final_answer"] == answer
+
+
 def test_arm_state_reads_final_result_and_scratch(tmp_path):
     write_arm(tmp_path, "a1", "the answer", {"ledger.md": "L", "blob.bin": "ignored"})
     state = grade.arm_state(tmp_path, "a1")

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import importlib.util
+import json
 import subprocess
 from pathlib import Path
 
@@ -487,3 +488,19 @@ def test_codex_route_resolves_a_glob_anywhere_in_the_skill_path(command):
 def test_codex_route_ignores_a_glob_that_is_not_a_skill_read():
     out = "---\nname: decision-analysis\n---\n"
     assert ri.observed_route([_codex_cmd("ls data/*.csv; cat notes.md", out)], "codex") == []
+
+
+LINE_SEPARATOR = chr(0x2028)  # legal unescaped in JSON; str.splitlines() breaks on it
+
+
+def test_transcript_readers_keep_a_record_containing_u2028(tmp_path: Path) -> None:
+    """#147: a JSON string may carry U+2028 unescaped; framing is on LF only."""
+    tool = {"type": "assistant", "message": {"content": [{"text": f"a{LINE_SEPARATOR}b"}]}}
+    done = {"type": "result", "subtype": "success", "is_error": False}
+    path = tmp_path / "t.jsonl"
+    path.write_text(
+        json.dumps(tool, ensure_ascii=False) + "\n" + json.dumps(done) + "\n", encoding="utf-8"
+    )
+    assert LINE_SEPARATOR in path.read_text(encoding="utf-8")
+    assert ri.read_events(path) == [tool, done]
+    assert ri.execution_status(path, "claude", 0) == "completed"
