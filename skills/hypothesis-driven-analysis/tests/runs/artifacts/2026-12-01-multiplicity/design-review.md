@@ -119,3 +119,28 @@ Transcribed by the dispatching session, which reran this session's checks and fo
 
 The gate invocation did not change in this round.
 Still open and owed before any wording canary, unchanged: round 3's findings 4, 5, 6 and the verdict-row part of 7.
+
+## Round 5, 2026-12-01 — second narrow phase G re-check
+
+Reviewer: Codex gpt-6.2-sol via amicus, 2026-12-01, read-only, over the branch at `ef44b72` (revision 4), from its own in-memory probes.
+Verdict: **concerns** (confidence high); no-go for phase G, all three findings on the scope audit.
+**Coverage was partial:** the pass was focused on phase G.
+The reviewer confirmed both gate prompt hashes and all four staged packet hashes at `ef44b72`; no arms ran.
+Transcribed by the dispatching session; every finding below was reproduced here first.
+
+The dispatching session changed what the audit is: two rounds showed that a regular expression cannot establish containment for arbitrary Bash, and phase G has six transcripts, so the gate is now a complete read with the extractor as an aid.
+
+| # | Rank | Finding | Disposition | What changed |
+| --- | --- | --- | --- | --- |
+| 1 | high | Heredoc masking hid executable shell text: an outside read on a file-writing heredoc's opening line, and a command substitution in an unquoted heredoc body, each gave zero hits. | **Accepted, reproduced:** both added as tests, both failed against `ef44b72`'s extractor. | Masking keeps the rest of the opening line, and masks a body only when the delimiter is quoted (so the shell does not expand it). |
+| 2 | high | `ls /outside` and `ls /usr/share/fixture_data` gave zero hits. | **Accepted, reproduced:** both added as tests, both failed against `ef44b72`'s extractor. | One path component is enough; the exemption covers only executable directories (`/usr/bin/`, `/bin/`, `/usr/local/bin/`, `/opt/homebrew/bin/`, `/usr/sbin/`) and the standard `/dev` streams, not data under `/usr`. |
+| 3 | medium | The prereg required transcript adjudication before a hit voids an arm in one place and listed an audit hit as a standalone void condition in another. | **Accepted, confirmed** (the two sentences disagreed). | The scope audit has one home, `prereg.md` § Inputs per cell and how scope is checked; the void definition and W1 point at it. |
+
+**What the audit is now.**
+`extract.py listing` prints every tool call of an arm in order, with every path argument and every Bash command in full and unmasked, and the heuristic flags beside each; the scorer reads every listed call, voids an arm only on an out-of-scope access confirmed in that read, records any flag the read clears with its reason, and treats zero flags as no evidence.
+The listing's own checks: on a synthetic transcript with every planted shape it lists every call and every command and path verbatim; on two archived arms its call count equals the tool-use count `run_arm.py` recorded (3 for `canary-s21d1-post`, matching an independent count of `"type":"tool_use"` in the transcript); asked for an arm with no manifest, it exits non-zero rather than printing nothing.
+The four misses are fixed as flags, and the heuristic is not claimed complete; the prereg names this round's and round 4's misses as examples.
+After the fixes, all 28 archived arms of `../2026-11-09-conflicted-return/` still raise no flag.
+
+The gate invocation and every pinned hash are unchanged in this round.
+Still open and owed before any wording canary: round 3's findings 4, 5, 6 and the verdict-row part of 7.

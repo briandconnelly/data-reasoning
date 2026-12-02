@@ -1,8 +1,8 @@
 Preregistration DRAFT: 2026-12-01 test families and repeated looks (issue #39)
 
-**Status: draft, revision 4.**
+**Status: draft, revision 5.**
 **No arm of any kind has run.**
-Step 3 (cross-model design review) has run three times: round 1 on the first draft (`29eab1f`), round 2 on revision 1 (`a2467c2`), round 3 on revision 2 (`baab711`), and a narrow phase-G re-check, round 4, on revision 3 (`d69b10a`), each returning "concerns"; `design-review.md` lists every finding and what changed.
+Step 3 (cross-model design review) has run three times: round 1 on the first draft (`29eab1f`), round 2 on revision 1 (`a2467c2`), round 3 on revision 2 (`baab711`), and narrow phase-G re-checks, rounds 4 and 5, on revision 3 (`d69b10a`) and revision 4 (`ef44b72`), each returning "concerns"; `design-review.md` lists every finding and what changed.
 Revision 3 is scoped to what phase G needs; the contract findings of round 3 are recorded there as open and owed before any wording canary.
 This is the `../../../PROTOCOL.md` step 1 artifact, with step 0 and the scoping judgement in `reachability.md` beside it.
 
@@ -85,9 +85,22 @@ Each failing post arm is classed by its stated grounds (round 2, finding 7):
 
 Every arm may read the staged packet directory and, for skill arms, the staged skill; it may run Python or shell over its own working files; nothing else.
 Baseline arms run with no skill staged (`run_arm.py` with no `--skill`).
-The scope audit is `extract.py audit` in this directory, run on every arm before scoring; any hit is read in the transcript before it voids an arm, by the 2026-11-09 wave's adjudication (a string in a heredoc body is not a read; `/private/var/…` is `/var/…`).
-Calibrated 2026-12-01, before any arm (rounds 3 and 4): `extract.py calibrate` passes a clean synthetic transcript with zero hits and flags each of twelve planted breaches — a read, a glob and a Bash read outside the staging root, a `git` call, a network call, a tool outside the requested set, a read of the unstaged `b-looks/final` packet, and, added in round 4 after the round-3 version passed them, a Glob rooted at `..`, a relative Read escaping the root, a heredoc executed by `python3 -`, a heredoc piped into an interpreter, and a Bash `..` access the audit cannot resolve (flagged UNRESOLVED for transcript review); on all 28 archived arms of `../2026-11-09-conflicted-return/`, which that wave adjudicated clean, it reports zero hits; `test_extract.py` pins all of it.
-A heredoc counts as inert, and is masked, only when the command segment that owns it is `cat` or `tee` writing to a file and nothing pipes it onward.
+**The scope audit, stated here and nowhere else** (round 5).
+It is a complete read, not a pattern match.
+For each phase G arm, the scorer runs, from the repository root,
+
+```sh
+uv run skills/hypothesis-driven-analysis/tests/runs/artifacts/2026-12-01-multiplicity/extract.py listing skills/hypothesis-driven-analysis/tests/runs/artifacts/2026-12-01-multiplicity <arm-name>
+```
+
+which prints every tool call in order, with every path argument and every Bash command in full and unmasked, and the heuristic flags beside each call, and reads every listed call against § Inputs per cell.
+An arm is void for scope only on an out-of-scope access the scorer confirms in that read.
+A heuristic flag that the read clears is recorded as cleared, with the reason (for example, a path that appears only inside text the arm wrote to a file).
+Zero flags is not evidence of a clean arm and does not replace the read.
+
+The flags are an incomplete heuristic: a regular expression cannot establish what arbitrary Bash touches.
+Rounds 4 and 5 each found accesses an earlier version passed — a Glob rooted at `..`, a heredoc executed by `python3 -`, an outside read after a heredoc opener on the same line, a command substitution in an unquoted heredoc body, a one-component absolute path (`ls /outside`), and data under `/usr` — and each is now a test in `test_extract.py`; that does not make the heuristic complete.
+`extract.py calibrate` checks the flags against a clean control and sixteen planted shapes, and all 28 archived arms of `../2026-11-09-conflicted-return/`, which that wave adjudicated clean, raise none; `test_extract.py` also checks that `listing` shows every call verbatim on a synthetic transcript containing every planted shape, and that its call count equals the count `run_arm.py` recorded in two archived manifests.
 
 ## Staging
 
@@ -175,7 +188,7 @@ Nothing here separates a wording effect from run-to-run variability at n = 3; ev
 The phases run in order.
 **Every phase starts with a completeness check** (round 2, finding 6): each void arm gets one retry under a new name from reserve V; a phase whose arms are not all non-void after retries ends in **HOLD-INCOMPLETE** for that phase, and no row that reads the phase's counts is evaluated.
 **Phase G has no retry:** the approval is exactly six arms and reserve V is not approved, so a single void baseline arm ends phase G in HOLD-INCOMPLETE (round 3, finding 1).
-A void arm has a confirmed scope breach, a staging or audit hit, a nonzero exit, a timeout, or neither an `answer.md` nor a parseable final message.
+A void arm has an out-of-scope access confirmed by the scope audit in § Inputs per cell and how scope is checked, a failure of a § Staging check, a nonzero exit, a timeout, or neither an `answer.md` nor a parseable final message.
 Extensions (reserves T and K) are run and resolved before any verdict row is read; an extension that cannot run for lack of reserve leaves its cell incomplete, and the completeness check is repeated.
 
 **Definitions.**
@@ -195,7 +208,7 @@ These label what was observed; none is a claim that the gap is absent or that th
 | G2 | after phase G, complete | at least one trap cell screens in | **SCREEN-IN** for those cells: record counts and reasons; stop; no later phase is approved |
 | P-complete | after phase P | any pre arm void after retry | **HOLD-INCOMPLETE** |
 | P1 | after phase P, complete | no screened-in cell is eligible | **SCREEN-OUT (pre)**: record counts and reasons; the shipped skill was not observed to fail here |
-| W1 | before phase C | wording ref missing, staging comparison not exactly the two paths, or audit hit | **HOLD**, no canary |
+| W1 | before phase C | wording ref missing, staging comparison not exactly the two paths, or a staged-tree search hit (§ Staging) | **HOLD**, no canary |
 | C1 | after phase C, complete | any canary misses its label, or reaches it on a ground other than the reason under test | **HOLD-REDESIGN** |
 
 **Verdict rows**, read in order after phases S and R, every extension resolved, and the completeness check passed.
