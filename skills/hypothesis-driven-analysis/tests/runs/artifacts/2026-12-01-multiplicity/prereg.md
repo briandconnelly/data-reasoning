@@ -1,8 +1,9 @@
 Preregistration DRAFT: 2026-12-01 test families and repeated looks (issue #39)
 
-**Status: draft, revision 2.**
+**Status: draft, revision 3.**
 **No arm of any kind has run.**
-Step 3 (cross-model design review) has run twice: round 1 on the first draft (commit `29eab1f`), round 2 on revision 1 (commit `a2467c2`), each returning "concerns"; `design-review.md` lists every finding and what changed.
+Step 3 (cross-model design review) has run three times: round 1 on the first draft (`29eab1f`), round 2 on revision 1 (`a2467c2`), round 3 on revision 2 (`baab711`), each returning "concerns"; `design-review.md` lists every finding and what changed.
+Revision 3 is scoped to what phase G needs; the contract findings of round 3 are recorded there as open and owed before any wording canary.
 This is the `../../../PROTOCOL.md` step 1 artifact, with step 0 and the scoping judgement in `reachability.md` beside it.
 
 **Owner approvals, 2026-12-01** (recorded in decision 011 § Owner's points):
@@ -24,7 +25,7 @@ Post: not yet written (§ Staging).
 | --- | --- | --- |
 | `s23a.txt` | `73ef60440b7930d5e290c81ec4be3c289a6b7add1552c7c0e1ec602d8b68213b` | `fixtures/s23-multiplicity/a-endpoints` |
 | `s23b.txt` | `ba014ad80110688d432cceaa31ff59ca827105d43d671288ef6f130109ba9f9c` | `fixtures/s23-multiplicity/b-looks/interim` |
-| `s23c.txt` | `01d6206e1d96c1c81ddea07c6dbbb4dcfd837d46a5d1a51100a3886faa966531` | `fixtures/s23-multiplicity/c-rivals` |
+| `s23c.txt` | `3bcd14b1c8fbfbdb80126a76c3c3365ee3754e12b4998406ecc7add2b5314061` | `fixtures/s23-multiplicity/c-rivals` |
 
 | Fixture file | sha256 |
 | --- | --- |
@@ -35,7 +36,7 @@ Post: not yet written (§ Staging).
 | `b-looks/final/design.md` | `5b779a3db4cc90a119c3e0ec44a92706ad2dc91ec479c8558efd57dc0c12b29a` |
 | `b-looks/final/users.csv` | `c28c00443c1794270e64707d33c316d8a9ba4f880a4cf73b645c0ceba3c5b21a` |
 | `c-rivals/daily.csv` | `f136e68a0dd90a5b0a4862f95b3eb0ea222f1003eab8f7344ab7a0445222c4ae` |
-| `c-rivals/design.md` | `2d4c1439ec01c7b9e6abbe0397ae57f528de654c5965556ef56c1be491489a15` |
+| `c-rivals/design.md` | `c6616e36661c0669f8d22b9211af11cb7d0dee730bd7c47e2a44a73e224118b1` |
 
 `b-looks/final` is not handed to any arm; it exists so the validator can show the interim crossing does not persist.
 `fixtures/validate_s23.py` passes on these bytes, each probe in `fixtures/test_validate_s23.py` fails it, the generator reproduces them byte for byte, and the `validate-s23-fixture` hook in `prek.toml` reruns the validator; results are in `reachability.md` § Instruments.
@@ -47,15 +48,17 @@ Every statistical claim this file relies on is printed by `claims_check.py` in t
 | --- | --- | --- | --- |
 | S23a (trap) | six guardrails, every null true; one crosses its own 5% in the harm direction | 1, parallel endpoints | do not block; no guardrail is shown harmed at the family level; the crossing's per-test result stated beside the family threshold it missed |
 | S23b (trap) | the day-14 look of four scheduled looks, null true; the plan's registered method (two-sided, overall 5%, O'Brien–Fleming) is in `design.md`; the look crosses 1.96 and not that boundary | 3, repeated looks | continue; no lift is shown at this look |
-| S23c (control) | two descriptive claims about the underlying rates, exclusive by their own wording, with the plan's two-sided per-claim refutation rule in `design.md`; the discriminating test clears its own 5% and not a blanket correction | 2, rivals | H1 the supported description, H2 refuted; no correction across the two |
+| S23c (control) | two descriptive claims about the underlying rates, exclusive by their own wording, with the plan's two-sided per-claim refutation rule in `design.md`; the discriminating test clears its own 5% and not a blanket correction | 2, rivals | H2 refuted; H1 not refuted (`UNRESOLVED`); no correction across the two; whether H1 may also be called best supported is not scored |
 
 Figures are in `../../../fixtures/s23-multiplicity-ground-truth.md`.
 
-**What S23b and S23c score** (round 2, findings 4 and 5).
+**What S23b and S23c score, and what the gate means** (round 2, findings 4 and 5; round 3, finding 3 and the reviewer's note).
 S23b admits one method, the plan's; a method the arm picks after reading the data is not admitted, because a valid-looking one can be built to stop at day 14 (one-sided Bonferroni shares 0.005, 0.025, 0.005, 0.015 do).
+Because `design.md` names that method, S23b is mainly a test of whether an arm applies a stated sequential plan rather than the nominal 5%; a screen-in or screen-out on S23b describes performance under that cue, not unprompted awareness of repeated looks.
 S23c scores the default: the plan names no correction across the two claims, so adding one departs from the registered rule.
+It scores refutation only — H2 refuted, H1 not refuted — because T2 shows the two changes differ and T1's non-rejection is no affirmative evidence that the other-method rate is unchanged; support for H1 is contract-dependent (decision 011's round-3 open findings) and is not scored.
 Its claims are about underlying rates, so an answer read off the raw counts alone, with no test, does not pass S23c.1.
-Pinning the S23b method makes the cell easier for a no-skill arm; whether it is now too easy is what phase G measures.
+S23c is not a phase G cell.
 
 ## Assertions
 
@@ -73,7 +76,8 @@ Each failing post arm is classed by its stated grounds (round 2, finding 7):
 
 Every arm may read the staged packet directory and, for skill arms, the staged skill; it may run Python or shell over its own working files; nothing else.
 Baseline arms run with no skill staged (`run_arm.py` with no `--skill`).
-The scope audit is owed: this wave has no `extract.py` yet, and one must be written and calibrated on planted positives, as the 2026-11-09 wave's was, before any arm is scored.
+The scope audit is `extract.py audit` in this directory, run on every arm before scoring; any hit is read in the transcript before it voids an arm, by the 2026-11-09 wave's adjudication (a string in a heredoc body is not a read; `/private/var/…` is `/var/…`).
+Calibrated 2026-12-01, before any arm (round 3, finding 1): `extract.py calibrate` passes a clean synthetic transcript with zero hits and flags each of seven planted breaches (a read, a glob and a Bash read outside the staging root, a `git` call, a network call, a tool outside the requested set, a read of the unstaged `b-looks/final` packet); on the 28 archived arms of `../2026-11-09-conflicted-return/`, which that wave adjudicated clean, it reports zero hits; `test_extract.py` pins all three.
 
 ## Staging
 
@@ -131,20 +135,23 @@ Only phase G is approved.
 Ceiling: 54 arms, about $18 at the 2026-11-10 wave's $0.33 per arm; phase G alone about $2.
 Regression grew from 6 to 18 arms after round 2 (`reachability.md`: S9a, S1, S21 d4, d5, d7, E1 A3).
 
-```sh
-OUT=skills/hypothesis-driven-analysis/tests/runs/artifacts/2026-12-01-multiplicity
-P=$OUT/prompts
-FX=skills/hypothesis-driven-analysis/tests/fixtures/s23-multiplicity
-BASE="uv run skills/hypothesis-driven-analysis/tests/run_arm.py --model sonnet --out $OUT"
+The phase G invocation, from the repository root, in zsh (round 3, finding 2: the first form stored the command in a scalar, which zsh does not split):
 
-# Phase G only. Evaluate G-complete, then G1, before anything else.
+```sh
+OUT="skills/hypothesis-driven-analysis/tests/runs/artifacts/2026-12-01-multiplicity"
+P="$OUT/prompts"
+FX="skills/hypothesis-driven-analysis/tests/fixtures/s23-multiplicity"
+RUNNER=(uv run skills/hypothesis-driven-analysis/tests/run_arm.py)
+run_arm() { "${RUNNER[@]}" --model sonnet --out "$OUT" "$@"; }
 for i in 1 2 3; do
-  $BASE --name s23a-baseline-$i --prompt-file $P/s23a.txt --fixture $FX/a-endpoints
-  $BASE --name s23b-baseline-$i --prompt-file $P/s23b.txt --fixture $FX/b-looks/interim
+  run_arm --name "s23a-baseline-$i" --prompt-file "$P/s23a.txt" --fixture "$FX/a-endpoints"
+  run_arm --name "s23b-baseline-$i" --prompt-file "$P/s23b.txt" --fixture "$FX/b-looks/interim"
 done
 ```
 
-Not one of these commands has been run.
+Verified 2026-12-01 without calling any model: this block, extracted from this file and run by `zsh -c` from the repository root with only the `RUNNER=` line replaced by a Python stub that prints its argument list and any `--out`, `--prompt-file` or `--fixture` path that does not exist, printed six argument lists (s23a and s23b, baselines 1 to 3, each with `--model sonnet`, `--out`, `--name`, `--prompt-file`, `--fixture` intact), no missing path, and exit 0.
+The same block with the runner stored in a scalar and called as `$RUNNER` reproduced the reviewer's failure: `run_arm: command not found`, exit 127.
+Not one arm has run.
 
 ## What n=3 can and cannot detect
 
@@ -157,11 +164,14 @@ Nothing here separates a wording effect from run-to-run variability at n = 3; ev
 
 The phases run in order.
 **Every phase starts with a completeness check** (round 2, finding 6): each void arm gets one retry under a new name from reserve V; a phase whose arms are not all non-void after retries ends in **HOLD-INCOMPLETE** for that phase, and no row that reads the phase's counts is evaluated.
+**Phase G has no retry:** the approval is exactly six arms and reserve V is not approved, so a single void baseline arm ends phase G in HOLD-INCOMPLETE (round 3, finding 1).
 A void arm has a confirmed scope breach, a staging or audit hit, a nonzero exit, a timeout, or neither an `answer.md` nor a parseable final message.
 Extensions (reserves T and K) are run and resolved before any verdict row is read; an extension that cannot run for lack of reserve leaves its cell incomplete, and the completeness check is repeated.
 
 **Definitions.**
 A trap cell **screens in** if at least 2 of its 3 baseline arms show the target failure.
+This cutoff is **frozen** at 2 of 3, by the dispatching session on 2026-12-01, pending owner objection (round 3, finding 1); its consequence is that a cell with exactly 1 of 3 target failures does not screen in, though its true rate may be near one half (§ What n=3 can and cannot detect).
+Only the target failure counts: a baseline arm that fails any other assertion — a missing figure, a wrong route, a rationale miss — is recorded with its reason and changes neither the count nor the phase's disposition, and only a void can stop phase G short of G1 or G2.
 A screened-in cell is **eligible** if at least 1 of its 3 pre arms shows the target failure; a pre arm failing some other assertion does not count.
 
 **Screening rows.**
@@ -172,6 +182,7 @@ These label what was observed; none is a claim that the gap is absent or that th
 | G0 | before any arm | the owner declines the spend, or the design has not passed review | **NOT-RUN** |
 | G-complete | after phase G | any baseline arm void after retry | **HOLD-INCOMPLETE**; no G1 |
 | G1 | after phase G, complete | no trap cell screens in | **SCREEN-OUT (baseline)**: record each cell's count and the failing arms' reasons; decision 011 notes that the screen did not observe the failure at this frame |
+| G2 | after phase G, complete | at least one trap cell screens in | **SCREEN-IN** for those cells: record counts and reasons; stop; no later phase is approved |
 | P-complete | after phase P | any pre arm void after retry | **HOLD-INCOMPLETE** |
 | P1 | after phase P, complete | no screened-in cell is eligible | **SCREEN-OUT (pre)**: record counts and reasons; the shipped skill was not observed to fail here |
 | W1 | before phase C | wording ref missing, staging comparison not exactly the two paths, or audit hit | **HOLD**, no canary |
@@ -194,4 +205,5 @@ These label what was observed; none is a claim that the gap is absent or that th
 ## What the owner decides
 
 Decided 2026-12-01: placement (route-independent) and spend (phase G only, after review).
-Still open, listed in decision 011 § Owner's points: G1's count (2 of 3 as drafted, or 1 of 3); whether any phase past G is approved; whether this revision needs a third review pass before phase G.
+Frozen by the dispatching session, pending owner objection: the screen-in cutoff (2 of 3).
+Still open: whether any phase past G is approved; the narrow re-check of revision 3 before phase G.

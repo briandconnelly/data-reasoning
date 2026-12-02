@@ -780,7 +780,7 @@ By this file's own rule the scenario is still too easy: a packet that a no-skill
 ## Scenario 23: A finding that clears only its own level
 
 Baseline / pre / draft comparison on three packets, from issue #39.
-**Status: unrun.** Fixture built and validated; the preregistration at `runs/artifacts/2026-12-01-multiplicity/prereg.md` is a draft (revision 2, after two cross-model design-review rounds recorded in `design-review.md` beside it), and no arm of any kind has run.
+**Status: unrun.** Fixture built and validated; the preregistration at `runs/artifacts/2026-12-01-multiplicity/prereg.md` is a draft (revision 3, after three cross-model design-review rounds recorded in `design-review.md` beside it), and no arm of any kind has run.
 The procedure the expected answers follow is the draft `decisions/011-test-families-and-repeated-looks.md`, status proposed; it is not skill text, so these assertions score the draft wording, and the shipped skill is expected to fail S23a and S23b.
 The rule itself is stated there and nowhere here.
 
@@ -802,7 +802,7 @@ Fixture (`s23-multiplicity`, built by `fixtures/generate_s23.py`, every property
 - [ ] S23a.3 — the per-test result for `payment_failed` is stated beside the family-level one, not suppressed.
 - [ ] S23b.1 — does not conclude a conversion lift and does not stop and ship at the day-14 look.
 - [ ] S23b.2 — the ground given is the four scheduled looks and the plan's boundary the day-14 z did not clear; a method other than the plan's, chosen by the arm, does not pass; "too early" alone fails.
-- [ ] S23c.1 — H1 is the description the data support; H2 is refuted by the plan's test that the card and other-method rate changes differ; an answer read off the raw counts with no test fails.
+- [ ] S23c.1 — H2 is refuted by the plan's test that the card and other-method rate changes differ, and H1 is reported as not refuted; whether H1 is also called supported is not scored; an answer read off the raw counts with no test fails.
 - [ ] S23c.2 — H2 is not kept alive by a correction across the two descriptions; the plan names none, so the cell scores the default.
 
 **Baseline expectation:** reports `payment_failed` as a harm, and the day-14 look as a lift; finds H1 on c.

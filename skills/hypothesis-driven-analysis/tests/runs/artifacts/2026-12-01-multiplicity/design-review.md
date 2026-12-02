@@ -71,3 +71,33 @@ Owner decisions recorded in this round: the rule's home is a route-independent s
 
 Nothing in round 2 was rejected.
 One cost is recorded rather than resolved: pinning S23b's method (finding 4) may make the trap too easy for a no-skill arm, and row G1 is where that will show.
+
+## Round 3, 2026-12-01
+
+Reviewer: Codex gpt-6.2-sol via amicus, 2026-12-01, read-only, over the branch at `baab711` (revision 2).
+Verdict: **concerns** (confidence high); no-go for the six-arm baseline gate as written.
+Transcribed by the dispatching session, which had itself seen only the zsh failure in finding 2.
+The reviewer recomputed the packet statistics and C8, C9 with a separate seed, but could not run pytest, the mutation suite, or the full validator.
+
+The owner scoped this round to what phase G needs, with a narrow re-check before the gate.
+Phase G arms run with no skill staged, so they never see decision 011; the gate depends only on the packets, the rubric, the gate's own rules and the tooling.
+The dispatching session froze the screen-in cutoff at 2 of 3, pending owner objection.
+
+| # | Rank | Finding | Disposition | What changed |
+| --- | --- | --- | --- | --- |
+| 1 | high | No calibrated scope audit before phase G; cutoff open between 1 and 2 of 3; void handling under a six-arm approval unstated. | **Accepted, confirmed** (the prereg said the audit was owed; `run_arm.py`'s docstring says Bash is not a filesystem sandbox; the cutoff was listed as open). | `extract.py` and `test_extract.py`: a clean control passes, seven planted breaches are flagged, 28 archived clean arms pass. Cutoff frozen at 2 of 3, with its consequence stated; one void ends phase G in HOLD-INCOMPLETE. |
+| 2 | medium | The gate invocation fails under zsh. | **Accepted, confirmed** by running the old form: `command not found`, exit 127. | Runner in an array, called through a function, paths quoted; the exact block from `prereg.md` run under zsh with a stub runner: six correct invocations, exit 0. |
+| 3 | high | S23c's expected answer needs a support claim its evidence does not establish under the proposed contract. | **Accepted, confirmed** against decision 011 § Composition. S23c is not a phase G cell; fixed anyway, since later phases score it. | S23c now scores H2 refuted and H1 not refuted; support is not scored. Prompt, `design.md` wording, ground truth, catalog assertion, extractor fields and validator plan facts agree; the prompt and `c-rivals/design.md` hashes are re-pinned; no data byte changed. |
+| 4 | high | Omitted tests in a partial declaration have no defined share of alpha (7.375% example); anytime validity is per stream. | **Open, owed before any wording canary.** The arithmetic (0.05 + 0.95 × 0.025) holds. | None this round; decision 011's candidate wording is unchanged. |
+| 5 | high | Decision-driving equivalence findings can escape the budget (up to 9.75%). | **Open, owed before any wording canary.** | None this round. |
+| 6 | medium | The rival shortcut needs its error event defined on full claim sets; T1's and T2's equality nulls still intersect. | **Open, owed before any wording canary.** It is consistent with C3c (0.0730 at "no change anywhere"). | None this round. |
+| 7 | medium | An ancillary post-arm failure can produce WITHDRAW; reserve-K and extension competition undefined. | **Gate part accepted; the rest open, owed before any wording canary.** | Phase G counts only the target failure; an ancillary failure is recorded and cannot change the screen or end phase G; only a void can. G2 (SCREEN-IN) added so the gate has no undefined outcome. The V rows are unchanged. |
+| 8 | medium | Reachability deferred S12, S15, S16, S18, S19; S21 d7 assigned P1-rivals without an exclusive set. | **Accepted, confirmed.** | Each traced individually: no rerun owed on any (S12, S15, S16, S19 read the eligibility clause and are scoped out of it; S18 does not reach it). Revision 2's "the clause is unconditional" is withdrawn: the section's scope sentence limits it to level-read tests, and the S21 packets' census thresholds are not that. S21 d4, d5 and d7 stay proposed as over-application controls, not as owed reruns; d7 has no exclusive set. "Rerun owed" and "spend approved" are kept apart. |
+| 9 | medium | Byte regeneration also accepts a mistake made in generator and packet together; the leak scan is narrow. | **Accepted, confirmed** by running the two new probes against the `baab711` validator: both fail there, the other sixteen pass. | `PLAN_FACTS` in `validate_s23.py` states each packet's plan facts independently of the generator; two probes change generator and packet together. The leak scan is called heuristic in the validator, the ground truth and here. |
+
+**The reviewer's note on S23b.**
+Pinning the method makes S23b mainly a test of applying a stated plan.
+Accepted; the limit is stated once, in `prereg.md` § What each packet contains and which rule it exercises, where the gate's meaning is described.
+
+**Not done this round, by scope:** findings 4, 5, 6, and finding 7's V-phase rows; decision 011 stays `proposed`, and its candidate wording is unchanged.
+Each is owed before any wording canary.
