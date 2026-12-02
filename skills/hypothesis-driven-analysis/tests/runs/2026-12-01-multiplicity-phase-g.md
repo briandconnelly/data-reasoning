@@ -16,8 +16,8 @@ Neither cell reached the frozen 2-of-3 screen-in cutoff.
 No arm reached a wrong launch decision on any other basis.
 What three arms per cell can and cannot show is stated in `artifacts/2026-12-01-multiplicity/prereg.md` § What n=3 can and cannot detect, and not repeated here.
 
-**No later phase is approved, and none was run.**
-What follows a baseline screen-out is the owner's decision; this record makes none.
+**No later phase was approved or run.**
+The owner's disposition, made after this screen, has one home: `decisions/011-test-families-and-repeated-looks.md` § What was decided.
 
 ## Completeness
 

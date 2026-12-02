@@ -1,6 +1,7 @@
 Preregistration DRAFT: 2026-12-01 test families and repeated looks (issue #39)
 
-**Status: draft, revision 6.**
+**Status: closed after phase G.** Phase G ran 2026-12-01 and ended in G1 (`../../2026-12-01-multiplicity-phase-g.md`); the proposal was then declined (`decisions/011-test-families-and-repeated-looks.md` § What was decided), so no phase after G will run under this file.
+**Revision 6 is final.**
 **No arm of any kind has run.**
 Step 3 (cross-model design review) has run three times: round 1 on the first draft (`29eab1f`), round 2 on revision 1 (`a2467c2`), round 3 on revision 2 (`baab711`), and narrow phase-G re-checks, rounds 4 to 6, on revision 3 (`d69b10a`), revision 4 (`ef44b72`) and revision 5 (`7696aa3`), each returning "concerns"; `design-review.md` lists every finding and what changed.
 Revision 3 is scoped to what phase G needs; the contract findings of round 3 are recorded there as open and owed before any wording canary.

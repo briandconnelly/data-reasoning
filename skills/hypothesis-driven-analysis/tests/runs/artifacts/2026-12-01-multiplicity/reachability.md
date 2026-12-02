@@ -1,5 +1,8 @@
 # Reachability DRAFT: test families and repeated looks (issue #39)
 
+**Closed:** the proposal was declined after the phase G screen (`decisions/011-test-families-and-repeated-looks.md` § What was decided); no wording was written, so no rerun in the table below is owed.
+The table is kept as the scoping that a reopening would start from.
+
 Written 2026-12-01, before any arm of this workstream exists; revision 1 after design-review round 1 (finding 9), at packet and decision-point granularity; revision 2 after round 2 (finding 10), traced to the operative clause under the owner's chosen route-independent home; revision 3 after round 3 (finding 8) resolves the grouped full-route row and S21 d7 individually, before any arm, as `../../../PROTOCOL.md` § What owes a rerun requires.
 **No arm has run.**
 The scoping rule is `../../../PROTOCOL.md` § What owes a rerun, which this file applies and does not restate.

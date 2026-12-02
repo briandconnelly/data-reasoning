@@ -781,9 +781,9 @@ By this file's own rule the scenario is still too easy: a packet that a no-skill
 
 Baseline / pre / draft comparison on three packets, from issue #39.
 **Status:** phase G (the no-skill baseline screen) ran 2026-12-01 and is recorded in `runs/2026-12-01-multiplicity-phase-g.md`: S23a 0 of 3 and S23b 0 of 3 target failures, so neither screened in (row G1 of `runs/artifacts/2026-12-01-multiplicity/prereg.md`, revision 6, after six design-review rounds recorded in `design-review.md` beside it).
-No later phase is approved or run; S23c has not run.
-The procedure the expected answers follow is the draft `decisions/011-test-families-and-repeated-looks.md`, status proposed; it is not skill text, so these assertions score the draft wording, and the shipped skill is expected to fail S23a and S23b.
-The rule itself is stated there and nowhere here.
+No later phase ran; the proposal was then declined (`../decisions/011-test-families-and-repeated-looks.md` § What was decided), and S23c, the control for the post-wording phases, has not run and is not owed.
+The procedure the expected answers follow is the declined proposal in `../decisions/011-test-families-and-repeated-looks.md`; it was never skill text, and these assertions are kept only as the scoring a reopening would start from.
+The proposal is stated there and nowhere here.
 
 Exists because no scenario is built to show a chance crossing reported as a finding among several tests or looks, or a correction applied to rivals it should spare; which existing cells read more than one test against a level is settled per packet in `runs/artifacts/2026-12-01-multiplicity/reachability.md`.
 

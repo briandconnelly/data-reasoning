@@ -1,9 +1,17 @@
-# 011 — Test families and repeated looks
+# 011 — Test families and repeated looks: measured, and left unwritten
 
-Status: proposed, 2026-12-01 (issue #39); revisions 1 and 2 the same day, after two cross-model design-review rounds.
-No arm has run.
-This is a draft for the owner: the recommendation, the points left to the owner, and the candidate wording are all open, and nothing here is skill text.
+Status: declined, 2026-12-01, by the owner (issue #39); proposed 2026-12-01, revised twice after cross-model design review.
+Nothing in this file is skill text: the candidate wording below is the declined proposal and was never shipped.
 The review's findings and what each changed are recorded in the development repository at `tests/runs/artifacts/2026-12-01-multiplicity/design-review.md`.
+
+## What was decided
+
+**Declined as not shown to be needed.**
+Both trap cells screened out at the no-skill baseline, 0 of 3 target failures each (`tests/runs/2026-12-01-multiplicity-phase-g.md`), so no failure was observed for the rule to correct, and wording with no observed failure behind it adds skill text for no measured gain.
+This is the single home of that disposition; the run record, preregistration, review record, reachability table and Scenario 23 point here.
+Its limits are the preregistration's to state, and they bind this decision: three arms per cell (`tests/runs/artifacts/2026-12-01-multiplicity/prereg.md` § What n=3 can and cannot detect), and a repeated-looks packet that names its sequential method, so it measured applying a stated plan (same file, § What each packet contains and which rule it exercises).
+The gap on the page is real and stays: confirmation still has no written procedure for test families or repeated looks.
+The analysis below is kept as the record of what was proposed and why; the owner's points it lists are moot unless this decision is reopened.
 
 This file deliberately names no fixture, packet, metric, or planted outcome.
 For this wave it is also kept out of both staged skill trees, so its rationale is not a second treatment; how is the preregistration's to say (round 2, finding 8).
@@ -120,10 +128,10 @@ A non-crossing, an equivalence result, a census count, and a single test with no
 The draft recommends a route-independent home instead — a short section after § Data Rules — because the cases where the error bites most are randomized comparisons, and § Routing sends those to `estimation` or `mini`, which do not read § Data.
 The placement must be chosen before any post canary runs, because it decides which routes reach the wording (review finding 8); it is the owner's first point below.
 
-## Candidate wording (a proposal, not skill text)
+## Candidate wording (the declined proposal; not shipped, not skill text)
 
-Quoted here only so the owner and the design review can read it beside the reasoning.
-On acceptance it moves to its home, and this section is replaced by a pointer, per the pointer rule in `README.md`.
+Quoted here as it stood when declined, so a reopening starts from it rather than from scratch.
+It is not a rule anywhere, and nothing should cite it as one.
 
 Proposed new section, after § Data Rules in `SKILL.md`:
 
@@ -199,7 +207,7 @@ Each is a question with the draft's recommendation and the main trade-off.
     Recommendation: as its own crossing, inside the budget.
     Trade-off: it closes the gap the closure argument leaves (it controls refutation only), at the cost of a second test for a conclusion the shortcut seemed to give for free.
 
-Points 2 to 9 and 11 are not yet decided.
+Points 2 to 9 and 11 were not decided and are moot while this decision stands declined.
 
 ## Statistical claims, and how each was checked
 
@@ -221,16 +229,16 @@ Every number above is printed by `claims_check.py` (stdlib only, seeded, 200,000
 ## Measurement record
 
 Phase G, the no-skill baseline screen, ran on 2026-12-01: 0 of 3 target failures on the parallel-endpoints packet and 0 of 3 on the repeated-looks packet, so neither reached the preregistered 2-of-3 cutoff.
-The record, with per-arm reasons, is `tests/runs/2026-12-01-multiplicity-phase-g.md`; no later phase is approved or run, and what follows is the owner's decision.
-This section records counts only; the status above is unchanged.
+The record, with per-arm reasons, is `tests/runs/2026-12-01-multiplicity-phase-g.md`; no later phase was approved or run.
+The disposition that followed is § What was decided, above.
 
 ## Reopening condition
 
-The baseline gate in the preregistration fails on every trap cell — no-skill arms do not report the chance finding — which would mean the gap on the page does not become a gap in behaviour at this frame, as decision 008 found for the cheap routes.
+A packet that does not advertise the correction — no named method, no count of tests that hands over the reason to adjust — on which a no-skill baseline or the shipped skill is observed to report a chance crossing as a finding.
+That would be the failure this proposal had none of; the reopening starts from the candidate wording above and from round 3's findings 4 to 7 in the review record, which are open against it.
 Separately, a design where claims exclusive by their own wording are falsely refuted more often than the committed level would break case 2's argument.
 
 ## Where the rule lives
 
-Nowhere yet: there is no multiplicity rule in any skill.
-If adopted, this section names the route-independent section the owner chose under point 1 and nothing else.
+Nowhere: the proposal was declined, and there is no multiplicity rule in any skill.
 The measurement design lives in `tests/runs/artifacts/2026-12-01-multiplicity/prereg.md` and the scenario in `tests/scenarios.md` § Scenario 23.

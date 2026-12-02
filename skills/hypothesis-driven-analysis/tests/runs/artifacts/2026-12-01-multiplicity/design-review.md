@@ -166,3 +166,9 @@ Filed as issue #146.
 After the change, all 28 archived arms of `../2026-11-09-conflicted-return/` list 3 calls each, matching their raw-text counts, and raise no flag outside written content.
 The gate invocation and every pinned hash are unchanged.
 Still open and owed before any wording canary: round 3's findings 4, 5, 6 and the verdict-row part of 7.
+
+## Closing, 2026-12-01
+
+Phase G ran and ended in G1 (`../../2026-12-01-multiplicity-phase-g.md`), and the owner declined the proposal; the disposition's home is `decisions/011-test-families-and-repeated-looks.md` § What was decided.
+Round 3's findings 4, 5, 6 and the verdict-row part of 7 were open against the candidate wording and the post-arm verdict rows.
+They are **moot unless the proposal is reopened**, not resolved: a reopening inherits them as open.
