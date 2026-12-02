@@ -992,14 +992,58 @@ def _check_recommended_action(sections: dict[str, str], verdict: str, actions: s
     return failures
 
 
+def _check_evidence_rows(
+    data: list[list[str]],
+) -> tuple[list[tuple[str, tuple[float, float]] | None], list[str]]:
+    """Validate rows and collect ratios in order, with None marking an invalid ratio or row."""
+    failures: list[str] = []
+    ratios: list[tuple[str, tuple[float, float]] | None] = []
+    if not data:
+        failures.append("Evidence table must have at least one data row")
+    for row in data:
+        if len(row) != _EVIDENCE_ROW_CELLS:
+            failures.append(f"Evidence row has {len(row)} cells; the template requires exactly 4")
+            ratios.append(None)
+            continue
+        item, value, provenance, source = row
+        if NO_LR in (value, provenance):
+            if value != provenance:
+                failures.append(
+                    f"Evidence row {item!r}: {NO_LR!r} must fill both the LR and the "
+                    "provenance cell together"
+                )
+            if not source:
+                failures.append(
+                    f"Evidence row {item!r}: an unquantified item needs its reason in the "
+                    "source cell"
+                )
+            continue
+        lr = parse_range(value)
+        if lr is None or lr[0] <= 0:
+            failures.append(f"Evidence LR {value!r} must parse as a positive ratio or range")
+            ratios.append(None)
+        else:
+            ratios.append((value, lr))
+        if provenance not in PROVENANCE:
+            failures.append(f"Evidence provenance cell {provenance!r} is not a provenance class")
+        if provenance in ("externally-sourced", "estimated-from-data-in-hand") and not source:
+            failures.append(
+                f"Evidence row {item!r} has provenance {provenance!r} but an empty source, "
+                "reference class, conditioning cell"
+            )
+    return ratios, failures
+
+
 def _check_decide_arithmetic(  # noqa: PLR0912, PLR0915 -- one gate pass over five slots
     sections: dict[str, str], verdict: str, belief_losses: bool = True
 ) -> list[str]:
     failures: list[str] = []
+    evidence = sections["Evidence and update"]
+    robustness = sections["Robustness"]
+    data = _data_rows(_table_rows(evidence))
+    ratios, evidence_failures = _check_evidence_rows(data)
     if verdict in ("dominated", "indifferent"):
         # Numeric Policy skips belief arithmetic for statewise verdicts.
-        evidence = sections["Evidence and update"]
-        robustness = sections["Robustness"]
         sentinel_slots = (
             (evidence, "Prior odds:"),
             (evidence, "Posterior odds:"),
@@ -1018,9 +1062,7 @@ def _check_decide_arithmetic(  # noqa: PLR0912, PLR0915 -- one gate pass over fi
                     f"a {verdict} verdict requires '- {label}' to read exactly "
                     f"'none needed', with no annotation; found {value!r}"
                 )
-        return failures
-    evidence = sections["Evidence and update"]
-    robustness = sections["Robustness"]
+        return failures + evidence_failures
     frame = sections["Decision frame"]
 
     prior_value = (field(evidence, "Prior odds:") or "").strip()
@@ -1041,53 +1083,24 @@ def _check_decide_arithmetic(  # noqa: PLR0912, PLR0915 -- one gate pass over fi
         if prior is None or prior[0] <= 0:
             failures.append("Prior odds must parse as a positive number or ordered range")
 
+    failures.extend(evidence_failures)
     lr_product: tuple[float, float] | None = (1.0, 1.0)
     lr_exact: Interval | None = (Fraction(1), Fraction(1))
     lr_ranged = False  # some supported row states its ratio as a range
-    supported_rows = 0
-    data = _data_rows(_table_rows(evidence))
-    if not data:
-        failures.append("Evidence table must have at least one data row")
-        lr_product = None
-    for row in data:
-        if len(row) != _EVIDENCE_ROW_CELLS:
-            failures.append(f"Evidence row has {len(row)} cells; the template requires exactly 4")
+    for ratio in ratios:
+        if ratio is None:
             lr_product = None
-            continue
-        if row[1].strip() == NO_LR or row[2].strip() == NO_LR:
-            if not (row[1].strip() == NO_LR and row[2].strip() == NO_LR):
-                failures.append(
-                    f"Evidence row {row[0]!r}: {NO_LR!r} must fill both the LR and the "
-                    "provenance cell together"
-                )
-            if not row[3].strip():
-                failures.append(
-                    f"Evidence row {row[0]!r}: an unquantified item needs its reason in the "
-                    "source cell"
-                )
-            continue
-        supported_rows += 1
-        lr = parse_range(row[1])
-        if lr is None or lr[0] <= 0:
-            failures.append(f"Evidence LR {row[1]!r} must parse as a positive ratio or range")
-            lr_product = None
-        elif lr_product is not None:
-            lr_product = (lr_product[0] * lr[0], lr_product[1] * lr[1])
-            exact = parse_exact(row[1])
-            if exact is not None and lr_exact is not None:
-                lr_exact = (lr_exact[0] * exact[0], lr_exact[1] * exact[1])
-                lr_ranged = lr_ranged or not _is_point(exact)
-        if row[2] not in PROVENANCE:
-            failures.append(f"Evidence provenance cell {row[2]!r} is not a provenance class")
-        if row[2] in ("externally-sourced", "estimated-from-data-in-hand") and not row[3]:
-            failures.append(
-                f"Evidence row {row[0]!r} has provenance {row[2]!r} but an empty source, "
-                "reference class, conditioning cell"
-            )
+            break
+        value, lr = ratio
+        lr_product = (lr_product[0] * lr[0], lr_product[1] * lr[1])
+        exact = parse_exact(value)
+        if exact is not None:
+            lr_exact = (lr_exact[0] * exact[0], lr_exact[1] * exact[1])
+            lr_ranged = lr_ranged or not _is_point(exact)
 
-    if data and supported_rows == 0 and lr_product is not None:
+    if not ratios:
         lr_product = None
-        if verdict == "robust":
+        if data and verdict == "robust":
             failures.append(
                 "no supported likelihood ratio remains, so no quantitative update is supported "
                 "and hypothetical inputs alone cannot reach robust (SKILL.md § Numeric Policy)"
