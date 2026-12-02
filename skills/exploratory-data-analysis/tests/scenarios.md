@@ -3,6 +3,7 @@
 Behavioral test scenarios for this skill, following the repo's baseline/with-skill methodology: run each behavior scenario with a fresh subagent that does NOT have the skill loaded (baseline), then with the skill loaded (treatment), and compare against the assertions.
 **Status: behavior scenarios below are authored only — no behavior arm has run, and nothing below is a result.**
 The shipped description's measured gain and cost arms are `tests/runs/artifacts/2026-08-15-widening/BvC-gates.md`, governed by that wave's own preregistration, not by this file. `[measured: skill=exploratory-data-analysis state=current evidence=eda-widening-2026-08-15-bvc-c3]`
+Correction to that file's line-22 per-speech-act denominator (n=30 per act per arm, not n=60; the rates stand): `tests/runs/artifacts/2026-08-15-widening/BvC-gates-correction-2026-12-01.md` (2026-12-01, issue #80).
 Its measured seam arms are `tests/runs/artifacts/2026-08-15-widening/seam-gate4.md`, under the same preregistration. `[measured: skill=exploratory-data-analysis state=current evidence=eda-widening-2026-08-15-seam]`
 The 2026-08-11 trigger arms (`tests/runs/2026-08-11-t13-trigger.md`, `tests/runs/2026-08-11-t14-trigger.md`) measured the pre-C3 description under their own preregistration, also not governed by this file. `[measured: skill=exploratory-data-analysis state=historical evidence=eda-trigger-2026-08-11]`
 The E1 fixture exists and is validated (`skills/hypothesis-driven-analysis/tests/fixtures/s5b-seam/`); every other fixture named here is still to be generated.

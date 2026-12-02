@@ -125,7 +125,7 @@ The S1, S9, S11, S12, S15, and S21 rows also carry the binding-rules hoist wave 
 
 ### exploratory-data-analysis
 
-The description's trigger surface was measured with query pools under their own preregistrations (`tests/eval/`; `skills/exploratory-data-analysis/tests/runs/artifacts/2026-08-15-widening/BvC-gates.md`; the lift is recorded in `skills/exploratory-data-analysis/decisions/005-generic-speech-acts-claimed.md`), not through cells T1–T12.
+The description's trigger surface was measured with query pools under their own preregistrations (`tests/eval/`; `skills/exploratory-data-analysis/tests/runs/artifacts/2026-08-15-widening/BvC-gates.md`, whose per-speech-act denominator is corrected in `skills/exploratory-data-analysis/tests/runs/artifacts/2026-08-15-widening/BvC-gates-correction-2026-12-01.md`; the lift is recorded in `skills/exploratory-data-analysis/decisions/005-generic-speech-acts-claimed.md`), not through cells T1–T12.
 
 | ID | Ran | Wording | Ships? | Result | Records |
 | --- | --- | --- | --- | --- | --- |
