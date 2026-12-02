@@ -348,7 +348,7 @@ def host_command(args: argparse.Namespace, base: Path, root: Path, prompt: str):
 
 def read_events(path: Path) -> list[dict]:
     events = []
-    for line in path.read_text(encoding="utf-8").splitlines():
+    for line in path.read_text(encoding="utf-8").split("\n"):
         with contextlib.suppress(json.JSONDecodeError):
             events.append(json.loads(line))
     return events
@@ -385,7 +385,7 @@ def terminal_success(events: list[dict], host: str) -> bool:
 
 def execution_status(path: Path, host: str, code: int | None) -> str:
     """`completed` only on exit 0, every line parsing, and a terminal success event."""
-    lines = [line for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
+    lines = [line for line in path.read_text(encoding="utf-8").split("\n") if line.strip()]
     events = []
     for line in lines:
         try:

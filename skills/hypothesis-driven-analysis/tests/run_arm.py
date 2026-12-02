@@ -18,9 +18,12 @@ plugin and its hook, out of the arm.
 Bash is not a filesystem sandbox, so after the run every tool call is scanned
 for the repository path, any other `SKILL.md`, and any `tests/` path; a hit is
 recorded as `contaminated` in the manifest, and the preregistration says such
-an arm is void. The `system` init event's tool list is archived as the
-startup inventory, so a no-file-tools arm (`--tools Read,Glob,Grep`) can be
-checked for what it was actually given.
+an arm is void. A transcript line that is not a readable JSON record cannot be
+scanned, so its 1-based number goes to `unparsed_lines` and an entry for it to
+`contaminated`: an unread record voids the arm rather than passing as clean.
+The `system` init event's tool list is archived as the startup inventory, so a
+no-file-tools arm (`--tools Read,Glob,Grep`) can be checked for what it was
+actually given.
 
 Archived per arm under --out: `<name>.prompt.txt`, `<name>.command.json`,
 `<name>.jsonl` (the stream-json transcript), `<name>.stderr`,
@@ -139,6 +142,30 @@ def stage_instruments(ref: str | None, dest: Path) -> Path:
     return target
 
 
+def read_records(jsonl: Path) -> tuple[list[dict], list[int]]:
+    """The transcript's JSON-object records, and the 1-based numbers of the
+    lines that are not one. Records are framed on LF alone: str.splitlines()
+    also breaks on U+2028, U+2029 and U+0085, which JSON carries unescaped
+    inside strings, and would cut such a record into unparseable fragments.
+    A line that is not valid UTF-8, not valid JSON, or not an object is
+    reported rather than skipped, so a caller cannot mistake an unread record
+    for an absent one (#146)."""
+    records: list[dict] = []
+    unparsed: list[int] = []
+    for number, raw in enumerate(jsonl.read_bytes().split(b"\n"), start=1):
+        if not raw.strip(b" \t\r"):
+            continue
+        try:
+            ev = json.loads(raw.decode("utf-8"))
+        except (UnicodeDecodeError, json.JSONDecodeError):
+            ev = None
+        if isinstance(ev, dict):
+            records.append(ev)
+        else:
+            unparsed.append(number)
+    return records, unparsed
+
+
 def scan(jsonl: Path) -> dict:
     model = ""
     session = ""
@@ -148,11 +175,8 @@ def scan(jsonl: Path) -> dict:
     usage: dict = {}
     result_text = None
     ordinal = 0
-    for line in jsonl.read_text(encoding="utf-8").splitlines():
-        try:
-            ev = json.loads(line)
-        except json.JSONDecodeError:
-            continue
+    records, unparsed = read_records(jsonl)
+    for ev in records:
         kind = ev.get("type")
         if kind == "system":
             model = ev.get("model", "") or model
@@ -189,7 +213,21 @@ def scan(jsonl: Path) -> dict:
         "assistant_texts": texts,
         "result_text": result_text,
         "usage": usage,
+        "unparsed_lines": unparsed,
     }
+
+
+def scan_hits(info: dict, staged_skill: Path | None) -> list[str]:
+    """The arm's `contaminated` list: path hits from the tool calls that were
+    read, plus one entry per transcript line that could not be read, since
+    its tool calls went unscanned. A non-empty list voids the arm, so an
+    unreadable record fails closed rather than passing as clean."""
+    hits = contamination(info["tool_uses"], staged_skill)
+    hits += [
+        f"transcript line {n}: unreadable record, tool calls unscanned"
+        for n in info["unparsed_lines"]
+    ]
+    return hits
 
 
 PATH_FIELDS = ("file_path", "path", "command", "pattern", "notebook_path")
@@ -217,19 +255,28 @@ def contamination(tool_uses: list[dict], staged_skill: Path | None) -> list[str]
 
 
 def rescan(base: Path) -> int:
-    """Recompute `contaminated` for an archived arm from its transcript and
-    manifest, recording the previous value so the change is visible."""
+    """Recompute `contaminated` and `unparsed_lines` for an archived arm from
+    its transcript and manifest, recording the previous `contaminated` so the
+    change is visible. The archived `tool_uses` inventory is left as it was;
+    the rescan entry's `tool_use_count` and any ordinals in its hits refer to
+    the transcript as scanned now, which can find calls the original missed."""
     manifest_path = base.with_suffix(".manifest.json")
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
     info = scan(base.with_suffix(".jsonl"))
     staged_skill = None
     if manifest.get("skill"):
         staged_skill = Path(manifest["staging_root"]) / "skills" / manifest["skill"]
-    hits = contamination(info["tool_uses"], staged_skill)
+    hits = scan_hits(info, staged_skill)
     manifest.setdefault("rescans", []).append(
-        {"at_utc": datetime.now(UTC).isoformat(), "previous": manifest["contaminated"], "now": hits}
+        {
+            "at_utc": datetime.now(UTC).isoformat(),
+            "previous": manifest["contaminated"],
+            "now": hits,
+            "tool_use_count": len(info["tool_uses"]),
+        }
     )
     manifest["contaminated"] = hits
+    manifest["unparsed_lines"] = info["unparsed_lines"]
     manifest_path.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
     print(f"{base.name}: contaminated={hits} (was {manifest['rescans'][-1]['previous']})")
     return 0
@@ -345,7 +392,7 @@ def main() -> int:  # noqa: PLR0915 -- one linear pass: stage, run, archive
         shutil.copytree(scratch, args.out / f"{args.name}.scratch", dirs_exist_ok=True)
 
     info = scan(base.with_suffix(".jsonl"))
-    hits = contamination(info["tool_uses"], staged_skill)
+    hits = scan_hits(info, staged_skill)
     manifest = {
         "name": args.name,
         "started_utc": started,
@@ -378,6 +425,7 @@ def main() -> int:  # noqa: PLR0915 -- one linear pass: stage, run, archive
             str(p.relative_to(scratch)): sha256_bytes(p.read_bytes()) for p in written
         },
         "contaminated": hits,
+        "unparsed_lines": info["unparsed_lines"],
         "tool_uses": [
             {k: v for k, v in tu.items() if k != "input_json"} for tu in info["tool_uses"]
         ],

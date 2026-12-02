@@ -212,7 +212,7 @@ def read_events(jsonl_path: Path) -> tuple[list[dict], int]:
     """Read JSON-object events from a JSONL file, counting parse failures."""
     events: list[dict] = []
     parse_failures = 0
-    for line in jsonl_path.read_text(encoding="utf-8").splitlines():
+    for line in jsonl_path.read_text(encoding="utf-8").split("\n"):
         stripped = line.strip()
         if not stripped:
             continue

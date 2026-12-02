@@ -41,7 +41,7 @@ EXIT_UNAVAILABLE = 2
 def arm_state(arm_dir: Path, arm: str) -> dict[str, Any]:
     """What a scorer reads: the prompt, the final answer, and every file the arm wrote."""
     final = ""
-    for line in (arm_dir / f"{arm}.jsonl").read_text().splitlines():
+    for line in (arm_dir / f"{arm}.jsonl").read_text(encoding="utf-8").split("\n"):
         if not line.strip():
             continue
         event = json.loads(line)
