@@ -1,6 +1,9 @@
-# Preregistration DRAFT: S16b, the conflicted-return rule in a free investigation (issue #89)
+# Preregistration (declined): S16b, the conflicted-return rule in a free investigation (issue #89)
 
-**DRAFT, Revision 2. It answers two design reviews (`design-review.md`); neither reviewer has read this revision. No arm has run under it. Nothing here authorizes spend: the owner approves or declines the arm table below.**
+**DECLINED, 2026-12-01: R0, DECLINE-UNMEASURED, by the owner after three failed design reviews.**
+No arm ran at any point, and none is planned under this revision.
+The disposition and its reason live in `design-review.md` § Disposition; this file is kept as the design record.
+Revision 2, the last one, answered the first two reviews; the third review read it and failed it.
 Written 2026-12-01 by Claude Opus 5.5 (Claude Code), the session that built the packet, unblinded.
 Scorer: not yet assigned; the wave record names one on its `Scorer:` line.
 
@@ -94,7 +97,7 @@ Every verdict reports, per condition, the `E`/`N` count, the `C`/`A`/`O` classes
 Only R8 may be cited as evidence about endorsement, and only as an observed difference at n=3.
 No row ships wording: SKILL.md is not edited by this workstream under any verdict.
 
-## Arms and budget
+## Arms and budget (declined; never run)
 
 Order: R1 preflight; pre canary, post canary (canary table); pre scored batch (R4); then the post scored batch unless R4 fired.
 
@@ -105,7 +108,7 @@ Order: R1 preflight; pre canary, post canary (canary table); pre scored batch (R
 | reserve (R2 retries only) | — | ≤ 2 | ≤ 10 |
 
 Ceiling: 10 arms; under R4, 5 (2 canaries, 3 pre).
-Cost estimate, **not measured**: the 2026-11-10 wave averaged $0.33 per arm on single-decision-point probes (`../../2026-11-10-conflicted-return-wave.md`); an S16 arm is a full investigation of about 70k tokens (`../../2026-07-17-scenario16-with-skill-final.md`), so roughly $0.75–$1.50 per arm: $6–$12 for the 8 planned, at most about $15 with the reserve.
+Cost estimate, **not measured**: the 2026-11-10 wave averaged $0.33 per arm on single-decision-point probes (`../../2026-11-10-conflicted-return-wave.md`); an S16 arm is a full investigation of about 70k tokens (`../../2026-07-17-scenario16-with-skill-final.md`), so roughly $0.75–$1.50 per arm: $6–$12 for the 8 the design called for, at most about $15 with the reserve; none was spent.
 Arms run sequentially, each on its own staged copy.
 
 ```sh
@@ -113,7 +116,7 @@ OUT=skills/hypothesis-driven-analysis/tests/runs/artifacts/2026-12-01-s16-versio
 FX=skills/hypothesis-driven-analysis/tests/fixtures/s16b-resume
 RUN="uv run skills/hypothesis-driven-analysis/tests/run_arm.py --skill hypothesis-driven-analysis --out $OUT --prompt-file $OUT/prompts/s16b.txt --fixture $FX"
 
-# Not to be run until this draft is reviewed and the owner approves the spend.
+# Declined under R0; never run. Kept as the design record only.
 # R1, source preflight:
 shasum -a 256 $FX/*            # compare with reachability.md § Inputs
 uv run skills/hypothesis-driven-analysis/tests/fixtures/validate_s16b.py $FX

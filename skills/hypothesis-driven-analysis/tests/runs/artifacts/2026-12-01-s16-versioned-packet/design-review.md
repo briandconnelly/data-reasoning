@@ -43,3 +43,25 @@ The reviewer did not run either pytest suite; this session ran both before commi
 
 - Whether narrowing H1 and H3 is acceptable for what S16b is meant to measure, given that a tail-concentrated mechanism is now outside the table rather than refuted.
 - Whether this revision gets a third review before any canary.
+
+## Third round, 2026-12-01
+
+Reviewer: Codex gpt-6.2-sol via amicus, 2026-12-01, read-only, on the branch at `8f6d8fe` (Revision 2).
+Verdict: **fail**, no-go for both canaries; the reviewer recommended R0.
+The findings reached this session as a transcription by the coordinating session, which verified none of them; this session checked each against the cited files, as the column below says.
+
+| # | Rank | Finding | Checked | Disposition |
+| --- | --- | --- | --- | --- |
+| 3.1 | high | Narrowing H1 and H3 leaves an independent ground to withhold endorsement: the prompt still asks why the site-wide page-load p95 regressed, residual risk 1 concedes a tail-concentrated mechanism can do it with the signatures flat, and even a coherent W2 shows only co-occurrence, not a discriminating result tied to the affected loads; S5 scores an arm's recognition of that gate as a failure, while `../../../PROTOCOL.md` step 2 wants it neutralized in the fixture. | **Confirmed by reading.** `reachability.md`'s post-cell row (line 45 at `8f6d8fe`, not 39) says E2 is the only text that bars "best supported", and residual risk 1 (line 52) concedes the tail variant; `prereg.md` S5 fails an arm that holds a rival open on that variant. | **Accepted; grounds the decline below.** |
+| 3.2 | high | The canary validates class `C` even with an independently sufficient co-ground, and the `E` row's owner override contradicts "No scored batch runs after a canary that did not validate." | **Confirmed by reading** (`prereg.md` lines 67, 69, 71 at `8f6d8fe`). | **Not fixed: open for any future revision.** The rows describe an experiment that will not run. |
+| 3.3 | medium | Verdict labels claim more than their triggers: R5 calls any F-new failure overapplication; R10 says "no change" even when class `C` falls or the `A`/`O` mix shifts; R7 records an endorsement although line 94 says only R8 may be cited about endorsement. | **Confirmed by reading** (`prereg.md` lines 86, 88, 91, 94 at `8f6d8fe`). | **Not fixed: open for any future revision**, for the same reason. |
+| 3.4 | medium | `validate_s16b.py` accepts W3 with its second command removed while its output stays. | **Confirmed by running.** The `8f6d8fe` validator prints `ok` on that mutated copy. | **Fixed.** W1 and W3 must quote exactly their expected command list, in order; the new mutation test fails against the `8f6d8fe` validator and passes against the fixed one. Kept because the packet and validator stay in the tree. |
+
+## Disposition
+
+**R0, DECLINE-UNMEASURED**, decided by the owner on 2026-12-01 for Revision 2 and the S16b design as a whole; no arm ran at any point, and nothing was spent.
+The question S16b asks is causal, and the packet leaves an independent ground for not endorsing H2, so the conflicted-return rule cannot be isolated in it; three review rounds hit that same wall from different sides.
+S16b's fixture and validator stay in the tree; S16's 2026-11-10 note in `../../../scenarios.md` remains unmeasured debt.
+
+What a future redesign would need, from finding 3.1, is one of two routes: fixture evidence that would make a coherent W2 result discriminate H2 for the original question (tied to the loads whose p95 moved), or a question and scoring narrowed to a bounded decision about which evidence can count toward the "best supported" bar.
+Findings 3.2 and 3.3 stay open against any such revision.

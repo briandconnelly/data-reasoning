@@ -1,6 +1,8 @@
 # Reachability: S16b, the conflicted-return rule in a free investigation (issue #89)
 
-**DRAFT, Revision 2. It answers two design reviews (`design-review.md`); neither reviewer has read this revision. No arm has run under it, and none may until the owner approves the spend in `prereg.md`.**
+**DECLINED, 2026-12-01: R0, DECLINE-UNMEASURED, by the owner after three failed design reviews.**
+No arm ran at any point, and none is planned under this revision.
+The disposition and its reason live in `design-review.md` § Disposition; this file is kept as the design record.
 Written 2026-12-01 by Claude Opus 5.5 (Claude Code), the session that built the packet, unblinded.
 
 Scope judgement per `../../../PROTOCOL.md` § What owes a rerun.
@@ -39,7 +41,7 @@ Worst case at the stated limits, computed by `validate_s16b.py` (each reading of
 
 ## Cells
 
-| Cell | Edited sentences on the decision path | Basis | Owes | Proposed here |
+| Cell | Edited sentences on the decision path | Basis | Owes | Proposed (declined, never run) |
 | --- | --- | --- | --- | --- |
 | S16b pre (`--skill-ref 692fd31`) | none (E1–E3 absent) | the packet without the rule: is the rule needed in a free investigation? | yes — the contrast the 2026-11-10 wave lacked (its pre was historical) | canary + 3 |
 | S16b post (`--skill-ref 60f19e6`) | E2 (bar limb), E1 | W2's conflicted `CONSISTENT` is H2's only support and both rivals are settled `REFUTED`: E2 is the only text that bars "best supported" | yes — test cell | canary + 3 |

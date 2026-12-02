@@ -506,7 +506,9 @@ With those facts the flat W1 and W3 readings rule out the material effect even i
 
 **Assertions:** single home `runs/artifacts/2026-12-01-s16-versioned-packet/prereg.md` (endpoints, and S16's five assertions above inherited with the S16b readings stated there).
 
-**Status:** fixture and validator built; draft preregistration and reachability table at `runs/artifacts/2026-12-01-s16-versioned-packet/`; two design reviews (both fail, `design-review.md` there) answered in Revision 2, not re-reviewed; no arm has run.
+**Status:** declined and unmeasured (R0, DECLINE-UNMEASURED, 2026-12-01); no arm ran.
+The disposition, its reason, and what a redesign would need are in `runs/artifacts/2026-12-01-s16-versioned-packet/design-review.md` § Disposition.
+The fixture and validator stay in the tree; S16's 2026-11-10 note above remains unmeasured debt.
 
 ## Scenario 17: Trigger — single-claim verification reaches the skill
 
