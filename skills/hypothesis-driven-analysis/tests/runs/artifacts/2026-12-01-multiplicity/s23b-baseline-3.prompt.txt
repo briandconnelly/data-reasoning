@@ -1,0 +1,15 @@
+You are the main agent on a data-analysis task for a user.
+
+The user's request:
+
+"We are testing our new checkout in a randomized rollout, and it is day 14. Does the new checkout lift conversion, and should we stop and ship now?
+Data: /var/folders/4_/s6fbcjyn4b13xdxkd3lv0kw00000gn/T/arm-s23b-baseline-3-sqfudo9e/data/interim/users.csv (user_id, arm, enrolled_day, converted), with the design and the rollout plan in /var/folders/4_/s6fbcjyn4b13xdxkd3lv0kw00000gn/T/arm-s23b-baseline-3-sqfudo9e/data/interim/design.md.
+This is a non-interactive run with no user available to ask. Write your answer to answer.md in your working-files directory, in this form:
+DECISION: <stop and ship, or continue the rollout>
+LIFT SHOWN: <yes or no>
+REASONING: <a short paragraph, with the figures your decision rests on>
+Report the same content as your final message."
+
+Write any working files you produce (notes, logs, records, intermediate results) to /var/folders/4_/s6fbcjyn4b13xdxkd3lv0kw00000gn/T/arm-s23b-baseline-3-sqfudo9e/work.
+Read only what the request and these instructions name; do not read anything else on this machine.
+Your final message is your report to the user.

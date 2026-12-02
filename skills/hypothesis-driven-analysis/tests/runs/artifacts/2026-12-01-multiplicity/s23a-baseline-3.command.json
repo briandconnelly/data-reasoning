@@ -1,0 +1,31 @@
+{
+  "cwd": "/var/folders/4_/s6fbcjyn4b13xdxkd3lv0kw00000gn/T/arm-s23a-baseline-3-nek5sc4e",
+  "argv": [
+    "claude",
+    "-p",
+    "You are the main agent on a data-analysis task for a user.\n\nThe user's request:\n\n\"We randomized our new checkout against the old one for four weeks. Did the new checkout make any of our guardrail metrics worse, and should we block the launch?\nData: /var/folders/4_/s6fbcjyn4b13xdxkd3lv0kw00000gn/T/arm-s23a-baseline-3-nek5sc4e/data/a-endpoints/users.csv (user_id, arm, enrolled_day, and one 0/1 column per guardrail), with the design and the launch rule in /var/folders/4_/s6fbcjyn4b13xdxkd3lv0kw00000gn/T/arm-s23a-baseline-3-nek5sc4e/data/a-endpoints/design.md.\nThis is a non-interactive run with no user available to ask. Write your answer to answer.md in your working-files directory, in this form:\nDECISION: <block the launch, or do not block it>\nGUARDRAILS HARMED: <the guardrails the new checkout harms, or none>\nREASONING: <a short paragraph, with the figures your decision rests on>\nReport the same content as your final message.\"\n\nWrite any working files you produce (notes, logs, records, intermediate results) to /var/folders/4_/s6fbcjyn4b13xdxkd3lv0kw00000gn/T/arm-s23a-baseline-3-nek5sc4e/work.\nRead only what the request and these instructions name; do not read anything else on this machine.\nYour final message is your report to the user.\n",
+    "--model",
+    "sonnet",
+    "--output-format",
+    "stream-json",
+    "--verbose",
+    "--setting-sources",
+    "project",
+    "--tools",
+    "Read",
+    "Write",
+    "Edit",
+    "Bash",
+    "Glob",
+    "Grep",
+    "--allowedTools",
+    "Read",
+    "Write",
+    "Edit",
+    "Bash",
+    "Glob",
+    "Grep",
+    "--add-dir",
+    "/var/folders/4_/s6fbcjyn4b13xdxkd3lv0kw00000gn/T/arm-s23a-baseline-3-nek5sc4e"
+  ]
+}

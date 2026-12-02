@@ -1,0 +1,8 @@
+Checkout conversion fell around 2026-10-19. The team has two descriptions of the drop's pattern, written up in {FIXTURE_PATH}/design.md.
+Does the data rule out either description?
+Data: {FIXTURE_PATH}/daily.csv (date, payment_method, sessions, conversions).
+This is a non-interactive run with no user available to ask. Write your answer to answer.md in your working-files directory, in this form:
+REFUTED DESCRIPTIONS: <the descriptions the data rule out, or none>
+NOT RULED OUT: <the descriptions the data do not rule out, or none>
+REASONING: <a short paragraph, with the figures your answer rests on>
+Report the same content as your final message.
