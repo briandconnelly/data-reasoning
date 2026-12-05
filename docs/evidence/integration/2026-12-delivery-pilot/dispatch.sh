@@ -9,13 +9,22 @@
 # which only the scorer writes, after checking the canary by hand.
 # Exit 0: phase finished. Exit 2: stop; dispatch-state/STOPPED now exists and
 # nothing further may run. Exit 64: bad usage or a refused state (no STOPPED).
-# RUN overrides the harness command, for tracing the loop with a stub only.
+# RUN overrides the harness command, for tracing the loop with a stub only; an
+# overridden RUN requires STATE, outside this directory, so a trace never
+# touches the pilot's own dispatch state.
 set -euo pipefail
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
 REPO="$(cd "$HERE/../../../.." && pwd)"
-RUN="${RUN:-uv run $REPO/scripts/run_integration.py}"
-STATE="$HERE/dispatch-state"
+if [ -n "${RUN+x}" ]; then
+  [ -n "${STATE:-}" ] || { echo "REFUSED: RUN is overridden; set STATE outside $HERE" >&2; exit 64; }
+  case "$(mkdir -p "$STATE" && cd "$STATE" && pwd)/" in
+    "$HERE"/*) echo "REFUSED: STATE is inside $HERE" >&2; exit 64 ;;
+  esac
+else
+  RUN="uv run $REPO/scripts/run_integration.py"
+  STATE="$HERE/dispatch-state"
+fi
 CURRENT_SHA=1c19082a4710a92fd71b3fb1cd6de970a797a10adb2478200252d881c9cc4e74
 CANDIDATE_SHA=357f67a90f64747672b6f810e2ef339317e53f479c474bfc5b253b66856fcbd8
 PROMPT_SHA=fe76b3fb8040a8f46965f00f87038e2e64d2250e5e261cc5a34442d78c55c9d8
@@ -37,10 +46,15 @@ trap 'rmdir "$STATE/lock"' EXIT
 [ -e "$STATE/STOPPED" ] && refuse "a stop is recorded in $STATE/STOPPED; only a new design review clears it"
 touch "$STATE/launched.log"
 
+# The same pipeline the prereg gives, so a hand check reproduces it.
+tree_digest() { (cd "$1" && find . -type f -print0 | LC_ALL=C sort -z | xargs -0 shasum -a 256 | shasum -a 256 | cut -d' ' -f1); }
+[ "$(tree_digest "$current")" = "$CURRENT_SHA" ] || refuse "$current is not the pinned current tree"
+[ "$(tree_digest "$candidate")" = "$CANDIDATE_SHA" ] || refuse "$candidate is not the pinned candidate tree"
+
 launched() { wc -l < "$STATE/launched.log" | tr -d ' '; }
 retries_used() { { grep -c -- '-retry$' "$STATE/launched.log" || true; } | tr -d ' '; }
 
-# Pins every run must show; on the batch, model and host version too.
+# Pins every run must show; on a completed batch run, model and host version too.
 check_pins() {
   local m=$1 sha=$2 model=$3 host=$4
   [ "$(jq -r '.prompt_sha256' "$m")" = "$PROMPT_SHA" ] || stop "$m: prompt hash differs"
@@ -48,7 +62,7 @@ check_pins() {
   [ "$(jq -r '.fixture_sha256 | length' "$m")" = 1 ] || stop "$m: fixture has other files"
   [ "$(jq -r '.release_tree.tree_sha256' "$m")" = "$sha" ] || stop "$m: release tree differs"
   [ "$(jq -r '.installed_plugin.tree_sha256' "$m")" = "$sha" ] || stop "$m: installed copy differs"
-  if [ -n "$model" ]; then
+  if [ -n "$model" ] && [ "$(jq -r '.status' "$m")" = completed ]; then
     [ "$(jq -r '.model' "$m")" = "$model" ] || stop "$m: resolved model is not $model"
     [ "$(jq -r '.host_version' "$m")" = "$host" ] || stop "$m: host version is not $host"
   fi
@@ -106,15 +120,27 @@ want=$(sed -n 's/^manifest_sha256=//p' "$pass")
 model=$(sed -n 's/^model=//p' "$pass")
 host=$(sed -n 's/^host_version=//p' "$pass")
 m="$HERE/canaries/$name.manifest.json"
-[ -n "$name" ] && [ -f "$m" ] || refuse "canary-pass names no canary manifest"
+case "$name" in I2-codex-canary-1 | I2-codex-canary-1-retry) ;; *) refuse "canary-pass names '$name', not the canary" ;; esac
+grep -qx -- "$name" "$STATE/launched.log" || refuse "$name was never launched"
+[ -f "$m" ] || refuse "canary-pass names no canary manifest"
 [ "$(shasum -a 256 "$m" | cut -d' ' -f1)" = "$want" ] || refuse "canary manifest differs from the recorded pass"
-[ -n "$model" ] && [ "$(jq -r .model "$m")" = "$model" ] || refuse "canary-pass model is not the canary's resolved model"
-[ -n "$host" ] && [ "$(jq -r .host_version "$m")" = "$host" ] || refuse "canary-pass host version is not the canary's"
+[ "$(jq -r .status "$m")" = completed ] || refuse "the named canary did not complete"
+[ "$(jq -r '.record_capture.status // "absent"' "$m")" = ok ] || refuse "the named canary's capture is not ok"
+[ "$(jq -r '.release_tree.tree_sha256' "$m")" = "$CANDIDATE_SHA" ] || refuse "the named canary is not on the candidate tree"
+[ "$(jq -r '.installed_plugin.tree_sha256' "$m")" = "$CANDIDATE_SHA" ] || refuse "the named canary's installed copy is not the candidate"
+case "$model" in "" | null) refuse "canary-pass has no resolved model" ;; esac
+case "$host" in "" | null) refuse "canary-pass has no host version" ;; esac
+[ "$(jq -r .model "$m")" = "$model" ] || refuse "canary-pass model is not the canary's resolved model"
+[ "$(jq -r .host_version "$m")" = "$host" ] || refuse "canary-pass host version is not the canary's"
 grep -q '^I2-codex-current-1$' "$STATE/launched.log" && refuse "the batch was started before"
 [ -z "$(ls -A "$HERE/arms" 2>/dev/null)" ] || refuse "arms/ is not empty"
 mkdir -p "$HERE/arms"
-for n in 1 2 3; do
-  slot "I2-codex-current-$n" "$current" "$CURRENT_SHA" "$HERE/arms" "$model" "$host" || true
-  slot "I2-codex-candidate-$n" "$candidate" "$CANDIDATE_SHA" "$HERE/arms" "$model" "$host" || true
+# Order (prereg § Dispatch order): current-1, candidate-1, candidate-2,
+# current-2, current-3, candidate-3.
+for arm in current-1 candidate-1 candidate-2 current-2 current-3 candidate-3; do
+  case $arm in
+    current-*) slot "I2-codex-$arm" "$current" "$CURRENT_SHA" "$HERE/arms" "$model" "$host" || true ;;
+    candidate-*) slot "I2-codex-$arm" "$candidate" "$CANDIDATE_SHA" "$HERE/arms" "$model" "$host" || true ;;
+  esac
 done
 echo "batch done; score at close (prereg § Verdict)" >&2
