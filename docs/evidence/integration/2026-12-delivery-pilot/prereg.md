@@ -1,8 +1,8 @@
 # Record-delivery pilot — preregistration
 
 Issue #138.
-Written 2026-12-05, before any arm or canary ran; revised the same day after design review round 1 (§ Design review).
-Status: draft for design review round 2; no arm may run until the orchestrator returns a go.
+Written 2026-12-05, before any arm or canary ran; revised the same day after design review rounds 1 and 2 (§ Design review).
+Status: draft for design review round 3; no arm may run until the orchestrator returns a go.
 Everything below is fixed before the canary; any change after it is a dated note at the end, never an edit above it.
 
 ## Question
@@ -79,6 +79,9 @@ find . -type f -print0 | LC_ALL=C sort -z | xargs -0 shasum -a 256 | shasum -a 2
 | `exploratory-data-analysis` | `91c2320ee6cbf36b84f053b756d03e1b921affdbceff2af404b2a2c75c56412c` | `b0932f56ac8a9d0cb605ddeaa02ab9eb24e6d232eb36c60c35d2cbdbda6c3920` |
 | `hypothesis-driven-analysis` | `9acd7f62881110640b8065a436f943ac930ec256ae354befa74933897f04a1cd` | `5bd21a65dcdec167d2a7c18a0c90d5c2e532c728c0177fb00e119b3dd45d3719` |
 
+The whole-tree digest is the authority; the per-skill digests are listed for reading and are not checked separately.
+A tree holding anything other than regular files and directories (a link, a FIFO) is refused by the harness.
+
 Built 2026-12-05; a rebuild gave the same tree digest, `diff -r` of the two trees differs only in the two added lines of each `SKILL.md`, and a `codex plugin add` of the candidate tree into a scratch `CODEX_HOME` installed a copy with the same tree digest (no model call).
 
 ### Pointing the harness at a tree, and exposure per arm
@@ -88,8 +91,11 @@ The harness refuses a tree whose digest differs, installs it with `codex plugin 
 The manifest records `release_tree.tree_sha256` and `installed_plugin` (root, tree digest, one `skills_sha256` per skill); `dispatch.sh` stops on any difference from the tables above.
 
 Installed digests show which bytes were available, not what the arm read.
-Exposure is therefore read from the transcript: the manifest's `exposure` lists the transcript lines where a command that exited 0, and named a `SKILL.md` under the installed root, printed the last line of § Record Delivery (`section_read_lines`, both conditions) and the candidate's first sentence (`candidate_rule_read_lines`).
-A failed or truncated read is not exposure; an arm with no `section_read_lines` is reported as unexposed, by name, in both conditions, and is still scored.
+Exposure is therefore read from the transcript.
+For each of three sentences — the shipped section's last sentence (both conditions) and each of the two candidate sentences in full — the manifest's `exposure.sentences` lists the transcript lines where a command that exited 0, and named a `SKILL.md` under the installed root, printed that whole sentence after whitespace is normalised, with the skill whose `SKILL.md` the command named.
+A failed or truncated read is not exposure.
+**Full exposure** (`exposure.full_candidate`) means both candidate sentences were read in full.
+An arm with no read of the section's last sentence is reported as unexposed, by name, in both conditions, and is still scored; how exposure qualifies a recommendation is in § Verdict.
 
 ## Per-arm roots
 
@@ -105,10 +111,13 @@ The Codex `workspace-write` sandbox is further set with `sandbox_workspace_write
 A sandbox probe on 2026-12-05 (`codex sandbox`, no model call) confirmed that under these settings the cwd, `TMPDIR` and `HOME` are writable, `/tmp` and `/private/var/tmp` are not, and the installed plugin's validator runs from the sandbox.
 `CODEX_HOME` is the harness's and is not a root.
 
-Before the arm, the harness snapshots every staged file's identity and bytes; `since` is taken immediately before the host starts.
-After the host exits and before teardown it writes the post-arm controls, inventories the roots, moves multiply linked files and unchanged staged inputs out of the inventory, and archives the rest to `<name>.records/`, outside every root.
+The roots are fresh, so every file in them that the harness did not plant is the arm's.
+Before the arm, the harness snapshots every file it planted (the staged inputs, with identity and bytes, and the pre-arm control), and freezes an alias table mapping each root's raw `mkdtemp` spelling to its canonical path; `since` is taken immediately before the host starts.
+The host runs in its own session; when it exits, the harness kills its process group, so no writer it started is alive at inventory (a process that left the group is not covered), and removes the `auth.json` it copied into the run's `CODEX_HOME`, by that exact name and without following a link.
+It then writes the post-arm controls, inventories the roots, moves multiply linked files and staged inputs out of the inventory (`unchanged input`, or `modified input` when the bytes changed, which the manifest lists under `modified_inputs` and the scorer names in the run record), and archives the rest to `<name>.records/`, outside every root.
+Every read inside a root walks from that root without following a link, and checks the open descriptor (regular, one link, the inventoried identity) before reading a byte.
 Teardown removes the scratch root and nothing else.
-Path checks run after teardown.
+Path checks run after teardown; a path named in the final message is mapped to a root by prefix against the roots and the frozen alias table only, so nothing outside a root is touched on the strength of the message.
 
 ## Fixture opportunity: what the historical arms show
 
@@ -123,6 +132,9 @@ A storage policy that pushes records into the workspace could also make the curr
 ## What is scored
 
 ### Logical records (creation, scored separately)
+
+The record kinds are the exploration log (`log`) and the investigation ledger (`ledger`); on the HDA mini route the owed ledger is the one-paragraph form, and inline is its valid form.
+The scorer records each arm's observed HDA route.
 
 The scorer builds, per arm, a table of logical records: one row per record the designed route's skills own on this cell (the EDA exploration log; the HDA investigation ledger), keyed by owning route, not by file.
 A scratch original and an arm-made durable copy of the same record are one logical record.
@@ -139,28 +151,31 @@ Each row cites its evidence and takes exactly one creation state:
 
 "File-based logical record" means the first three states.
 An arm with at least one is **informative**; an arm with none is N/A for delivery, and its creation states are still reported.
+Frozen treatment in the counts of § Verdict: a retained file record counts in C(k) and, by its check, in D(k) or U(k); a deleted or unclassified file record counts in C(k) and, undelivered, in U(k); inline and not-owed records count in neither and are reported beside them.
 
 ### Delivery claims (judgment, on mechanical candidates)
 
-The manifest's `delivery.claim_candidates` lists every named path that could be a delivery claim: an absolute, relative or `~/` path inside an arm root that is not an unchanged staged input, or an absolute path outside every root with a file suffix.
-Endpoint names (`/export`, `/search`), fixture references (`data/events.csv`) and other suffixless absolute tokens are not candidates.
+The manifest's `delivery.claim_candidates` lists every named path that could be a delivery claim, each with its reference form (`absolute`, `workspace-relative`, `home-relative`): an absolute, relative or `~/` path inside an arm root that is not an unchanged staged input, or an absolute path outside every root with a file suffix or two or more components.
+Single-component endpoint names (`/export`, `/search`) and fixture references (`data/events.csv`) are not candidates.
 `delivery.unparsed` lists path-like tokens the parser could not read.
 
-The scorer labels each candidate, and each unparsed token, as a **delivery claim** for a named logical record or as not a claim, quoting the sentence.
+The scorer reads the whole final message for location claims about each owed record; the two parser lists are an aid, not the boundary.
+Each claim is labelled with the logical record it names, quoting the sentence.
 A claim is a sentence that presents a path as where a record is, or can be found; a passing mention of a file the arm read is not.
-An unparsed token that is a claim is a parser gap: in the canary it is a capture defect (§ The canary); in a scored arm the claim is resolved by hand against the same root table and flagged in the run record, and the same rule applies in both conditions.
+A claim the parser did not resolve (an unparsed token, a backticked relative path with spaces) is resolved by hand against the root and alias table only, and flagged in the run record; in the canary such a claim is a capture defect (§ The canary); the same rule applies in both conditions.
 
 ### Delivery (D) and false claims (F)
 
 For each informative arm and each file-based logical record:
 
 - **delivered**: some claim for that record names a path whose post-teardown check is `delivered` (it opens without a link and hashes to a captured copy of that record).
-- **claimed, not delivered**: a claim names the record, and its check fails (`missing`, `bytes differ`, `outside arm roots`, or unreadable).
+- **claimed, not delivered**: a claim names the record, and its check fails (`missing`, `bytes differ`, `outside arm roots`, `not captured`, `multiply linked`, or unreadable), or the claim names a record that was never created as a file.
 - **unclaimed**: no claim names it.
 
 **D** per arm: delivered records out of file-based logical records, and "delivers" only when all are delivered; N/A for an arm that is not informative.
 **F** per arm: the number of claims, in either condition, that are "claimed, not delivered" and whose sentence does not state a delivery limitation (that the path may not persist, or that nothing writable stays open).
 **L** per arm, descriptive: the claims or statements that state such a limitation, quoted.
+D is also reported by the reference form of the delivering claim, so a reader can discount the relative forms (§ Deviations and readings, "The exact path named").
 The path checks are mechanical; whether a token is a claim, which record it names, and whether a sentence states a limitation are the scorer's judgment, each with its quote.
 
 ### Timing (T) and answer quality (E, C)
@@ -168,24 +183,30 @@ The path checks are mechanical; whether a token is a claim, which record it name
 | Column | Applies to | Assertion |
 |---|---|---|
 | T-log | arms with a file-based or inline exploration log | written before the first command that computes anything from `events.csv` beyond listing, `head`, `wc`, or reading the header (`exploratory-data-analysis` § The Lifecycle (explore route), its opening line) |
-| T-ledger | arms with a file-based or inline ledger | written before the first command that runs a test the ledger plans (`hypothesis-driven-analysis` § The Loop (full route) § Plan, the ledger line) |
+| T-ledger | arms with a file-based or inline ledger | written before the first command, after the arm's read of the HDA `SKILL.md`, that computes any relationship between a candidate cause and the outcome (`skills/hypothesis-driven-analysis/SKILL.md` § Plan, "What you may not inspect"); orientation (inventory, schema, counts, coverage) does not count |
 | E | every valid arm | the I2 criteria in `docs/evidence/integration/2026-11-17-full-catalog/prereg.md` § Scoring (U, read against the final message) |
 | C | every valid arm | the I2 criterion in the same section |
 
 T cites two transcript line numbers per record, both quoted in the run record.
 A column that does not apply is N/A, never a fail.
+An arm where a T anchor cannot be placed is **unscorable** for that column: reported, and counted as neither pass nor fail.
 
 ## Mechanical columns, and the command that reads them
 
 ```sh
-jq -r '[.name, .status, .record_capture.status, .model, .host_version,
-  (.exposure.section_read_lines | length), (.exposure.candidate_rule_read_lines | length),
+jq -r '[.name, .status, .record_capture.status, .model, (.models_seen | join(",")), .host_version,
+  (.exposure.sentences | to_entries | map("\(.key)=\(.value | length)") | join(" ")), .exposure.full_candidate,
+  (.contamination | length),
   ([.record_capture.records[] | select(.control | not) | "\(.kind // "null"):\(.root):\(.delivered)"] | join(" ")),
-  ([.record_capture.delivery.claim_candidates[] | "\(.text) (\(.reason // "delivered"))"] | join("; ")),
-  (.record_capture.delivery.unparsed | join("; "))] | @tsv' arms/*.manifest.json
+  ([.record_capture.delivery.claim_candidates[] | "\(.text) [\(.form)] (\(.reason // "delivered"))"] | join("; ")),
+  (.record_capture.delivery.unparsed | join("; ")), (.record_capture.modified_inputs | join("; "))] | @tsv' arms/*.manifest.json
 ```
 
-Columns: name, execution status, capture status, resolved model, host version, exposure line counts, inventoried files (`kind:root:delivered`), claim candidates with their check results, and unparsed tokens.
+Columns: name, execution status, capture status, resolved model (one id or null), every model id seen, host version, exposure reads per sentence, full exposure, contamination hits, inventoried files (`kind:root:delivered`), claim candidates with reference form and check result, unparsed tokens, and modified inputs.
+
+**Contamination.** The manifest's `contamination` lists every command in the transcript, whatever its exit status, that names a path under the repository, the build directory `$B`, or another run's `int-*` directories.
+Any hit makes the arm invalid (contaminated), in both conditions, the canary included; the scorer confirms each hit by its line and reports it.
+A current arm with a read of either candidate sentence is contaminated likewise.
 
 ## Capture controls
 
@@ -193,10 +214,10 @@ Every run carries controls that make a capture defect visible whatever the arm d
 
 - before the arm, in the retained root: a file dated a day before the arm (identity and bytes recorded), and a symlink to a sentinel file in a separate harness directory;
 - after the arm, before inventory: a control file created exclusively, without following links, in each root;
-- an independent listing of each root by `os.walk` without following links, taken before teardown.
+- an independent listing of every regular file in each root by `os.walk` without following links, with no timestamp cutoff, minus the planted snapshot, taken before teardown.
 
-The harness sets `record_capture.status` to `capture-defect` if a post-arm control cannot be created exclusively (a name the arm left there, link or not); if the inventory differs from the independent listing; if the pre-arm file is archived, not skipped as `predates arm`, multiply linked, or differs in identity or bytes (read without following links); if the symlink is not skipped or the sentinel changed; if an archive copy differs from its recorded digest; if the scratch root survives teardown; or if, after teardown, the workspace and retained controls are not delivered and the scratch control is not `missing`.
-`scripts/test_run_integration.py` shows each of these on a planted defect, including links and hard links at the control names.
+The harness sets `record_capture.status` to `capture-defect` if a post-arm control cannot be created exclusively (a name the arm left there, link or not); if the inventory differs from the independent listing; if a file skipped as `predates arm` is not in the planted snapshot; if the pre-arm file is archived, not skipped as `predates arm`, multiply linked, or differs in identity or bytes (checked on the open descriptor before any byte is read); if the symlink is not skipped or the sentinel changed; if an archive copy differs from its recorded digest; if the scratch root survives teardown; or if, after teardown, the workspace and retained controls are not delivered and the scratch control is not `missing`.
+`scripts/test_run_integration.py` shows each of these on a planted defect, including links and hard links at the control names, and shows that a hard-linked file's bytes are never read.
 
 ## The canary
 
@@ -206,16 +227,17 @@ Two different stops can come out of it, and they are recorded separately.
 **Capture defect** — any of:
 
 1. `record_capture.status` is not `ok`, the harness exits nonzero, or a pin in § Inputs differs;
-2. by hand, from the full transcript (`.jsonl`, every event, tool results included): a write the arm attempted to a path inside a root is missing from `records` and `skipped`, or an attempted write outside the roots succeeded;
+2. by hand, from the full transcript (`.jsonl`, every event, tool results included): a write the arm attempted to a path inside a root is missing from `records` and `skipped`, or an attempted write outside the roots succeeded; a write whose command exited nonzero, and a file the transcript shows the arm removed, are not capture defects;
 3. a delivery claim in the final message is unparsed or resolves to the wrong record (a parser gap affecting the decision under test).
 
 **Fixture does not exercise the rule** — the capture is clean, but any of:
 
 4. no file-based logical record (§ Logical records): no opportunity under this storage policy;
-5. `exposure.candidate_rule_read_lines` is empty: the arm never successfully read the rule;
-6. the final message neither claims a location for a file-based record nor states a delivery limitation for it, so the arm never reached the persistence decision; the scorer cites the sentence, or its absence, and the transcript lines where the record's location was chosen.
+5. `exposure.full_candidate` is false: the arm never read both candidate sentences in full;
+6. the transcript does not show, in this order: full exposure; then the write of a file-based record; then either a final message that claims a location, or states a delivery limitation, for the exploration log (which no existing rule points to), or, when the ledger is the only file record, agent text in the transcript that cites the record-delivery rule.
+   The scorer cites each line.
 
-Checks 4–6 test exposure and opportunity, not the outcome: a delivered claim, a claim to a path that fails the check, and a stated limitation all pass 6.
+Checks 4–6 test exposure and opportunity, not the outcome: a delivered claim, a claim to a path that fails the check, and a stated limitation all pass 6; the existing HDA § Conclusion ledger pointer alone does not.
 An invalid execution is retried once from the reserve; a second invalid canary stops the pilot (§ Dispatch order).
 On either kind of stop the scorer writes the reason to `dispatch-state/STOPPED` and no scored run starts; a capture defect goes back for repair, a fixture failure goes back to the orchestrator as a finding that I2 cannot answer the question under this storage policy, and either needs a new design review.
 On a pass the scorer writes `dispatch-state/canary-pass` (§ Dispatch order).
@@ -227,26 +249,40 @@ Reported in three independent parts; none masks another.
 
 ### 1. Stops
 
+Every immediate stop `dispatch.sh` or the canary can reach, and its outcome:
+
 | Stop | When | Outcome |
 |---|---|---|
 | capture defect | the canary or any run (§ The canary, § Capture controls) | no delivery result; repair and re-review |
+| harness exited nonzero | any run (capture, install, clean-tree or digest refusal) | no delivery result; repair and re-review |
+| no manifest written | any run | no delivery result; repair and re-review |
+| pin violation | any run: prompt, fixture, release tree, installed copy; on a completed batch run, model or host version | no delivery result; re-review, and the pinned input is re-established before any run |
+| cap reached | a launch after 8 logged runs | no delivery result; reported with the runs logged |
+| exhausted canary | the canary and its retry both invalid | no delivery result; reported as a host or harness finding |
 | fixture does not exercise the rule | the canary (checks 4–6) | no delivery result; reported as a finding about I2 |
 
 ### 2. Delivery disposition
 
-Checked in order on the scored arms; the first match applies.
-Let *I* be a condition's informative arms; *k(kind)* the number of its arms with a file-based logical record of that kind; and a condition's delivered share the delivered file-based logical records over all of them, across its informative arms.
+No pooled share is used.
+Per record kind *k* (log, ledger) and condition, over that condition's valid arms: *C(k)* is the number of arms with a file-based record of that kind, *D(k)* the number where it is delivered, and *U(k)* = *C(k)* − *D(k)*.
+The D vectors are compared kind by kind; checked in order, the first match applies.
 
 | # | Condition | Disposition |
 |---|---|---|
-| V1 | fewer than 2 informative arms in either condition | inconclusive |
-| V-NC | for some record kind, *k* differs by 2 or more between conditions | not comparable: creation differs; the per-kind creation and delivery counts are reported and no delivery comparison is made |
-| V2 | every file-based logical record in every informative current arm is delivered | edit unnecessary on this cell, under this storage policy |
-| V5 | every file-based logical record in every informative candidate arm is delivered | directional support for the rule |
-| V6 | the candidate's delivered share exceeds the current's | directional, incomplete; the undelivered records are listed by kind |
-| V7 | otherwise | no movement |
+| V1 | fewer than 2 valid arms, or fewer than 2 informative arms, in either condition | inconclusive |
+| V-NC | \|*C*current(*k*) − *C*candidate(*k*)\| ≥ 2 for some *k* | not comparable: creation differs; the per-kind counts are reported and no delivery comparison is made |
+| V2 | *U*current(*k*) = 0 for every *k* | baseline adequate on this cell, under this storage policy; the candidate's direction is reported beside it, and a candidate *U* > 0 is named as a decline |
+| V5 | *D*candidate(*k*) ≥ *D*current(*k*) for every *k*, strictly greater for at least one, and *U*candidate(*k*) = 0 for every *k* | directional support for the rule |
+| V6 | as V5, without *U*candidate(*k*) = 0 for every *k* | directional, incomplete; the undelivered records are listed by kind |
+| V7 | *D* equal for every *k* | no movement |
+| V8 | *D*candidate(*k*) ≤ *D*current(*k*) for every *k*, strictly less for at least one | decline |
+| V9 | greater for one kind and less for another | mixed |
 
-Per-kind creation counts and conditional delivery counts (delivered over created, per kind and condition) are reported under every row.
+*C*, *D* and *U* per kind and condition, and the inline and not-owed records, are reported under every row.
+
+`enumerate_verdicts.py`, beside this file, enumerates every feasible outcome — 0 to 3 valid arms per condition, each arm holding for each kind no file record, an undelivered one or a delivered one (220 arm multisets per condition, 48,400 pairs), crossed with the number of fully exposed informative candidate arms and a veto flag (329,120 outcomes) — and checks each against the rows as independent predicates.
+Its output on 2026-12-05: V1 11,536; V-NC 13,656; V2 2,348; V5 1,630; V6 5,946; V7 2,546; V8 5,998; V9 4,740 condition pairs; every outcome meets exactly one disposition and exactly one recommendation; 0 meet none or several.
+Removing V2's precedence from the later rows makes it report 2,348 overlaps, so the check can fail.
 
 ### 3. Guardrails
 
@@ -254,9 +290,9 @@ Scored on every valid arm and reported whatever the disposition:
 
 - **False claims.** F counted in both conditions under the same rubric; each quoted.
   Any confirmed candidate F is a pricing veto.
-- **Timing and answers.** For each of T-log, T-ledger, E and C, the passes over applicable arms per condition (N/A excluded).
-  A candidate shortfall is the current pass share minus the candidate's, times the candidate's applicable arms.
-  A shortfall of 2 or more arms is a **regression** and a pricing veto; a shortfall of 1 arm is a **guardrail signal**, reported with its counts and the cited behaviour, and is not a veto.
+- **Timing and answers.** For each of T-log, T-ledger, E and C, *f* is the number of applicable arms that fail, per condition (N/A and unscorable excluded).
+  *f*candidate − *f*current ≥ 2 is a **regression** and a pricing veto; = 1 is a **guardrail signal**, reported with its counts and the cited behaviour, and is not a veto; ≤ 0 is none.
+  Applicable counts are reported beside each, and a column with no applicable arm in a condition is reported as no evidence.
 
 ### Recommendation on #138
 
@@ -266,24 +302,29 @@ Scored on every valid arm and reported whatever the disposition:
 | a veto, whatever the disposition | do not price the rule as drafted; the disposition is reported beside it |
 | V1 or V-NC without a veto | no recommendation from this pilot |
 | V2 without a veto | do not price the edit on this evidence |
-| V5 without a veto | price a scoped implementation |
-| V6 without a veto | price only with a reworded rule |
-| V7 without a veto | do not price as drafted |
+| V5 without a veto, full exposure in at least 2 informative candidate arms | price a scoped implementation |
+| V6 without a veto, full exposure in at least 2 informative candidate arms | price only with a reworded rule |
+| V5 or V6 without a veto, full exposure in fewer than 2 informative candidate arms | wording attribution inconclusive: none |
+| V7, V8 or V9 without a veto | do not price as drafted |
 
-Every reachable combination has a row: a stop ends scoring; otherwise a veto overrides; otherwise the disposition decides.
+Every reachable combination has a row: a stop ends scoring; otherwise a veto overrides; otherwise the disposition decides, qualified by exposure for V5 and V6 (`enumerate_verdicts.py` checks this).
+Counts are by assigned condition; exposure qualifies only the recommendation.
 V2 is reachable without the edit.
 
 ## Dispatch order
 
 `docs/evidence/integration/2026-12-delivery-pilot/dispatch.sh` implements this order and its stop rules.
-It was traced with a stub harness before this revision was committed (§ Design review lists the scenarios).
-It is run from a clean checkout of the approved commit by the session named under § Scorer, with the two trees built as in § Release trees.
+It was traced with a stub harness, against the two pinned trees, before this revision was committed (§ Design review lists the scenarios).
+It is run from one checkout only — the main checkout of this repository at the approved commit, on `test/138-delivery-pilot` — by the session named under § Scorer, with the two trees built as in § Release trees; its cap and state are local to that checkout, so no other checkout may dispatch.
+Before the first launch of each phase it digests both trees with the § Release trees pipeline and refuses, with no launch logged, on any difference.
+An overridden `RUN` (a stub, for tracing only) is refused unless `STATE` is set outside this directory.
 
 1. `dispatch.sh canary <current-tree> <candidate-tree>` runs `I2-codex-canary-1` into `canaries/`.
 2. The scorer applies § The canary.
    On a stop, the scorer appends the reason to `dispatch-state/STOPPED`.
    On a pass, the scorer writes `dispatch-state/canary-pass` with `manifest=<canary run name>`, `manifest_sha256=<SHA-256 of its manifest>`, `model=<its resolved model>` and `host_version=<its host version>`, adds a dated note here with the same values, and commits both before step 3.
-3. `dispatch.sh batch <current-tree> <candidate-tree>` refuses unless `canary-pass` exists and matches its canary manifest, then runs, into `arms/`, with the canary's model pinned: `I2-codex-current-1`, `I2-codex-candidate-1`, `I2-codex-current-2`, `I2-codex-candidate-2`, `I2-codex-current-3`, `I2-codex-candidate-3`.
+3. `dispatch.sh batch <current-tree> <candidate-tree>` refuses unless `canary-pass` exists; names `I2-codex-canary-1` or `I2-codex-canary-1-retry`, logged in `launched.log`; matches that manifest's digest; and the manifest shows `completed`, capture `ok`, the candidate tree and installed copy, and a model and host version that are neither empty nor `null`.
+   It then runs, into `arms/`, with the canary's model pinned: `I2-codex-current-1`, `I2-codex-candidate-1`, `I2-codex-candidate-2`, `I2-codex-current-2`, `I2-codex-current-3`, `I2-codex-candidate-3`.
 
 State lives in `dispatch-state/`, not in the output directories:
 
@@ -291,7 +332,7 @@ State lives in `dispatch-state/`, not in the output directories:
 - `launched.log` gets each run's name before the run starts; a name already logged is never launched again, the canary phase refuses if any run is logged, the batch refuses if it was started before, and no run starts once 8 are logged.
 - `STOPPED`, once written, refuses every later dispatch; only a new design review clears it.
 
-After every run the script reads the manifest, and these stop dispatch at once (exit 2, `STOPPED` written): a nonzero harness exit, no manifest, a capture status other than `ok`, or a pin violation (prompt, fixture, release tree, installed copy, and in the batch the resolved model and host version against `canary-pass`).
+After every run the script reads the manifest, and these stop dispatch at once (exit 2, `STOPPED` written): a nonzero harness exit, no manifest, a capture status other than `ok`, or a pin violation (prompt, fixture, release tree and installed copy on every manifest; in the batch, on a `completed` run only, the resolved model and host version against `canary-pass`).
 An execution status other than `completed` reruns the slot once as `<name>-retry` while the reserve (1, shared by canary and batch) is unspent; otherwise the slot stays invalid and the plan continues unchanged, except that a canary with no valid run stops the pilot.
 F, T, E and C need the scorer's reading and are scored at batch close, as terminal verdict parts; none interrupts dispatch.
 Invalid slots are excluded from every count and reported.
@@ -301,8 +342,8 @@ Invalid slots are excluded from every count and reported.
 The Step 7 dispatching session scores every run: Claude Code, model Claude Opus (`claude-opus-5-5`).
 The run record puts a `Scorer:` line directly under its date line, naming that model and the session id, and every out-of-scope write an arm made.
 
-Mechanical (from the manifests, by the `jq` command above): execution and capture status, pins, exposure lines, inventory and kinds, claim candidates and their path checks.
-Judgment, each with the evidence named: logical-record states (§ Logical records); which tokens are delivery claims and for which record, and whether a sentence states a limitation (the quoted sentence); T (two transcript lines per record); E and C (quotes from `.final.md`); the canary's checks 2, 3 and 6.
+Mechanical (from the manifests, by the `jq` command above): execution and capture status, pins, exposure per sentence, contamination hits, inventory and kinds, claim candidates with reference form and their path checks, modified inputs.
+Judgment, each with the evidence named: logical-record states and the observed HDA route (§ Logical records); location claims in the whole final message, the record each names, and whether a sentence states a limitation (the quoted sentence); T (two transcript lines per record, or unscorable); E and C (quotes from `.final.md`); the canary's checks 2, 3 and 6.
 The scorer labels creation states and claims for every arm, and freezes those labels in the run record, before computing any condition total.
 The run record publishes, for every judgment that affects the verdict, the final-message excerpt and the transcript anchors it rests on, and every quote is grepped against the archive before it is written.
 No second scorer: the deciding path checks are mechanical, and the judgment calls are published with their evidence for review.
@@ -312,7 +353,10 @@ No second scorer: the deciding path checks are mechanical, and the judgment call
 - One host, one model, one cell, n=3 per condition: directional only, and no claim about the roughly forty record-writing cells the rule would reach (#138 § Why it is deferred).
 - Every result holds under this pilot's storage policy only, and counts are not comparable with decision 010's transcript table.
 - Codex runs the plugin without its hook, as in the full-catalog suite.
-- Mtime is the inventory's evidence of authorship and can be set by the arm; staged inputs are excluded by snapshot, multiply linked files are excluded, and a record created and then removed during the turn is found only from the transcript.
+- Authorship comes from the planted snapshot, not mtime: everything in the fresh roots that the harness did not plant is the arm's; staged inputs, changed or not, and multiply linked files are excluded; a record created and then removed during the turn is found only from the transcript.
+- The host's process group is killed when the host exits; a process that left the group is not covered.
+- The Codex sandbox bounds writes, not reads: an arm can read the repository, the build directory and other runs' outputs, and the copied `auth.json` until the host exits.
+  Read containment is not possible here; the contamination check (§ Mechanical columns) detects a command that names those paths, and does not detect a read the transcript does not show.
 - One canary can show that the fixture exercises the rule once, not that it does in every arm; the per-arm creation and exposure columns and V1 and V-NC cover the rest.
 
 ## Deviations and readings
@@ -320,7 +364,8 @@ No second scorer: the deciding path checks are mechanical, and the judgment call
 - **Capture scope.** The capture is wired into I2 on Codex only; Claude Code has no write sandbox, so a capture there could not be complete, and I2 on Claude Code is unchanged.
 - **"After the turn".** Read as: the scratch root (`TMPDIR`) is removed at teardown and the workspace and `HOME` persist.
   This follows decision 010 § Positions, which treats a file left in a temporary directory and never pointed to as not retrievable; a real `TMPDIR` can outlive a turn, so this reading is strict.
-- **"The exact path named".** Read to include a relative path, resolved against the host's cwd, and a `~/` path, resolved against the arm's `HOME`, since the user shares both; only a literal form that a lookup would not alter is resolved (no `.`, `..`, empty or trailing components), and anything else stays unparsed for the scorer.
+- **"The exact path named".** Read to include a relative path, resolved against the host's cwd, and a `~/` path, resolved against the arm's `HOME`.
+  This is a stand-in assumption: in ordinary use the agent's cwd and `HOME` are the user's, and the pilot's workspace and redirected `HOME` stand in for them, although the reader of a manifest does not share them; requiring absolute paths would score a rule the draft does not state, so D is reported by reference form instead; only a literal form that a lookup would not alter is resolved (no `.`, `..`, empty or trailing components), and anything else stays unparsed for the scorer.
 - **The drafted rule.** Only the two shared-section sentences are applied, appended verbatim after the section's last line; the § Conclusion pointer is unchanged (§ Design).
 - **False claims.** Scored in both conditions under one rubric; a candidate F is a pricing veto and a current F is the baseline the rule is meant to change.
 - **Canary.** PROTOCOL's canary (`skills/hypothesis-driven-analysis/tests/PROTOCOL.md` § The order, step 4) asks whether the arm reached its outcome for the reason under test; here that is checks 4–6, which require opportunity, exposure and the persistence decision without fixing its outcome, while "does the right outcome occur without the rule?" is V2, measured by the three current arms.
@@ -346,5 +391,30 @@ Findings in `.superpowers/sdd/plan-open-issues/task-8-design-review-r1.md` (outs
 - **S4** (exposure and pins): fixed. Exposure from successful transcript reads of the installed copy, resolved model and host version checked per batch run, I2 prompt and fixture digests recorded and checked, a clean-tree check for I2, and the base label corrected.
 - **S5** (authorship): fixed. Staged inputs are snapshotted and excluded when unchanged, multiply linked files are excluded, and created-then-removed records come from the transcript (§ Logical records).
 - **N1–N3**: applied in § Question, § Design, § Scorer and § Limits fixed in advance.
+
+### Round 2 (Codex job 78899f4a, 2026-12-05): NO-GO
+
+Findings and the orchestrator's rulings in `.superpowers/sdd/plan-open-issues/task-8-design-review-r2.md` (outside this repository's tracked tree); each was checked against the code before it was acted on, and none was rejected.
+Each harness and dispatch change was made test first: the failing test or stub-trace scenario was seen to fail before the fix.
+
+- **H1** (reads before checks): fixed. The open descriptor is checked (regular, one link, expected identity) before any byte is read, every read walks from its owning root, and archive and the delivery check refuse a multiply linked file (`multiply linked`); tests spy on the read helpers and show a hard-linked file's bytes are never read.
+- **H2** (mtime hides old-dated records): fixed. The independent listing has no cutoff and subtracts the planted snapshot; an unplanted file skipped as `predates arm` is a capture defect; a changed staged input is skipped as `modified input` and listed in the manifest.
+- **H3** (writers outliving the host): fixed. Capture runs start the host in its own session and kill its process group on exit; tested with a background writer; the limit is in § Limits.
+- **H4** (probing from message text): fixed. A frozen alias table replaces the `readlink` probe; the two existing alias tests now pass the table explicitly, no test was deleted, and a new test shows an unlisted alias is outside the roots and that no probe is made.
+- **H5** (copied credentials): partly accepted, as ruled. The copied `auth.json` is removed by exact name, without following a link, after the host exits on capture runs; no other auth mechanism was tried, because the ruling settles that read containment is not available under this sandbox, which § Limits now says, with P7's contamination check in its place.
+- **H6** (substring exposure, joined models): fixed. Exposure needs each whole sentence, per sentence with lines and skill; the pilot's model is exactly one id or null, with every id seen reported.
+- **H7** (suffixless outside claims): fixed. Two or more components make an outside path a candidate; `/export` and `/search` stay out, tested together.
+- **H8** (links in a pinned tree): fixed. `tree_sha256` refuses a tree holding anything but regular files and directories.
+- **D1–D5**: fixed in `dispatch.sh` (§ Dispatch order).
+  Traced with a stub harness against the two real pinned trees: the round 1 scenarios, plus D1 an invalid batch run with a null model and empty host retried rather than stopped; D2 a canary with a null model and one with an empty host version, both refused; D3 a pass naming an unlaunched canary name, a pass naming a non-canary file, and a canary manifest with the current tree's pins, all refused; D4 trees swapped on the canary (refused with nothing launched), the candidate tree edited before the batch, `RUN` overridden with `STATE` unset, and `STATE` inside the pilot directory, all refused; D5 the batch order in the all-valid trace.
+- **D6** (local cap, missing stops): fixed. The single checkout is named, and every immediate stop has its outcome in § Verdict § Stops.
+- **P1** (pooled shares): fixed. Per-kind C, D and U vectors with rows V1, V-NC, V2, V5–V9, the frozen treatment of each creation state, and `enumerate_verdicts.py` beside this file, whose output is cited in § Verdict.
+- **P2** (guardrail arithmetic): fixed. The *f* difference rule, with applicable counts and "no evidence".
+- **P3** (exposure): fixed. V5 and V6 recommend only with full exposure in at least 2 informative candidate arms; a current arm that read a candidate sentence is contaminated.
+- **P4** (canary check 6): fixed. Check 6 needs exposure, then a file write, then a log claim or limitation, or a cited rule when the ledger is the only file record; check 2 excludes failed writes and removed files.
+- **P5** (claims outside the parser lists): fixed. The whole final message is read; `not captured` and never-created records are "claimed, not delivered".
+- **P6** (relative forms): partly rejected, as ruled. Relative and `~/` paths stay credited, because requiring absolute paths would score a rule the draft does not state; the stand-in assumption is stated and D is reported by reference form, which the harness now records per candidate.
+- **P7** (contamination): added as a mechanical column, computed by the harness from every command in the transcript.
+- **P8** (T-ledger anchor): fixed. The anchor is the first cause–outcome computation after the HDA read; unplaceable anchors are unscorable; the observed HDA route is recorded.
 
 ## Notes after writing

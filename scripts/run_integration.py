@@ -1446,7 +1446,8 @@ def pilot_audit(args: argparse.Namespace, env: dict[str, str], base: Path, roots
     """One model id or null, every id seen, and commands that reach outside the arm."""
     model, seen = pilot_model(env.get("CODEX_HOME"))
     own = {p.name for p in roots} | {Path(env.get("CODEX_HOME", "")).name}
-    forbidden = [str(args.release_tree.resolve().parent)] if args.release_tree else []
+    # $B in the prereg: a tree is $B/<ref>/data-reasoning, beside the other condition's.
+    forbidden = [str(args.release_tree.resolve().parent.parent)] if args.release_tree else []
     hits = contamination(base.with_suffix(".jsonl"), own, forbidden)
     return {"model": model, "models_seen": seen, "contamination": hits}
 
