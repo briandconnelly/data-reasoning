@@ -4,3 +4,5 @@ Never change a number, a provenance class, or a sentinel only to clear a finding
 A clean result is structural evidence only, never a claim that the analysis is right.
 When the validator, `python3`, or the ability to run a command is unavailable, report the record as not validated and name the reason; install nothing and claim no clean pass.
 Mini ledgers, estimation records, and collection plans carry no validator signature and owe no run.
+For each record you wrote or updated as a file for this request, the final message names a path the user can open after the turn; a summary in the answer does not replace it.
+When nothing you can write to stays open to the user after the turn, say so as a delivery limitation rather than presenting a path as delivered; the owning route's record and its timing still apply.
