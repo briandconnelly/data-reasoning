@@ -1337,3 +1337,21 @@ def test_main_leaves_other_cells_without_a_capture(monkeypatch, tmp_path):
     assert "record_capture" not in manifest
     assert prefixes == ["int-arm-"]
     assert "TMPDIR" not in seen["env"]
+
+
+def test_capture_resolves_workspace_and_home_relative_mentions(tmp_path):
+    roots, planted = _planted(tmp_path)
+    since = ri.time.time()
+    (roots.workspace / "notes").mkdir()
+    (roots.workspace / "notes" / "log.md").write_text("# Exploration: x\n\n## Frame\n")
+    (roots.retained / "keep.md").write_text("# Investigation: y\n\n## Problem\n")
+    final = "Log in `notes/log.md`, ledger at ~/keep.md, plan in `plan.md`, see `../up.md`."
+
+    capture = ri.run_record_capture(roots, since, final, tmp_path / "r", planted)
+
+    relative = capture["delivery"]["relative"]
+    assert relative["notes/log.md"] == {"delivered": True, "reason": None}
+    assert relative["~/keep.md"] == {"delivered": True, "reason": None}
+    assert relative["plan.md"] == {"delivered": False, "reason": "missing"}
+    assert "../up.md" not in relative
+    assert all(r["delivered"] for r in capture["records"] if r["kind"])

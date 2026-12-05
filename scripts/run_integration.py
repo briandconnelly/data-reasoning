@@ -953,6 +953,19 @@ def _verify_controls(
     return failures
 
 
+_RELATIVE_MENTION = re.compile(r"(?:~/)?[\w.-]+(?:/[\w.-]+)*")
+
+
+def _relative_mention_target(text: str, roots: ArmRoots) -> Path | None:
+    """A relative path is named from the host's cwd, the workspace root; `~/` is
+    the arm's HOME, the retained root. Anything else stays unparsed."""
+    if not _RELATIVE_MENTION.fullmatch(text) or ".." in text.split("/"):
+        return None
+    if text.startswith("~/"):
+        return roots.retained / text[2:]
+    return roots.workspace / text
+
+
 def run_record_capture(  # noqa: PLR0913 (teardown is a test seam)
     roots: ArmRoots,
     since: float,
@@ -975,11 +988,20 @@ def run_record_capture(  # noqa: PLR0913 (teardown is a test seam)
     inventory = inventory_arm_records(roots, since)
     archived = archive_arm_records(inventory, dest)
     teardown(roots)
-    delivery = check_arm_record_delivery(final, archived, roots)
+    delivery: dict = dict(check_arm_record_delivery(final, archived, roots))
+    delivery["relative"] = {}
+    for text in delivery["unparsed"]:
+        if (target := _relative_mention_target(text, roots)) is not None:
+            checked = check_arm_record_delivery(f"`{target}`", archived, roots)["paths"]
+            delivery["relative"][text] = checked[str(target)]
     failures = _verify_controls(roots, inventory, archived, listing, planted)
     arm_roots = _arm_record_roots(roots)
     delivered_sources = set()
-    for text, result in delivery["paths"].items():
+    named = {**delivery["paths"]}
+    named.update(
+        {str(_relative_mention_target(t, roots)): r for t, r in delivery["relative"].items()}
+    )
+    for text, result in named.items():
         if result["delivered"] and (location := _locate_arm_path(Path(text), arm_roots)):
             delivered_sources.add(location[1])
     records = [
