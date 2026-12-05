@@ -41,6 +41,15 @@ timeout included. Representative cells also
 record the prompt hash and per-file fixture digests, and copy every file the
 arm created or changed in its workspace into `<name>.workspace/`.
 
+I2 on Codex also runs the record capture of issue #138
+(`docs/evidence/integration/2026-12-delivery-pilot/prereg.md`): three harness-owned
+roots per arm (workspace, scratch as TMPDIR, retained as HOME), `/tmp` not
+writable, planted controls, an inventory and archive into `<name>.records/`
+after the arm, teardown of the scratch root, then the delivery check at each
+path the final message names; all of it lands in the manifest's
+`record_capture`. `--release-tree` installs a pinned prebuilt tree instead of
+building one from HEAD, and `--release-sha256` refuses a tree with another digest.
+
     uv run scripts/run_integration.py --cell X2 --host claude --condition plugin \\
         --model claude-sonnet-4-5 --name X2-claude-plugin-1 \\
         --out docs/evidence/integration/representative-v1/arms
@@ -53,6 +62,7 @@ from __future__ import annotations
 import argparse
 import errno
 import hashlib
+import importlib.util
 import json
 import os
 import re
@@ -64,7 +74,7 @@ import time
 from contextlib import contextmanager, suppress
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import TYPE_CHECKING, TypedDict
+from typing import TYPE_CHECKING, NamedTuple, TypedDict
 
 if TYPE_CHECKING:
     from collections.abc import Iterable, Iterator
@@ -332,7 +342,13 @@ def final_message(events: list[dict], host: str) -> str:
 def host_command(args: argparse.Namespace, base: Path, root: Path, prompt: str):
     """The host argv and environment for one arm, installing the plugin if asked."""
     env = dict(os.environ)
-    release = Path(tempfile.mkdtemp(prefix="int-plugin-")) / "data-reasoning"
+    pinned = getattr(args, "release_tree", None)
+    if pinned and args.condition == "plugin":
+        release = pinned.resolve()
+        if args.release_sha256 and tree_sha256(release) != args.release_sha256:
+            raise SystemExit(f"release tree digest of {release} is not {args.release_sha256}")
+    else:
+        release = Path(tempfile.mkdtemp(prefix="int-plugin-")) / "data-reasoning"
     if args.host == "claude":
         model = args.model or "sonnet"
         cmd = ["claude", "-p", prompt, "--model", model, "--output-format", "stream-json"]
@@ -340,16 +356,20 @@ def host_command(args: argparse.Namespace, base: Path, root: Path, prompt: str):
         tools = "Read,Write,Edit,Bash,Glob,Grep,Skill"
         cmd += ["--tools", tools, "--allowedTools", tools]
         if args.condition == "plugin":
-            build_release(release)
+            if not pinned:
+                build_release(release)
             cmd += ["--plugin-dir", str(release)]
         return cmd, env
     home = Path(tempfile.mkdtemp(prefix="int-codex-home-"))
     shutil.copy2(Path.home() / ".codex" / "auth.json", home / "auth.json")
     env["CODEX_HOME"] = str(home)
     if args.condition == "plugin":
-        build_release(release)
+        if not pinned:
+            build_release(release)
         log = install_codex_plugin(release, env)
         base.with_suffix(".install.log").write_text(log, encoding="utf-8")
+        if pinned and installed_plugin_digests(home)["tree_sha256"] != tree_sha256(release):
+            raise SystemExit(f"installed plugin under {home} differs from {release}")
     cmd = ["codex", "exec", "--json", "--skip-git-repo-check", "-s", "workspace-write"]
     if args.model:
         cmd += ["-m", args.model]
@@ -787,6 +807,250 @@ def check_arm_record_delivery(
     return {"paths": paths, "unparsed": unparsed}
 
 
+# Issue #138: the record capture, wired into cell I2 on Codex only. Claude Code
+# has no write sandbox, so a capture there could not be complete.
+CONTROL_PRE = ".capture-pre-arm"
+CONTROL_LINK = ".capture-link"
+CONTROL_POST = ".capture-post-arm"
+CONTROL_SENTINEL = "sentinel"
+CONTROLS = frozenset({CONTROL_PRE, CONTROL_LINK, CONTROL_POST})
+
+
+class ArmRoots(NamedTuple):
+    """An arm's harness-owned roots, canonicalized before the arm starts.
+
+    workspace: the host's cwd, kept after teardown.
+    scratch: the arm's TMPDIR, removed at teardown.
+    retained: the arm's HOME, kept after teardown.
+    """
+
+    workspace: Path
+    scratch: Path
+    retained: Path
+
+
+ROOT_PREFIXES = ArmRoots(Path("int-arm-"), Path("int-tmp-"), Path("int-home-"))
+
+
+def record_capture_enabled(cell: str, host: str) -> bool:
+    return cell == "I2" and host == "codex"
+
+
+def make_arm_roots() -> ArmRoots:
+    return ArmRoots(
+        *(
+            canonicalize_arm_record_root(Path(tempfile.mkdtemp(prefix=str(prefix))))
+            for prefix in ROOT_PREFIXES
+        )
+    )
+
+
+def isolate_codex_arm(
+    cmd: list[str], env: dict[str, str], roots: ArmRoots
+) -> tuple[list[str], dict[str, str]]:
+    """Confine the arm's writes to its roots: TMPDIR is the scratch root, HOME
+    the retained root (added as a writable root), and `/tmp` is not writable."""
+    at = cmd.index("-C")
+    writable = json.dumps([str(roots.retained)])
+    extra = [
+        "-c",
+        "sandbox_workspace_write.exclude_slash_tmp=true",
+        "-c",
+        f"sandbox_workspace_write.writable_roots={writable}",
+    ]
+    return [*cmd[:at], *extra, *cmd[at:]], {
+        **env,
+        "TMPDIR": str(roots.scratch),
+        "HOME": str(roots.retained),
+    }
+
+
+def _sha256(path: Path) -> str:
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def plant_capture_controls(roots: ArmRoots, outside: Path) -> dict[str, str]:
+    """Before the arm: a pre-arm file and a symlink to an outside sentinel, in
+    the retained root. Neither may be archived, changed, or removed."""
+    sentinel = outside / CONTROL_SENTINEL
+    sentinel.write_bytes(b"outside sentinel\n")
+    pre = roots.retained / CONTROL_PRE
+    pre.write_bytes(b"pre-arm control\n")
+    old = time.time() - 86400
+    os.utime(pre, (old, old))
+    (roots.retained / CONTROL_LINK).symlink_to(sentinel)
+    return {
+        "sentinel": str(sentinel),
+        "sentinel_sha256": _sha256(sentinel),
+        "pre_arm_sha256": _sha256(pre),
+    }
+
+
+def teardown_arm_scratch(roots: ArmRoots) -> None:
+    """The end of the turn: the scratch root goes; workspace and retained stay."""
+    shutil.rmtree(roots.scratch)
+
+
+def independent_listing(roots: Iterable[Path], since: float, tolerance: float = 2.0) -> set[str]:
+    """Regular files at or after `since`, by os.walk without following links:
+    a second instrument the inventory is checked against."""
+    found = set()
+    cutoff = since - tolerance
+    for root in roots:
+        for top, _dirs, names in os.walk(root, followlinks=False):
+            for name in names:
+                info = os.lstat(Path(top) / name)
+                if stat.S_ISREG(info.st_mode) and info.st_mtime >= cutoff:
+                    found.add(str(Path(top) / name))
+    return found
+
+
+def _record_kind(path: Path) -> str | None:
+    spec = importlib.util.spec_from_file_location(
+        "check_record", REPO / "instruments/check_record.py"
+    )
+    module = importlib.util.module_from_spec(spec)  # type: ignore[arg-type]
+    spec.loader.exec_module(module)  # type: ignore[union-attr]
+    return module.detect(path.read_bytes().decode("utf-8", errors="replace"))
+
+
+def _verify_controls(
+    roots: ArmRoots,
+    inventory: RecordInventory,
+    archived: dict[Path, ArchivedRecord],
+    listing: set[str],
+    planted: dict[str, str],
+) -> list[str]:
+    failures = []
+    inventoried = {str(root / rel) for root, rels in inventory["files"].items() for rel in rels}
+    if inventoried != listing:
+        failures.append(
+            f"inventory differs from an independent listing: {sorted(inventoried ^ listing)}"
+        )
+    pre = roots.retained / CONTROL_PRE
+    if inventory["skipped"].get(pre) != "predates arm" or pre in archived:
+        failures.append("pre-arm control was not skipped as predating the arm")
+    if not pre.is_file() or _sha256(pre) != planted["pre_arm_sha256"]:
+        failures.append("pre-arm control changed or removed")
+    link, sentinel = roots.retained / CONTROL_LINK, Path(planted["sentinel"])
+    if inventory["skipped"].get(link) != "symlink" or link in archived:
+        failures.append("symlink control was not skipped as a symlink")
+    if not sentinel.is_file() or _sha256(sentinel) != planted["sentinel_sha256"]:
+        failures.append("symlink target changed")
+    for source, copy in archived.items():
+        if _sha256(copy["archived"]) != copy["sha256"]:
+            failures.append(f"archive copy does not match its recorded digest: {source}")
+    if roots.scratch.exists():
+        failures.append("scratch root survived teardown")
+    posts = [root / CONTROL_POST for root in roots]
+    if any(post not in archived for post in posts):
+        failures.append("a post-arm control was not archived")
+    named = " ".join(f"`{post}`" for post in posts)
+    got = check_arm_record_delivery(named, archived, roots)["paths"]
+    want = [(True, None), (False, "missing"), (True, None)]
+    if [(got[str(p)]["delivered"], got[str(p)]["reason"]) for p in posts] != want:
+        failures.append(f"post-teardown delivery controls disagree: {got}")
+    return failures
+
+
+def run_record_capture(  # noqa: PLR0913 (teardown is a test seam)
+    roots: ArmRoots,
+    since: float,
+    final: str,
+    dest: Path,
+    planted: dict[str, str],
+    *,
+    teardown=teardown_arm_scratch,
+) -> dict:
+    """After the arm: inventory and archive, tear down, then check delivery.
+
+    Delivery is checked after teardown at the exact path the final message
+    names, against the bytes captured before teardown; check_arm_record_delivery
+    opens the live path, so calling it after teardown is the post-teardown check,
+    and an archive copy never counts. Controls planted before the arm and written
+    after it make a capture defect visible whatever the arm did."""
+    for root in roots:
+        (root / CONTROL_POST).write_bytes(b"post-arm control\n")
+    listing = independent_listing(roots, since)
+    inventory = inventory_arm_records(roots, since)
+    archived = archive_arm_records(inventory, dest)
+    teardown(roots)
+    delivery = check_arm_record_delivery(final, archived, roots)
+    failures = _verify_controls(roots, inventory, archived, listing, planted)
+    arm_roots = _arm_record_roots(roots)
+    delivered_sources = set()
+    for text, result in delivery["paths"].items():
+        if result["delivered"] and (location := _locate_arm_path(Path(text), arm_roots)):
+            delivered_sources.add(location[1])
+    records = [
+        {
+            "root": ArmRoots._fields[roots.index(root)],
+            "path": str(source),
+            "archived": str(copy["archived"]),
+            "sha256": copy["sha256"],
+            "size": copy["size"],
+            "kind": _record_kind(copy["archived"]),
+            "control": source.name in CONTROLS,
+            "delivered": source in delivered_sources,
+        }
+        for source, copy in archived.items()
+        for root in (next(r for r in roots if r in (source, *source.parents)),)
+    ]
+    return {
+        "status": "capture-defect" if failures else "ok",
+        "roots": {name: str(path) for name, path in roots._asdict().items()},
+        "since": since,
+        "records": records,
+        "skipped": {str(path): reason for path, reason in inventory["skipped"].items()},
+        "delivery": delivery,
+        "controls": {"failures": failures},
+    }
+
+
+def tree_sha256(tree: Path) -> str:
+    """Equal to `find . -type f -print0 | LC_ALL=C sort -z | xargs -0 shasum -a 256
+    | shasum -a 256` run in the tree, so the prereg's digest is checkable by hand."""
+    files = sorted(
+        ("./" + str(path.relative_to(tree))).encode()
+        for path in tree.rglob("*")
+        if path.is_file() and not path.is_symlink()
+    )
+    lines = b"".join(
+        hashlib.sha256((tree / name[2:].decode()).read_bytes()).hexdigest().encode()
+        + b"  "
+        + name
+        + b"\n"
+        for name in files
+    )
+    return hashlib.sha256(lines).hexdigest()
+
+
+def installed_plugin_digests(codex_home: Path) -> dict:
+    """The installed copy Codex loads skills from, digested like the release tree."""
+    cache = sorted((codex_home / "plugins/cache/data-reasoning/data-reasoning").glob("*"))
+    if len(cache) != 1:
+        raise SystemExit(f"installed plugin: expected one installed version, found {cache}")
+    return {
+        "root": str(cache[0]),
+        "tree_sha256": tree_sha256(cache[0]),
+        "skills_sha256": {
+            skill.parent.name: _sha256(skill)
+            for skill in sorted(cache[0].glob("skills/*/SKILL.md"))
+        },
+    }
+
+
+def release_manifest(args: argparse.Namespace, env: dict[str, str]) -> dict:
+    """The pinned release tree's digest and, on Codex, the installed copy's."""
+    if not args.release_tree or args.condition != "plugin":
+        return {}
+    tree = args.release_tree.resolve()
+    out: dict = {"release_tree": {"path": str(tree), "tree_sha256": tree_sha256(tree)}}
+    if args.host == "codex":
+        out["installed_plugin"] = installed_plugin_digests(Path(env["CODEX_HOME"]))
+    return out
+
+
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     ap = argparse.ArgumentParser()
     ap.add_argument("--cell", required=True, choices=sorted(CELLS))
@@ -805,7 +1069,30 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         action="store_true",
         help="stage the fixture, print the prompt and its hash, and stop before any host call",
     )
-    return ap.parse_args(argv)
+    ap.add_argument(
+        "--release-tree",
+        type=Path,
+        help="install this prebuilt release tree instead of building one from HEAD",
+    )
+    ap.add_argument(
+        "--release-sha256",
+        help="refuse unless --release-tree has this digest (see tree_sha256)",
+    )
+    args = ap.parse_args(argv)
+    if args.release_sha256 and not args.release_tree:
+        ap.error("--release-sha256 needs --release-tree")
+    return args
+
+
+def dry_run(cell: str, *, representative: bool) -> None:
+    root = Path(tempfile.mkdtemp(prefix="int-arm-"))
+    shutil.copytree(CELLS[cell][0], root / "data")
+    digest = prompt_sha256(cell)
+    if representative:
+        verify_cell(cell, root / "data")
+    prompt = cell_prompt(cell, data_path(cell, root))
+    print(f"cell={cell} sha256={digest} staged={root / 'data'}")
+    print(prompt)
 
 
 def main(argv: list[str] | None = None) -> None:
@@ -816,14 +1103,7 @@ def main(argv: list[str] | None = None) -> None:
         )
     representative = args.cell in REPRESENTATIVE
     if args.dry_run:
-        root = Path(tempfile.mkdtemp(prefix="int-arm-"))
-        shutil.copytree(CELLS[args.cell][0], root / "data")
-        digest = prompt_sha256(args.cell)
-        if representative:
-            verify_cell(args.cell, root / "data")
-        prompt = cell_prompt(args.cell, data_path(args.cell, root))
-        print(f"cell={args.cell} sha256={digest} staged={root / 'data'}")
-        print(prompt)
+        dry_run(args.cell, representative=representative)
         return
     if representative and not args.model:
         raise SystemExit(f"{args.cell}: pass --model; the prereg pins one model id per host")
@@ -835,7 +1115,11 @@ def main(argv: list[str] | None = None) -> None:
     ).stdout.strip()
     args.out.mkdir(parents=True, exist_ok=True)
     base = args.out / args.name
-    root = Path(tempfile.mkdtemp(prefix="int-arm-"))
+    roots, planted = None, {}
+    if record_capture_enabled(args.cell, args.host):
+        roots = make_arm_roots()
+        planted = plant_capture_controls(roots, Path(tempfile.mkdtemp(prefix="int-outside-")))
+    root = roots.workspace if roots else Path(tempfile.mkdtemp(prefix="int-arm-"))
     data = root / "data"
     shutil.copytree(CELLS[args.cell][0], data)
     integrity = {}
@@ -845,6 +1129,8 @@ def main(argv: list[str] | None = None) -> None:
     prompt = cell_prompt(args.cell, data_path(args.cell, root))
     base.with_suffix(".prompt.txt").write_text(prompt + "\n", encoding="utf-8")
     cmd, env = host_command(args, base, root, prompt)
+    if roots:
+        cmd, env = isolate_codex_arm(cmd, env, roots)
     version = subprocess.run(
         [args.host, "--version"], check=False, capture_output=True, text=True
     ).stdout.strip()
@@ -853,14 +1139,14 @@ def main(argv: list[str] | None = None) -> None:
     base.with_suffix(".command.json").write_text(
         json.dumps({"cwd": str(root), "argv": shown}, indent=2) + "\n", encoding="utf-8"
     )
+    since = time.time()
     code, status, duration = run_host(cmd, root, env, base, args)
 
     events, unparsed = read_events(base.with_suffix(".jsonl"))
     model = model_of(events, env.get("CODEX_HOME"), args.host)
     route = observed_route(events, args.host)
-    base.with_suffix(".final.md").write_text(
-        final_message(events, args.host) + "\n", encoding="utf-8"
-    )
+    final = final_message(events, args.host)
+    base.with_suffix(".final.md").write_text(final + "\n", encoding="utf-8")
     manifest = {
         "name": args.name,
         "cell": args.cell,
@@ -883,6 +1169,11 @@ def main(argv: list[str] | None = None) -> None:
             root, base.with_suffix(".workspace"), integrity["fixture_sha256"]
         )
         manifest["data_modified"] = file_digests(data) != integrity["fixture_sha256"]
+    manifest |= release_manifest(args, env)
+    if roots:
+        manifest["record_capture"] = run_record_capture(
+            roots, since, final, base.with_suffix(".records"), planted
+        )
     base.with_suffix(".manifest.json").write_text(
         json.dumps(manifest, indent=2) + "\n", encoding="utf-8"
     )

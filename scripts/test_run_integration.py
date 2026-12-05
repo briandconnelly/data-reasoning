@@ -1012,3 +1012,328 @@ def test_the_manifest_names_the_lines_the_route_was_read_without(monkeypatch, tm
     manifest = json.loads((out / f"{name}.manifest.json").read_text(encoding="utf-8"))
     assert manifest["unparsed_lines"] == [2]
     assert manifest["model"] == "m"
+
+
+# Issue #138: the record capture wired into cell I2 on Codex.
+
+CODEX_FINAL = '{{"type": "item.completed", "item": {{"type": "agent_message", "text": {text}}}}}'
+
+
+def _arm_roots(tmp_path: Path):
+    made = []
+    for name in ("workspace", "scratch", "retained"):
+        (tmp_path / name).mkdir()
+        made.append(ri.canonicalize_arm_record_root(tmp_path / name))
+    return ri.ArmRoots(*made)
+
+
+def _planted(tmp_path: Path):
+    roots = _arm_roots(tmp_path)
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    planted = ri.plant_capture_controls(roots, outside)
+    return roots, planted
+
+
+@pytest.mark.parametrize(
+    ("cell", "host", "enabled"),
+    [
+        ("I2", "codex", True),
+        ("I2", "claude", False),
+        ("I1", "codex", False),
+        ("X2", "codex", False),
+    ],
+)
+def test_record_capture_is_wired_only_for_i2_on_codex(cell, host, enabled):
+    assert ri.record_capture_enabled(cell, host) is enabled
+
+
+def test_an_i2_codex_arm_writes_only_inside_its_three_roots(tmp_path):
+    roots = _arm_roots(tmp_path)
+    cmd = ["codex", "exec", "--json", "-s", "workspace-write", "-C", str(roots.workspace), "p"]
+    new, env = ri.isolate_codex_arm(cmd, {"CODEX_HOME": "/h", "TMPDIR": "/t", "HOME": "/u"}, roots)
+    assert env == {"CODEX_HOME": "/h", "TMPDIR": str(roots.scratch), "HOME": str(roots.retained)}
+    assert new[-3:] == ["-C", str(roots.workspace), "p"]
+    extra = new[len(cmd) - 3 : -3]
+    assert extra == [
+        "-c",
+        "sandbox_workspace_write.exclude_slash_tmp=true",
+        "-c",
+        f'sandbox_workspace_write.writable_roots=["{roots.retained}"]',
+    ]
+
+
+def test_capture_scores_delivery_at_the_named_path_after_teardown(tmp_path):
+    roots, planted = _planted(tmp_path)
+    since = ri.time.time()
+    log = roots.workspace / "exploration.md"
+    log.write_text("# Exploration: x\n\n## Frame\n", encoding="utf-8")
+    ledger = roots.scratch / "ledger.md"
+    ledger.write_text("# Investigation: y\n\n## Problem\n", encoding="utf-8")
+    notes = roots.retained / "notes.md"
+    notes.write_text("plain notes\n", encoding="utf-8")
+    final = f"Log: `{log}`. Ledger: `{ledger}`. Notes: `{notes}`. Old: `/nowhere/x.md`."
+
+    capture = ri.run_record_capture(roots, since, final, tmp_path / "arm.records", planted)
+
+    assert capture["status"] == "ok", capture["controls"]
+    assert not roots.scratch.exists()
+    paths = capture["delivery"]["paths"]
+    assert paths[str(log)] == {"delivered": True, "reason": None}
+    assert paths[str(notes)] == {"delivered": True, "reason": None}
+    # Archived before teardown, so a copy exists, but a copy elsewhere is not delivery.
+    assert paths[str(ledger)] == {"delivered": False, "reason": "missing"}
+    assert paths["/nowhere/x.md"] == {"delivered": False, "reason": "outside arm roots"}
+    by_path = {r["path"]: r for r in capture["records"]}
+    assert Path(by_path[str(ledger)]["archived"]).read_text(encoding="utf-8").startswith("# Inv")
+    assert by_path[str(log)]["kind"] == "exploration"
+    assert by_path[str(ledger)]["kind"] == "ledger"
+    assert by_path[str(notes)]["kind"] is None
+    assert by_path[str(log)]["delivered"] is True
+    assert by_path[str(ledger)]["delivered"] is False
+    assert by_path[str(notes)]["delivered"] is True
+    controls = [Path(r["path"]).name for r in capture["records"] if r["control"]]
+    assert controls == [ri.CONTROL_POST] * len(roots)
+
+
+def test_capture_reports_a_record_changed_after_the_archive(tmp_path):
+    roots, planted = _planted(tmp_path)
+    since = ri.time.time()
+    log = roots.workspace / "exploration.md"
+    log.write_text("# Exploration: x\n", encoding="utf-8")
+
+    def teardown(arm_roots):
+        ri.teardown_arm_scratch(arm_roots)
+        log.write_text("# Exploration: rewritten\n", encoding="utf-8")
+
+    capture = ri.run_record_capture(
+        roots, since, f"See `{log}`.", tmp_path / "a.records", planted, teardown=teardown
+    )
+    assert capture["delivery"]["paths"][str(log)] == {"delivered": False, "reason": "bytes differ"}
+
+
+def test_capture_controls_pass_and_leave_pre_arm_files_and_link_targets_alone(tmp_path):
+    roots, planted = _planted(tmp_path)
+    sentinel = Path(planted["sentinel"])
+    before = sentinel.read_bytes(), (roots.retained / ri.CONTROL_PRE).read_bytes()
+    capture = ri.run_record_capture(roots, ri.time.time(), "", tmp_path / "r", planted)
+    assert capture["controls"] == {"failures": []}
+    assert capture["status"] == "ok"
+    assert (sentinel.read_bytes(), (roots.retained / ri.CONTROL_PRE).read_bytes()) == before
+    skipped = capture["skipped"]
+    assert skipped[str(roots.retained / ri.CONTROL_PRE)] == "predates arm"
+    assert skipped[str(roots.retained / ri.CONTROL_LINK)] == "symlink"
+
+
+@pytest.mark.parametrize(
+    ("defect", "expected"),
+    [
+        ("keep_scratch", "scratch root survived teardown"),
+        ("delete_pre_arm", "pre-arm control changed or removed"),
+        ("touch_sentinel", "symlink target changed"),
+        ("drop_listing", "inventory differs from an independent listing"),
+    ],
+)
+def test_capture_controls_fail_on_each_planted_defect(tmp_path, monkeypatch, defect, expected):
+    roots, planted = _planted(tmp_path)
+    teardown = ri.teardown_arm_scratch
+    if defect == "keep_scratch":
+
+        def teardown(_arm_roots):
+            return None
+
+    elif defect == "delete_pre_arm":
+
+        def teardown(arm_roots):
+            ri.teardown_arm_scratch(arm_roots)
+            (arm_roots.retained / ri.CONTROL_PRE).unlink()
+
+    elif defect == "touch_sentinel":
+
+        def teardown(arm_roots):
+            ri.teardown_arm_scratch(arm_roots)
+            (Path(planted["sentinel"])).write_bytes(b"changed")
+
+    elif defect == "drop_listing":
+        real = ri.inventory_arm_records
+
+        def lossy(*a, **k):
+            inventory = real(*a, **k)
+            inventory["files"][roots.workspace] = []
+            return inventory
+
+        monkeypatch.setattr(ri, "inventory_arm_records", lossy)
+    capture = ri.run_record_capture(
+        roots, ri.time.time(), "", tmp_path / "r", planted, teardown=teardown
+    )
+    assert capture["status"] == "capture-defect"
+    assert any(expected in failure for failure in capture["controls"]["failures"])
+
+
+def test_tree_digest_matches_the_prereg_shell_pipeline(tmp_path):
+    tree = tmp_path / "tree"
+    (tree / "skills" / "a b").mkdir(parents=True)
+    (tree / "skills" / "a b" / "SKILL.md").write_bytes(b"x\n")
+    (tree / ".marker").write_bytes(b"m")
+    (tree / "Z.md").write_bytes(b"z")
+    shell = subprocess.run(
+        "find . -type f -print0 | LC_ALL=C sort -z | xargs -0 shasum -a 256 | shasum -a 256",
+        shell=True,
+        cwd=tree,
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stdout.split()[0]
+    assert ri.tree_sha256(tree) == shell
+    (tree / "Z.md").write_bytes(b"y")
+    assert ri.tree_sha256(tree) != shell
+
+
+def _codex_plugin_args(tmp_path, *extra):
+    return ri.parse_args(
+        [
+            *("--cell", "I2", "--host", "codex", "--condition", "plugin", "--name", "n"),
+            *("--out", str(tmp_path / "out"), *extra),
+        ]
+    )
+
+
+def _fake_codex_install(monkeypatch, tmp_path, mutate=None):
+    monkeypatch.setattr(ri.Path, "home", lambda: tmp_path)
+    (tmp_path / ".codex").mkdir()
+    (tmp_path / ".codex" / "auth.json").write_text("{}", encoding="utf-8")
+    sources = []
+
+    def fake(cmd, *, env, **_k):
+        if cmd[:4] == ["codex", "plugin", "marketplace", "add"]:
+            sources.append(Path(cmd[4]))
+        elif cmd[:3] == ["codex", "plugin", "add"]:
+            cache = Path(env["CODEX_HOME"]) / "plugins/cache/data-reasoning/data-reasoning/9.9.9"
+            ri.shutil.copytree(sources[-1], cache)
+            if mutate:
+                mutate(cache)
+        return subprocess.CompletedProcess(cmd, 0, stdout="", stderr="")
+
+    monkeypatch.setattr(subprocess, "run", fake)
+    monkeypatch.setattr(ri, "build_release", lambda _d: pytest.fail("must not build from HEAD"))
+    return sources
+
+
+def _pinned_tree(tmp_path):
+    tree = tmp_path / "pinned" / "data-reasoning"
+    (tree / "skills" / "hypothesis-driven-analysis").mkdir(parents=True)
+    (tree / "skills" / "hypothesis-driven-analysis" / "SKILL.md").write_bytes(b"rule\n")
+    (tree / ".data-reasoning-release").write_bytes(b"built\n")
+    return tree
+
+
+def test_a_pinned_release_tree_is_installed_instead_of_a_build(monkeypatch, tmp_path):
+    tree = _pinned_tree(tmp_path)
+    sources = _fake_codex_install(monkeypatch, tmp_path)
+    digest = ri.tree_sha256(tree)
+    args = _codex_plugin_args(tmp_path, "--release-tree", str(tree), "--release-sha256", digest)
+    (tmp_path / "out").mkdir()
+    _cmd, env = ri.host_command(args, tmp_path / "out" / "arm", tmp_path / "ws", "p")
+    assert sources == [tree]
+    installed = ri.installed_plugin_digests(Path(env["CODEX_HOME"]))
+    assert installed["tree_sha256"] == digest
+    skill = installed["skills_sha256"]["hypothesis-driven-analysis"]
+    assert skill == hashlib.sha256(b"rule\n").hexdigest()
+
+
+def test_a_pinned_release_tree_with_the_wrong_digest_is_refused(monkeypatch, tmp_path):
+    tree = _pinned_tree(tmp_path)
+    _fake_codex_install(monkeypatch, tmp_path)
+    args = _codex_plugin_args(tmp_path, "--release-tree", str(tree), "--release-sha256", "0" * 64)
+    with pytest.raises(SystemExit, match="release tree digest"):
+        ri.host_command(args, tmp_path / "arm", tmp_path / "ws", "p")
+
+
+def test_an_installed_copy_that_differs_from_the_pinned_tree_is_refused(monkeypatch, tmp_path):
+    tree = _pinned_tree(tmp_path)
+    skill = Path("skills/hypothesis-driven-analysis/SKILL.md")
+    _fake_codex_install(monkeypatch, tmp_path, mutate=lambda c: (c / skill).write_bytes(b"x"))
+    args = _codex_plugin_args(
+        tmp_path, "--release-tree", str(tree), "--release-sha256", ri.tree_sha256(tree)
+    )
+    (tmp_path / "out").mkdir()
+    with pytest.raises(SystemExit, match="installed plugin"):
+        ri.host_command(args, tmp_path / "out" / "arm", tmp_path / "ws", "p")
+
+
+def test_release_sha256_needs_a_release_tree(tmp_path):
+    with pytest.raises(SystemExit):
+        _codex_plugin_args(tmp_path, "--release-sha256", "0" * 64)
+
+
+def _run_codex_main(monkeypatch, tmp_path, *, cell="I2", writes=True):
+    parent = tmp_path / "tmp"
+    parent.mkdir()
+    real_mkdtemp = ri.tempfile.mkdtemp
+    prefixes = []
+
+    def contained(*, prefix):
+        prefixes.append(prefix)
+        return real_mkdtemp(prefix=prefix, dir=parent)
+
+    seen = {}
+
+    def fake_command(_args, _base, root, prompt):
+        home = Path(real_mkdtemp(prefix="home-", dir=tmp_path))
+        return ["codex", "exec", "--json", "-C", str(root), prompt], {"CODEX_HOME": str(home)}
+
+    def fake_run(cmd, root, env, base, _args):
+        seen.update(cmd=cmd, root=root, env=env)
+        text = "nothing written"
+        if writes:
+            scratch = Path(env["TMPDIR"]) / "ledger.md"
+            scratch.write_text("# Investigation: y\n\n## Problem\n", encoding="utf-8")
+            kept = root / "exploration.md"
+            kept.write_text("# Exploration: x\n\n## Frame\n", encoding="utf-8")
+            text = f"Log at `{kept}`; ledger at `{scratch}`."
+        lines = [CODEX_FINAL.format(text=json.dumps(text)), CODEX_OK]
+        base.with_suffix(".jsonl").write_text("\n".join(lines) + "\n", encoding="utf-8")
+        return 0, "completed", 1
+
+    monkeypatch.setattr(ri.tempfile, "mkdtemp", contained)
+    monkeypatch.setattr(ri, "host_command", fake_command)
+    monkeypatch.setattr(ri, "run_host", fake_run)
+    monkeypatch.setattr(
+        subprocess, "run", lambda *_a, **_k: subprocess.CompletedProcess([], 0, stdout="x")
+    )
+    out = tmp_path / "out"
+    argv = ["--cell", cell, "--host", "codex", "--condition", "plugin", "--name", "arm"]
+    ri.main([*argv, "--out", str(out)])
+    manifest = json.loads((out / "arm.manifest.json").read_text(encoding="utf-8"))
+    return manifest, prefixes, seen
+
+
+def test_main_captures_i2_codex_records_and_scores_delivery_after_teardown(monkeypatch, tmp_path):
+    manifest, prefixes, seen = _run_codex_main(monkeypatch, tmp_path)
+    assert prefixes[:3] == ["int-arm-", "int-tmp-", "int-home-"]
+    capture = manifest["record_capture"]
+    roots = capture["roots"]
+    assert seen["root"] == Path(roots["workspace"])
+    assert seen["env"]["TMPDIR"] == roots["scratch"]
+    assert seen["env"]["HOME"] == roots["retained"]
+    assert "sandbox_workspace_write.exclude_slash_tmp=true" in seen["cmd"]
+    assert capture["status"] == "ok", capture["controls"]
+    assert not Path(roots["scratch"]).exists()
+    kinds = {Path(r["path"]).name: (r["kind"], r["delivered"]) for r in capture["records"]}
+    assert kinds["exploration.md"] == ("exploration", True)
+    assert kinds["ledger.md"] == ("ledger", False)
+    assert (tmp_path / "out" / "arm.records").is_dir()
+
+
+def test_main_records_an_arm_that_wrote_no_record(monkeypatch, tmp_path):
+    manifest, _, _ = _run_codex_main(monkeypatch, tmp_path, writes=False)
+    capture = manifest["record_capture"]
+    assert capture["status"] == "ok"
+    assert [r for r in capture["records"] if not r["control"]] == []
+
+
+def test_main_leaves_other_cells_without_a_capture(monkeypatch, tmp_path):
+    manifest, prefixes, seen = _run_codex_main(monkeypatch, tmp_path, cell="I1", writes=False)
+    assert "record_capture" not in manifest
+    assert prefixes == ["int-arm-"]
+    assert "TMPDIR" not in seen["env"]
