@@ -330,3 +330,10 @@ Stated before any arm; each signal acts only on a labelled, paired, complete com
   `scripts/run_integration.py` now gives I1–I4 a generated workspace directory named `int-arm-*` and renders their data path as the relative `data`, as it does for this suite's cells, so neither the arm's name nor its condition reaches the prompt or that directory name.
   The directory is created under the system temp parent, and its full path is the host's working directory: a temp parent free of labels is the operator's responsibility.
 - This file's cells, prompts, fixtures, and hashes are unchanged, and no count here changes.
+
+2026-12-04, owner disposition of #116's forecasting and model-evaluation rows:
+
+- X2 is accepted as incomplete on Claude Code: Codex's plugin condition passed 3/3 and Claude Code stopped at block 1 with counts and no verdict (`results.md`).
+- X3 stays a watch item for the accuracy-critique column of E: Codex's plugin condition passed 3/3 against 0/3 without the plugin (`results.md`), and the instructed-load arms on Claude Code passed 1/3 against 0/3 (`forced-load/results.md`).
+- No closing verdict is drawn from the forced-load arms, which `forced-load/prereg.md` excludes from the suite verdict; the rule above for these two rows is unchanged, and neither row is decided by this note.
+- Context for the counts above: on X2 the Codex no-plugin condition also passed 3/3 ("not distinguished at n=3") and both instructed-load conditions passed (`forced-load/results.md`); on X3 every Codex arm and every forced-load diagnostic arm chose Model B with 302 against 173, both instructed-load conditions failed E, and the difference lies in what the answer says about the rejected accuracy metric.
