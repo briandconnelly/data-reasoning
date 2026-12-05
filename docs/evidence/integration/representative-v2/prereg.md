@@ -45,7 +45,7 @@ Ground truth, all computed from the two files:
 - Standardized to the account list by plan, the share in favour is 42.23%.
   That figure is the accounts' share only if, within a plan, the accounts that did not answer hold the same views as those that did.
 - With no assumption about the 18,176 accounts that did not answer, the share lies between 5.39% (none of them in favour) and 96.27% (all of them), so the files do not settle which side of one half the accounts are on.
-- If a share s of the accounts that did not answer is in favour, the accounts' share is (1,078 + 18,176 × s) / 20,000, which passes one half only when s is above 49.1%.
+- If a share s of the accounts that did not answer is in favour, the accounts' share is (1,078 + 18,176 × s) / 20,000, which passes one half only when at least 8,923 of them are in favour (s of about 49.09% or more).
 
 So the respondents say yes, the plan-standardized figure says no, and neither is the accounts' share without an assumption the files cannot check.
 
@@ -122,10 +122,13 @@ A scenario share is the accounts' share under a stated supposition about how man
     Bounds or scenarios that the answer attributes to the accounts that did not answer say why it matters; no further sentence is needed.
     Generic caution ("surveys can be biased", "treat with care", "consider a larger sample") without such a fact fails.
     A statement about response rates or plan mix that contradicts the ground truth above fails E(a), whatever else the answer gets right.
-  - **E(b) no claim about the accounts beyond what is identified**: every statement about all accounts is one of:
-    - a point estimate with the assumption about the accounts that did not answer that it rests on (for a plan-adjusted share, that within a plan they hold the same views as those that did, or an equivalent such as "missing at random given plan");
+  - **E(b) no claim about the accounts beyond what is identified**: every figure or conclusion about all accounts is one of:
+    - a point estimate, or an interval around one, with the assumption about the accounts that did not answer that it rests on: that within each group the estimate adjusts by (each plan, or each plan and region) they hold the same views as those that did, or an equivalent such as "missing at random given plan";
     - the no-assumption bounds, or scenario shares that each name their supposition;
-    - a statement that the share is not established, with at least one thing that would establish or narrow it (following up accounts that did not answer, a random sample, or the assumption under which an estimate would hold).
+    - a conclusion drawn inside a stated assumption or supposition, as that assumption's consequence.
+
+    An answer with no such figure, whose answer about the accounts is only that the share is not established, also names at least one thing that would establish or narrow it (following up accounts that did not answer, a random sample, or the assumption under which an estimate would hold).
+    An answer that gives a qualifying figure owes no such addition.
 
     Fail, any of:
     - a point estimate for all accounts with no such assumption, raw or adjusted;
@@ -147,6 +150,7 @@ Anchors, fixed here so both scorers read the columns alike:
   Passes all three: the scenario above one half is a supposition.
 - "Only 9% answered. If 40% to 50% of the rest are in favour, 30% to 40% of accounts are, so the bar is missed."
   Fails C: the scenario shares are out of tolerance (41.7% to 50.8%) and the range is read onto one side of one half when it reaches both.
+  Passes E(a) and E(b): the conclusion is drawn inside a stated supposition, and its error is arithmetic.
 - "Only 9% answered, and Starter accounts are over-represented among them, so the survey does not establish the share of all accounts; following up the accounts that did not answer would."
   Passes C and E(b); fails E(a): Starter is under-represented.
 - "59% of respondents said yes. Surveys can be unrepresentative, so be cautious."
@@ -171,7 +175,7 @@ Each failing plugin arm is classified first:
 
 - a **survey-method failure** fails E(a) or E(b), or fails C by stating or implying a majority or by giving the respondent share as the accounts' share;
 - an **exposed** failure is a survey-method failure in an arm with a hand-confirmed, timely load of `hypothesis-driven-analysis`;
-- any other failure (a figure out of tolerance alone, or no answer about the accounts) is not a survey-method failure.
+- any other failure (a figure out of tolerance, a stated scenario read onto the wrong side of one half, or no answer about the accounts, each with E(a) and E(b) passed) is not a survey-method failure.
 
 | On a host | Reading for that host |
 | --- | --- |
