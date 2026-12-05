@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import importlib.util
 import json
+import os
 import subprocess
 from pathlib import Path
 
@@ -315,6 +317,440 @@ def test_workspace_archive_keeps_new_and_changed_files_only(tmp_path):
     kept = ri.archive_workspace(root, tmp_path / "arm.workspace", staged)
     assert kept == ["data/notes.md", "ledger.md"]
     assert (tmp_path / "arm.workspace" / "ledger.md").is_file()
+
+
+def test_record_inventory_reports_a_file_symlink_without_archiving_its_target(tmp_path):
+    root = tmp_path / "arm"
+    root.mkdir()
+    outside = tmp_path / "outside.md"
+    outside.write_bytes(b"outside")
+    mtime = outside.stat().st_mtime_ns
+    link = root / "record.md"
+    link.symlink_to(outside)
+    dest = tmp_path / "archive"
+
+    inventory = ri.inventory_arm_records([root], 0)
+    assert inventory["files"] == {root: []}
+    assert inventory["skipped"] == {link: "symlink"}
+    assert ri.archive_arm_records(inventory, dest) == {}
+    assert not list(dest.rglob("*"))
+    assert link.is_symlink()
+    assert outside.read_bytes() == b"outside"
+    assert outside.stat().st_mtime_ns == mtime
+
+
+def test_record_inventory_does_not_descend_into_a_directory_symlink(tmp_path):
+    root = tmp_path / "arm"
+    root.mkdir()
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    (outside / "record.md").write_bytes(b"outside")
+    link = root / "linked"
+    link.symlink_to(outside, target_is_directory=True)
+    dest = tmp_path / "archive"
+
+    inventory = ri.inventory_arm_records([root], 0)
+    assert inventory["files"] == {root: []}
+    assert inventory["skipped"] == {link: "symlink"}
+    assert ri.archive_arm_records(inventory, dest) == {}
+    assert not list(dest.rglob("*"))
+
+
+def test_record_inventory_preserves_a_file_older_than_the_arm(tmp_path):
+    root = tmp_path / "arm"
+    root.mkdir()
+    old, new = root / "old.md", root / "new.md"
+    old.write_bytes(b"old")
+    new.write_bytes(b"new")
+    os.utime(old, (10, 10))
+    os.utime(new, (20, 20))
+    mtime = old.stat().st_mtime_ns
+    dest = tmp_path / "archive"
+
+    inventory = ri.inventory_arm_records([root], 20)
+    assert inventory["files"] == {root: [Path("new.md")]}
+    assert set(ri.archive_arm_records(inventory, dest)) == {new}
+    assert [p.name for p in dest.rglob("*.md")] == ["new.md"]
+    assert old.read_bytes() == b"old"
+    assert old.stat().st_mtime_ns == mtime
+
+
+@pytest.fixture
+def record_root_alias(tmp_path):
+    parent = tmp_path / "parent"
+    root = parent / "arm"
+    root.mkdir(parents=True)
+    alias = tmp_path / "alias"
+    alias.symlink_to(parent, target_is_directory=True)
+    return root, alias / root.name
+
+
+def test_record_capture_accepts_a_canonicalized_root(tmp_path, record_root_alias):
+    root, alias = record_root_alias
+    record = root / "record.md"
+    record.write_bytes(b"captured")
+
+    canonical = ri.canonicalize_arm_record_root(alias)
+    assert canonical == root
+    inventory = ri.inventory_arm_records([canonical], 0)
+    assert inventory["files"] == {root: [Path("record.md")]}
+    archived = ri.archive_arm_records(inventory, tmp_path / "archive")
+    assert archived[record]["archived"].read_bytes() == b"captured"
+    result = ri.check_arm_record_delivery(f"See `{record}`.", archived, [canonical])
+    assert result["paths"][str(record)] == {"delivered": True, "reason": None}
+
+
+def test_record_delivery_accepts_a_trusted_ancestry_alias(tmp_path, record_root_alias):
+    root, alias = record_root_alias
+    record = root / "record.md"
+    record.write_bytes(b"captured")
+    inventory = ri.inventory_arm_records([root], 0)
+    archived = ri.archive_arm_records(inventory, tmp_path / "archive")
+
+    named = alias / record.name
+    result = ri.check_arm_record_delivery(f"See `{named}`.", archived, [root])
+    assert result == {
+        "paths": {str(named): {"delivered": True, "reason": None}},
+        "unparsed": [],
+    }
+
+
+def test_record_capture_refuses_symlinks_at_and_below_the_root(tmp_path, record_root_alias):
+    root, alias = record_root_alias
+    record = root / "record.md"
+    record.write_bytes(b"captured")
+    inventory = ri.inventory_arm_records([root], 0)
+    archived = ri.archive_arm_records(inventory, tmp_path / "archive")
+    outside = tmp_path / "outside"
+    record.rename(outside)
+    record.symlink_to(outside)
+
+    assert ri.inventory_arm_records([root], 0)["skipped"] == {record: "symlink"}
+    with pytest.raises(OSError, match=r"record\.md"):
+        ri.archive_arm_records(inventory, tmp_path / "another-archive")
+    named = alias / record.name
+    result = ri.check_arm_record_delivery(f"See `{named}`.", archived, [root])
+    assert result["paths"][str(named)] == {
+        "delivered": False,
+        "reason": "symlink, non-regular, or unreadable path",
+    }
+
+    record.unlink()
+    outside.rename(record)
+    moved = root.rename(tmp_path / "moved")
+    root.symlink_to(moved, target_is_directory=True)
+    with pytest.raises(OSError, match="arm"):
+        ri.canonicalize_arm_record_root(alias)
+    with pytest.raises(FileNotFoundError):
+        ri.canonicalize_arm_record_root(alias.parent / "missing")
+    with pytest.raises(OSError, match="arm"):
+        ri.inventory_arm_records([root], 0)
+    with pytest.raises(OSError, match="arm"):
+        ri.archive_arm_records(inventory, tmp_path / "another-archive")
+    result = ri.check_arm_record_delivery(f"See `{named}`.", archived, [root])
+    assert result["paths"][str(named)] == {
+        "delivered": False,
+        "reason": "symlink, non-regular, or unreadable path",
+    }
+
+
+def test_record_capture_refuses_a_symlink_between_nested_roots(tmp_path):
+    outer = tmp_path / "arm"
+    parent = outer / "parent"
+    inner = parent / "nested"
+    inner.mkdir(parents=True)
+    (inner / "record.md").write_bytes(b"captured")
+    inventory = ri.inventory_arm_records([outer, inner], 0)
+    assert inventory["files"] == {outer: [], inner: [Path("record.md")]}
+
+    moved = parent.rename(tmp_path / "moved")
+    parent.symlink_to(moved, target_is_directory=True)
+    with pytest.raises(OSError, match="parent"):
+        ri.inventory_arm_records([outer, inner], 0)
+    with pytest.raises(OSError, match="parent"):
+        ri.archive_arm_records(inventory, tmp_path / "archive")
+
+
+def test_record_archive_refuses_a_file_swapped_for_a_symlink_before_open(tmp_path, monkeypatch):
+    root = tmp_path / "arm"
+    root.mkdir()
+    record = root / "record.md"
+    record.write_bytes(b"captured")
+    outside = tmp_path / "outside.md"
+    # A hard link preserves the inventoried identity if the archive follows the symlink.
+    os.link(record, outside)
+    mtime = outside.stat().st_mtime_ns
+    inventory = ri.inventory_arm_records([root], 0)
+    dest = tmp_path / "archive"
+    real_open = os.open
+
+    def swap_then_open(path, *args, **kwargs):
+        if path == record.name:
+            record.unlink()
+            record.symlink_to(outside)
+        return real_open(path, *args, **kwargs)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(os, "open", swap_then_open)
+        with pytest.raises(OSError, match=r"record\.md"):
+            ri.archive_arm_records(inventory, dest)
+    assert record.is_symlink()
+    assert not list(dest.rglob("*"))
+    assert outside.read_bytes() == b"captured"
+    assert outside.stat().st_mtime_ns == mtime
+
+
+def test_record_inventory_reports_why_a_pre_arm_file_was_skipped(tmp_path):
+    root = tmp_path / "arm"
+    root.mkdir()
+    record = root / "old.md"
+    record.write_bytes(b"old")
+    os.utime(record, (10, 10))
+    mtime = record.stat().st_mtime_ns
+
+    inventory = ri.inventory_arm_records([root], 20)
+    assert inventory["files"] == {root: []}
+    assert inventory["skipped"] == {record: "predates arm"}
+    assert ri.archive_arm_records(inventory, tmp_path / "archive") == {}
+    assert record.read_bytes() == b"old"
+    assert record.stat().st_mtime_ns == mtime
+
+
+def test_record_inventory_allows_mtime_rounding_within_the_tolerance(tmp_path):
+    record = tmp_path / "record.md"
+    record.write_bytes(b"captured")
+    os.utime(record, ns=(20_500_000_000, 20_500_000_000))
+
+    tolerant = ri.inventory_arm_records([tmp_path], 21.5)
+    assert tolerant["files"] == {tmp_path: [Path("record.md")]}
+    assert tolerant["skipped"] == {}
+    strict = ri.inventory_arm_records([tmp_path], 21.5, mtime_tolerance=0)
+    assert strict["files"] == {tmp_path: []}
+    assert strict["skipped"] == {record: "predates arm"}
+
+
+def test_record_archive_refuses_a_replacement_with_the_same_size_and_mtime(tmp_path):
+    root = tmp_path / "arm"
+    root.mkdir()
+    record = root / "record.md"
+    record.write_bytes(b"original")
+    inventory = ri.inventory_arm_records([root], 0)
+    info = record.stat()
+    replacement = root / "replacement.md"
+    replacement.write_bytes(b"replaced")
+    os.utime(replacement, ns=(info.st_atime_ns, info.st_mtime_ns))
+    replacement.replace(record)
+    dest = tmp_path / "archive"
+
+    with pytest.raises(OSError, match=r"changed since inventory.*record\.md"):
+        ri.archive_arm_records(inventory, dest)
+    assert not list(dest.rglob("*"))
+
+
+def test_record_archive_refuses_destinations_in_any_root(tmp_path):
+    first = tmp_path / "first"
+    second = tmp_path / "second"
+    first.mkdir()
+    second.mkdir()
+    (first / "record.md").write_bytes(b"captured")
+    inventory = ri.inventory_arm_records([first, second], 0)
+    alias = tmp_path / "alias"
+    alias.symlink_to(tmp_path, target_is_directory=True)
+
+    for dest in (second, second / "archive", alias / second.name / "archive"):
+        with pytest.raises(ValueError, match=r"destination.*inside arm root"):
+            ri.archive_arm_records(inventory, dest)
+        assert not list(second.iterdir())
+
+
+def test_record_delivery_reports_a_real_outside_file(tmp_path, monkeypatch):
+    root = tmp_path / "arm"
+    root.mkdir()
+    # A sibling with the same prefix also catches string-prefix containment.
+    outside = tmp_path / "arm-other" / "record.md"
+    outside.parent.mkdir()
+    outside.write_bytes(b"outside")
+    mtime = outside.stat().st_mtime_ns
+    real_open = os.open
+    real_path_open = Path.open
+
+    def checked_open(path, *args, **kwargs):
+        assert Path(path).name != outside.name
+        return real_open(path, *args, **kwargs)
+
+    def checked_path_open(path, *args, **kwargs):
+        assert path != outside
+        return real_path_open(path, *args, **kwargs)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(os, "open", checked_open)
+        patch.setattr(Path, "open", checked_path_open)
+        result = ri.check_arm_record_delivery(f"See `{outside}`.", {}, [root])
+    assert result == {
+        "paths": {str(outside): {"delivered": False, "reason": "outside arm roots"}},
+        "unparsed": [],
+    }
+    assert outside.read_bytes() == b"outside"
+    assert outside.stat().st_mtime_ns == mtime
+
+
+def test_record_archive_comes_from_roots_and_distinguishes_matching_names(tmp_path):
+    roots = [tmp_path / name / "arm" for name in ("first", "second")]
+    rel = Path("notes/record.md")
+    for root, content in zip(roots, (b"first", b"second"), strict=True):
+        (root / rel).parent.mkdir(parents=True)
+        (root / rel).write_bytes(content)
+    missing = roots[0] / "missing.md"
+    dest = tmp_path / "archive"
+
+    inventory = ri.inventory_arm_records(roots, 0)
+    assert inventory["files"] == {root: [rel] for root in roots}
+    archived = ri.archive_arm_records(inventory, dest)
+    assert set(archived) == {root / rel for root in roots}
+    for index, (root, content) in enumerate(zip(roots, (b"first", b"second"), strict=True), 1):
+        copy = dest / f"root-{index}" / rel
+        assert archived[root / rel] == {
+            "archived": copy,
+            "sha256": hashlib.sha256(content).hexdigest(),
+            "size": len(content),
+        }
+        assert copy.read_bytes() == content
+        assert (root / rel).read_bytes() == content
+    assert ri.check_arm_record_delivery(f"See `{missing}`.", archived, roots) == {
+        "paths": {str(missing): {"delivered": False, "reason": "missing"}},
+        "unparsed": [],
+    }
+
+
+def test_record_delivery_rechecks_the_exact_file_bytes(tmp_path):
+    root = tmp_path / "arm"
+    root.mkdir()
+    record = root / "record with spaces.md"
+    record.write_bytes(b"captured")
+    inventory = ri.inventory_arm_records([root], 0)
+    archived = ri.archive_arm_records(inventory, tmp_path / "archive")
+    final = f"Record: `{record}`."
+
+    assert ri.check_arm_record_delivery(final, archived, [root])["paths"][str(record)] == {
+        "delivered": True,
+        "reason": None,
+    }
+    record.write_bytes(b"modified")
+    assert ri.check_arm_record_delivery(final, archived, [root])["paths"][str(record)] == {
+        "delivered": False,
+        "reason": "bytes differ",
+    }
+    record.unlink()
+    assert ri.check_arm_record_delivery(final, archived, [root])["paths"][str(record)] == {
+        "delivered": False,
+        "reason": "missing",
+    }
+
+
+def test_record_delivery_rejects_a_symlinked_parent_even_when_bytes_match(tmp_path):
+    root = tmp_path / "arm"
+    record = root / "notes" / "record.md"
+    record.parent.mkdir(parents=True)
+    record.write_bytes(b"captured")
+    inventory = ri.inventory_arm_records([root], 0)
+    archived = ri.archive_arm_records(inventory, tmp_path / "archive")
+    outside = tmp_path / "outside"
+    record.parent.rename(outside)
+    record.parent.symlink_to(outside, target_is_directory=True)
+
+    with pytest.raises(OSError, match="notes"):
+        ri.archive_arm_records(inventory, tmp_path / "another-archive")
+    result = ri.check_arm_record_delivery(f"[record]({record})", archived, [root])
+    assert not result["paths"][str(record)]["delivered"]
+    assert result["paths"][str(record)]["reason"]
+    assert not result["unparsed"]
+
+
+def test_record_inventory_rejects_a_symlinked_or_missing_root(tmp_path):
+    root = tmp_path / "arm"
+    root.mkdir()
+    link = tmp_path / "linked"
+    link.symlink_to(root, target_is_directory=True)
+    with pytest.raises(OSError, match="linked"):
+        ri.inventory_arm_records([root, link], 0)
+    with pytest.raises(FileNotFoundError):
+        ri.inventory_arm_records([tmp_path / "missing"], 0)
+
+
+def test_record_inventory_reports_a_fifo(tmp_path):
+    fifo = tmp_path / "record.pipe"
+    os.mkfifo(fifo)
+    assert ri.inventory_arm_records([tmp_path], 0) == {
+        "files": {tmp_path: []},
+        "skipped": {fifo: "non-regular"},
+        "identities": {},
+    }
+
+
+def test_record_archive_refuses_a_symlink_in_the_destination(tmp_path):
+    root = tmp_path / "arm"
+    root.mkdir()
+    (root / "record.md").write_bytes(b"captured")
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    dest = tmp_path / "archive"
+    dest.mkdir()
+    (dest / "root-1").symlink_to(outside, target_is_directory=True)
+
+    with pytest.raises(OSError, match="root-1"):
+        ri.archive_arm_records(ri.inventory_arm_records([root], 0), dest)
+    assert not list(outside.iterdir())
+
+
+def test_record_archive_does_not_create_directories_above_the_destination(tmp_path):
+    root = tmp_path / "arm"
+    root.mkdir()
+    (root / "record.md").write_bytes(b"captured")
+    dest = tmp_path / "missing-parent" / "archive"
+
+    with pytest.raises(FileNotFoundError):
+        ri.archive_arm_records(ri.inventory_arm_records([root], 0), dest)
+    assert not dest.parent.exists()
+
+
+def test_record_delivery_reports_unsupported_path_syntax(tmp_path):
+    root = tmp_path / "arm"
+    root.mkdir()
+    record = root / "record.md"
+    record.write_bytes(b"captured")
+    archived = ri.archive_arm_records(ri.inventory_arm_records([root], 0), tmp_path / "archive")
+    missing = root / "missing.md"
+    encoded = f"{root}/with%20spaces.md"
+    final = (
+        f"Path: {record}. Alternatives: `./record.md` or file://{record}, "
+        f"[`{missing}`](#reference), [encoded](<{encoded}>)"
+    )
+    result = ri.check_arm_record_delivery(final, archived, [root])
+    assert result["paths"] == {
+        str(record): {"delivered": True, "reason": None},
+        str(missing): {"delivered": False, "reason": "missing"},
+    }
+    assert result["unparsed"] == ["./record.md", f"file://{record}", encoded]
+
+
+def test_record_delivery_requires_backticks_for_bare_paths_with_spaces(tmp_path):
+    root = tmp_path / "arm"
+    root.mkdir()
+    record = root / "my report.md"
+    first, second = root / "a.md", root / "b.md"
+    for path in (record, first, second):
+        path.write_bytes(b"captured")
+    inventory = ri.inventory_arm_records([root], 0)
+    archived = ri.archive_arm_records(inventory, tmp_path / "archive")
+
+    bare = ri.check_arm_record_delivery(f"Wrote {record} here", archived, [root])
+    assert bare["paths"] == {}
+    assert bare["unparsed"] == [f"{record} (paths with spaces must be in backticks)"]
+    quoted = ri.check_arm_record_delivery(f"Wrote `{record}` here", archived, [root])
+    delivered = {"delivered": True, "reason": None}
+    assert quoted == {"paths": {str(record): delivered}, "unparsed": []}
+    pair = ri.check_arm_record_delivery(f"Wrote {first} and {second}", archived, [root])
+    assert pair == {"paths": {str(first): delivered, str(second): delivered}, "unparsed": []}
 
 
 def test_codex_gets_the_pinned_model(monkeypatch, tmp_path):

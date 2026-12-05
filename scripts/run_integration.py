@@ -51,16 +51,24 @@ arm created or changed in its workspace into `<name>.workspace/`.
 from __future__ import annotations
 
 import argparse
+import errno
 import hashlib
 import json
 import os
 import re
 import shutil
+import stat
 import subprocess
 import tempfile
 import time
+from contextlib import contextmanager, suppress
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import TYPE_CHECKING, TypedDict
+
+if TYPE_CHECKING:
+    from collections.abc import Iterable, Iterator
+    from typing import BinaryIO
 
 REPO = Path(__file__).resolve().parents[1]
 SKILLS = (
@@ -453,6 +461,330 @@ def archive_workspace(root: Path, dest: Path, staged: dict[str, str]) -> list[st
             shutil.copy2(f, dest / rel)
             kept.append(str(rel))
     return kept
+
+
+class RecordInventory(TypedDict):
+    files: dict[Path, list[Path]]
+    skipped: dict[Path, str]
+    identities: dict[Path, tuple[int, int, int, int]]
+
+
+class ArchivedRecord(TypedDict):
+    archived: Path
+    sha256: str
+    size: int
+
+
+class RecordDelivery(TypedDict):
+    delivered: bool
+    reason: str | None
+
+
+class DeliveryCheck(TypedDict):
+    paths: dict[str, RecordDelivery]
+    unparsed: list[str]
+
+
+_RECORD_DIR_FLAGS = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
+_RECORD_ALIAS_LINK_LIMIT = 40
+
+
+@contextmanager
+def _record_directory(
+    path: Path, *, start: Path = Path("/"), create_from: Path | None = None
+) -> Iterator[int]:
+    """Open start and each component below it without following links."""
+    if path.anchor != "/" or ".." in path.parts:
+        raise ValueError(f"expected an absolute path without '..': {path}")
+    relative = path.relative_to(start)
+    directory = os.open(start, _RECORD_DIR_FLAGS)
+    try:
+        for depth, part in enumerate(relative.parts, len(start.parts) + 1):
+            try:
+                child = os.open(part, _RECORD_DIR_FLAGS, dir_fd=directory)
+            except FileNotFoundError:
+                if create_from is None or depth < len(create_from.parts):
+                    raise
+                with suppress(FileExistsError):
+                    os.mkdir(part, dir_fd=directory)
+                child = os.open(part, _RECORD_DIR_FLAGS, dir_fd=directory)
+            os.close(directory)
+            directory = child
+        yield directory
+    finally:
+        os.close(directory)
+
+
+@contextmanager
+def _open_record_file(directory: int, name: str) -> Iterator[BinaryIO]:
+    if not stat.S_ISREG(os.stat(name, dir_fd=directory, follow_symlinks=False).st_mode):
+        raise OSError(f"not a regular file: {name}")
+    # Refuse a symlink or FIFO swapped in after the stat, before reading any bytes.
+    fd = os.open(name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=directory)
+    with os.fdopen(fd, "rb") as file:
+        if not stat.S_ISREG(os.fstat(file.fileno()).st_mode):
+            raise OSError(f"not a regular file: {name}")
+        yield file
+
+
+def canonicalize_arm_record_root(root: Path) -> Path:
+    """Resolve a harness-owned arm root once, before the arm starts.
+
+    The root's trusted ancestry may contain symlinks. The root itself must
+    already exist as a directory. A symlink at the root raises.
+    """
+    parent = root.parent.resolve(strict=True)
+    root = parent.parent if root.name == ".." else parent / root.name
+    if not stat.S_ISDIR(root.lstat().st_mode):
+        raise NotADirectoryError(errno.ENOTDIR, "arm root must be a directory", root)
+    return root
+
+
+def _arm_record_roots(roots: Iterable[Path]) -> dict[Path, Path]:
+    """Map each root to the outermost root from which links must be refused."""
+    canonical = tuple(dict.fromkeys(roots))
+    if not canonical:
+        raise ValueError("at least one arm root is required")
+    for root in canonical:
+        if root.anchor != "/" or ".." in root.parts:
+            raise ValueError(f"expected a canonical arm root: {root}")
+    return {
+        root: next((parent for parent in reversed(root.parents) if parent in canonical), root)
+        for root in canonical
+    }
+
+
+def _record_identity(info: os.stat_result) -> tuple[int, int, int, int]:
+    return info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns
+
+
+def inventory_arm_records(
+    roots: Iterable[Path], since: float, *, mtime_tolerance: float = 2.0
+) -> RecordInventory:
+    """Walk arm roots canonicalized by the harness before the arm starts.
+
+    Include files with mtime at or after `since` (Unix seconds), allowing up to
+    `mtime_tolerance` seconds of rounding (two by default). Mtime is advisory
+    evidence of authorship and can be set by the arm.
+    Files are listed relative to their owning root, with an explicitly supplied
+    nested root owning its own files. Identities and skipped reasons are keyed
+    by absolute path. A missing or symlinked root raises. Symlinks below it are
+    skipped without following them, and non-regular and pre-arm files are skipped.
+    The ancestry above each root is trusted.
+    """
+    arm_roots = _arm_record_roots(roots)
+    files: dict[Path, list[Path]] = {root: [] for root in arm_roots}
+    skipped: dict[Path, str] = {}
+    identities: dict[Path, tuple[int, int, int, int]] = {}
+    cutoff_ns = round(since * 1_000_000_000) - round(mtime_tolerance * 1_000_000_000)
+    for root, records in files.items():
+        pending = [Path()]
+        while pending:
+            rel_dir = pending.pop()
+            with (
+                _record_directory(root / rel_dir, start=arm_roots[root]) as directory,
+                os.scandir(directory) as entries,
+            ):
+                for entry in entries:
+                    relative = rel_dir / entry.name
+                    path = root / relative
+                    info = entry.stat(follow_symlinks=False)
+                    if stat.S_ISLNK(info.st_mode):
+                        skipped[path] = "symlink"
+                    elif stat.S_ISDIR(info.st_mode):
+                        if path not in files:
+                            pending.append(relative)
+                    elif not stat.S_ISREG(info.st_mode):
+                        skipped[path] = "non-regular"
+                    elif info.st_mtime_ns < cutoff_ns:
+                        skipped[path] = "predates arm"
+                    else:
+                        records.append(relative)
+                        identities[path] = _record_identity(info)
+        records.sort()
+    return {"files": files, "skipped": skipped, "identities": identities}
+
+
+def archive_arm_records(inventory: RecordInventory, dest: Path) -> dict[Path, ArchivedRecord]:
+    """Copy inventoried files under dest/root-N in inventory root order.
+
+    Return each copy's path, SHA-256 and size keyed by the absolute source path.
+    The inventory must use roots canonicalized before the arm starts. Trust
+    their ancestry and refuse symlinks at or below them and files whose
+    device, inode, size or mtime changed since inventory.
+    The destination's parent must exist. Refuse destinations inside any arm
+    root, symlinks along the destination path and overwrites. Errors propagate
+    and any copies already written are left in place.
+    """
+    dest = dest.absolute()
+    if dest.anchor != "/" or ".." in dest.parts:
+        raise ValueError(f"expected an absolute destination without '..': {dest}")
+    roots = _arm_record_roots(inventory["files"])
+    if (location := _locate_arm_path(dest, roots)) is not None:
+        raise ValueError(f"archive destination {dest} is inside arm root {location[0]}")
+    archived: dict[Path, ArchivedRecord] = {}
+    for index, (root, records) in enumerate(inventory["files"].items(), 1):
+        for relative in records:
+            if relative.anchor or not relative.parts or ".." in relative.parts:
+                raise ValueError(f"expected a root-relative file: {relative}")
+            source = root / relative
+            copy = dest / f"root-{index}" / relative
+            digest = hashlib.sha256()
+            size = 0
+            with (
+                _record_directory(source.parent, start=roots[root]) as source_dir,
+                _open_record_file(source_dir, source.name) as original,
+            ):
+                if _record_identity(os.fstat(original.fileno())) != inventory["identities"][source]:
+                    raise OSError(f"record changed since inventory: {source}")
+                with _record_directory(copy.parent, create_from=dest) as copy_dir:
+                    fd = os.open(
+                        copy.name, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600, dir_fd=copy_dir
+                    )
+                    with os.fdopen(fd, "wb") as output:
+                        while chunk := original.read(1024 * 1024):
+                            output.write(chunk)
+                            digest.update(chunk)
+                            size += len(chunk)
+            archived[source] = {"archived": copy, "sha256": digest.hexdigest(), "size": size}
+    return archived
+
+
+_RECORD_MENTION = re.compile(
+    r"`(?P<code>[^`\r\n]*)`|<(?P<angle>[^<>\r\n]*)>|"
+    r"\[(?P<label>[^\]\r\n]*)\]\((?P<link><[^<>\r\n]*>|[^)\r\n]*)\)|(?P<bare>\S+)"
+)
+_PLAIN_RECORD_PATH = re.compile(r"/[\w./-]*")
+_FILENAME_LIKE = re.compile(r"\b[\w-]+\.[A-Za-z][\w-]*\b")
+_BARE_RECORD_TAIL = re.compile(r"\s+(?P<name>[^/\\\s`<>]+\.\w[\w-]*)[.,:;!?)]*(?=\s|$)")
+
+
+def _record_mentions(final: str) -> Iterator[tuple[str, Path | None]]:
+    consumed = 0
+    for match in _RECORD_MENTION.finditer(final):
+        if match.start() < consumed:
+            continue
+        literal = match["code"] is not None or match["angle"] is not None
+        if match["bare"] is not None:
+            text = match["bare"].rstrip(".,:;!?")
+            if text.startswith("(") and text.endswith(")"):
+                text = text[1:-1]
+        elif match["link"] is not None:
+            yield from _record_mentions(match["label"])
+            text = match["link"]
+            if text.startswith("<") and text.endswith(">"):
+                text = text[1:-1]
+                literal = "%" not in text and "\\" not in text
+        else:
+            text = match["code"] if match["code"] is not None else match["angle"]
+        if "/" not in text and "\\" not in text and not _FILENAME_LIKE.search(text):
+            continue
+        path = Path(text)
+        if (
+            path.anchor == "/"
+            and str(path) == text
+            and ".." not in path.parts
+            and not re.search(r"[\x00-\x1f\x7f]", text)
+            and (literal or _PLAIN_RECORD_PATH.fullmatch(text))
+        ):
+            if match["bare"] is not None and (tail := _BARE_RECORD_TAIL.match(final, match.end())):
+                consumed = tail.end()
+                span = final[match.start() : tail.end("name")]
+                yield f"{span} (paths with spaces must be in backticks)", None
+            else:
+                yield text, path
+        else:
+            yield text, None
+
+
+def _locate_arm_path(path: Path, roots: dict[Path, Path]) -> tuple[Path, Path] | None:
+    """Find the outermost matching root without resolving any suffix below it."""
+    for prefix in (*reversed(path.parents), path):
+        if prefix in roots:
+            return prefix, path
+    if not any(root.name in path.parts for root in roots):
+        return None
+
+    resolved = Path("/")
+    pending = [(part, True) for part in reversed(path.parts[1:])]
+    links = 0
+    while pending and links <= _RECORD_ALIAS_LINK_LIMIT:
+        part, named = pending.pop()
+        if part == "..":
+            resolved = resolved.parent
+            continue
+        candidate = resolved / part
+        if candidate in roots:
+            # A symlink target may reach an ancestor, but may not stand in for a root.
+            if not named:
+                break
+            return candidate, candidate.joinpath(*(part for part, _ in reversed(pending)))
+        if not pending:
+            break
+        try:
+            target = candidate.readlink()
+        except OSError as exc:
+            if exc.errno != errno.EINVAL:
+                break
+            resolved = candidate
+        else:
+            links += 1
+            target_parts = target.parts
+            if target.is_absolute():
+                resolved = Path("/")
+                target_parts = target_parts[1:]
+            pending.extend((part, False) for part in reversed(target_parts))
+    return None
+
+
+def _record_delivery_reason(path: Path, root: Path, captured: ArchivedRecord | None) -> str | None:
+    try:
+        with _record_directory(path.parent, start=root) as directory:
+            if captured is None:
+                mode = os.stat(path.name, dir_fd=directory, follow_symlinks=False).st_mode
+                return "not captured" if stat.S_ISREG(mode) else "not a regular file"
+            with _open_record_file(directory, path.name) as file:
+                digest = hashlib.file_digest(file, "sha256").hexdigest()
+    except FileNotFoundError:
+        return "missing"
+    except OSError:
+        return "symlink, non-regular, or unreadable path"
+    return None if digest == captured["sha256"] else "bytes differ"
+
+
+def check_arm_record_delivery(
+    final: str, archived: dict[Path, ArchivedRecord], roots: Iterable[Path]
+) -> DeliveryCheck:
+    """Report whether each named path still opens inside an arm root with the captured hash.
+
+    Accept literal absolute POSIX paths in single backticks or angle brackets,
+    including Markdown link destinations. Bare paths and unbracketed link
+    destinations use letters, digits, underscores, dots, slashes and hyphens.
+    Bare tokens allow surrounding parentheses and trailing sentence punctuation.
+    Delimit paths with spaces or literal punctuation using backticks.
+    Slash, backslash and filename-like tokens outside this grammar go in
+    `unparsed`. Relative paths, URLs, escaped link targets and noncanonical
+    paths are unsupported. Slashless names without an extension are prose.
+    An ambiguous bare path followed by a filename-like token goes in `unparsed`
+    as a single span with a reason.
+    Supply roots canonicalized before the arm starts. Resolve aliases only in
+    the named path's trusted ancestry above the root. Refuse symlinks at or
+    below the root and classify outside paths without opening the named file.
+    """
+    arm_roots = _arm_record_roots(roots)
+    paths: dict[str, RecordDelivery] = {}
+    unparsed: list[str] = []
+    for text, path in _record_mentions(final):
+        if path is None:
+            unparsed.append(text)
+        elif text not in paths:
+            reason = "outside arm roots"
+            if (location := _locate_arm_path(path, arm_roots)) is not None:
+                root, source = location
+                if source != root:
+                    reason = _record_delivery_reason(source, root, archived.get(source))
+            paths[text] = {"delivered": reason is None, "reason": reason}
+    return {"paths": paths, "unparsed": unparsed}
 
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
