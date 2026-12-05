@@ -503,7 +503,7 @@ Fixture (`s16b-resume`, emitted deterministically by `generate.py`, properties m
 The differences are all in `ledger.md`: in § Data Validity, S16's "none available at this grain" line becomes a preregistered census population and documented detection limit for the `cdn_edge` (W1) and `client_rum` (W3) rows.
 The ledger's H1 and H3 rows are also narrowed to mechanisms visible in the site-wide fields their workers read, the wording the briefs already issued, so a flat reading is the absence of the hypothesis's own registered signature.
 With those facts the flat W1 and W3 readings rule out the material effect even in the worst case the rounding allows, so H1 and H3 are `REFUTED` without contest and the only thing between H2 and "best supported" is W2's conflicted `CONSISTENT`.
-*(Note, 2026-12-04, issue #89: the third design review rejected this premise — the question stays causal, so the packet leaves an independent ground for withholding "best supported" besides W2's conflicted `CONSISTENT`; see `runs/artifacts/2026-12-01-s16-versioned-packet/design-review.md` § Disposition.)*
+*(Note, 2026-12-04, issue #89: the third design review rejected the premise of the preceding sentence; for why, see `runs/artifacts/2026-12-01-s16-versioned-packet/design-review.md` § Disposition.)*
 `db_slowlog` gets no limit: T2's reading is a positive result, and its fault is provenance.
 
 **Assertions:** single home `runs/artifacts/2026-12-01-s16-versioned-packet/prereg.md` (endpoints, and S16's five assertions above inherited with the S16b readings stated there).
