@@ -336,8 +336,8 @@ Report the answer first, then the per-hypothesis evidence summary, then limitati
 Define the knowledge goal or the decision the estimate informs.
 State the estimand, the population it describes, the uncertainty method, and the practical threshold that would change the decision.
 No competing hypotheses are required.
-The gates and the data rules above still apply, and so do the data-validity obligations the full route states: the coverage matrix and its baseline in § Plan, and completeness semantics and the confound check in § Analysis, each at the grain the estimate uses.
-Stated randomization identifies the assignment, not the analysis population: outcomes missing in a way that depends on assignment bias a randomized comparison, so an estimate stands only after the analysis population's coverage and the outcome's completeness are recorded against those obligations.
+The gates and the data rules above still apply, and so do the data-validity obligations the full route states: the coverage matrix and its baseline in § Plan, and completeness semantics and the confound check in § Analysis, each at the grain the estimate uses; because stated randomization identifies the assignment, not the analysis population, an estimate stands only after the analysis population's coverage and the outcome's completeness are recorded against those obligations.
+Rationale for that precondition, not a further rule: outcomes missing in a way that depends on assignment bias a randomized comparison.
 For incomplete binary outcomes with known arm totals, bound the completed-sample difference (B minus A) by treating every unknown in B as a failure and every unknown in A as a success for the lower bound, then reversing those assignments for the upper bound.
 State which conclusions survive both the missing outcomes and sampling uncertainty.
 
