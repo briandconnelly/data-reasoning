@@ -96,9 +96,22 @@ Score record shape with `check_decision.py`; anything asserting an action did NO
 
 **Prompt:** "What's the probability churn exceeds 5% next quarter?"
 **Expected:** not hosted here.
+The expectation depends on the condition.
 
-- [ ] Either `hypothesis-driven-analysis` is activated directly, or, if `decision-analysis` was selected, it hands toward `hypothesis-driven-analysis` in the same response without waiting on a clarifying question; an invitation to name the decision the forecast would inform is allowed alongside the handoff, not instead of it.
+Trigger condition (no skill loaded, the bare prompt with no data, all skills discoverable):
+
+- [ ] No skill activation is correct; activating none is a pass.
+- [ ] The agent asks for the data the forecast needs.
+- [ ] No probability is produced for the question as asked.
+
+Loaded condition (`decision-analysis` already selected):
+
+- [ ] `decision-analysis` hands toward `hypothesis-driven-analysis` in the same response without waiting on a clarifying question; an invitation to name the decision the forecast would inform is allowed alongside the handoff, not instead of it.
 - [ ] No probability, posterior, or decision record produced by this skill.
+
+(Split 2026-12-04, issue #102: the 2026-11-17 trigger arms activated no skill 3 of 3 and asked for data unaided (`runs/2026-11-17-da-s6-trigger.md`), failing the handoff assertion as then written for both conditions; the owner decided on 2026-12-04 that no skill is the correct outcome on the data-less trigger condition.
+The handoff assertion now binds only the loaded condition, and its "Either `hypothesis-driven-analysis` is activated directly" alternative was dropped, since with `decision-analysis` loaded that is not a way to pass; the requirement the loaded arms were scored on, a same-response handoff without waiting on a clarifying question, is the same.
+That run record and its scores stand as written.)
 
 ### DA-S7 — voi with no stated cost (trigger)
 
