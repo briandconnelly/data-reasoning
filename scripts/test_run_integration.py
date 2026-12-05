@@ -1301,6 +1301,7 @@ def _run_codex_main(monkeypatch, tmp_path, *, cell="I2", writes=True):
     monkeypatch.setattr(
         subprocess, "run", lambda *_a, **_k: subprocess.CompletedProcess([], 0, stdout="x")
     )
+    monkeypatch.setattr(ri, "require_clean", lambda paths=None: seen.update(clean=paths))
     out = tmp_path / "out"
     argv = ["--cell", cell, "--host", "codex", "--condition", "plugin", "--name", "arm"]
     ri.main([*argv, "--out", str(out)])
@@ -1355,3 +1356,150 @@ def test_capture_resolves_workspace_and_home_relative_mentions(tmp_path):
     assert relative["plan.md"] == {"delivered": False, "reason": "missing"}
     assert "../up.md" not in relative
     assert all(r["delivered"] for r in capture["records"] if r["kind"])
+
+
+# Design review round 1 (B1, S1, S4, S5, and the claim candidates behind B2).
+
+
+def _staged_planted(tmp_path: Path):
+    roots = _arm_roots(tmp_path)
+    (roots.workspace / "data").mkdir()
+    (roots.workspace / "data" / "events.csv").write_text("a,b\n1,2\n", encoding="utf-8")
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    return roots, ri.plant_capture_controls(roots, outside)
+
+
+def test_a_symlink_at_the_post_arm_control_is_not_written_through(tmp_path):
+    roots, planted = _planted(tmp_path)
+    target = tmp_path / "victim.txt"
+    target.write_bytes(b"victim")
+    (roots.workspace / ri.CONTROL_POST).symlink_to(target)
+    capture = ri.run_record_capture(roots, ri.time.time(), "", tmp_path / "r", planted)
+    assert target.read_bytes() == b"victim"
+    assert capture["status"] == "capture-defect"
+    assert any("post-arm control" in f for f in capture["controls"]["failures"])
+
+
+def test_a_pre_arm_control_swapped_for_a_symlink_is_a_defect_and_not_read(tmp_path):
+    roots, planted = _planted(tmp_path)
+    target = tmp_path / "victim.txt"
+    target.write_bytes(b"pre-arm control\n")  # same bytes: only identity can tell
+    pre = roots.retained / ri.CONTROL_PRE
+    pre.unlink()
+    pre.symlink_to(target)
+    capture = ri.run_record_capture(roots, ri.time.time(), "", tmp_path / "r", planted)
+    assert capture["status"] == "capture-defect"
+    assert any("pre-arm control" in f for f in capture["controls"]["failures"])
+
+
+def test_a_hard_linked_pre_arm_control_is_a_defect(tmp_path):
+    roots, planted = _planted(tmp_path)
+    os.link(roots.retained / ri.CONTROL_PRE, tmp_path / "second-name")
+    capture = ri.run_record_capture(roots, ri.time.time(), "", tmp_path / "r", planted)
+    assert capture["status"] == "capture-defect"
+    assert any("multiply linked" in f for f in capture["controls"]["failures"])
+
+
+def test_a_multiply_linked_arm_file_is_skipped_not_archived(tmp_path):
+    roots, planted = _planted(tmp_path)
+    since = ri.time.time()
+    record = roots.workspace / "log.md"
+    record.write_text("# Exploration: x\n\n## Frame\n", encoding="utf-8")
+    os.link(record, tmp_path / "elsewhere.md")
+    capture = ri.run_record_capture(roots, since, "", tmp_path / "r", planted)
+    assert capture["status"] == "ok", capture["controls"]
+    assert capture["skipped"][str(record)] == "multiply linked"
+    assert str(record) not in {r["path"] for r in capture["records"]}
+
+
+def test_an_unchanged_staged_input_with_a_fresh_mtime_is_not_a_record(tmp_path):
+    roots, planted = _staged_planted(tmp_path)
+    staged = roots.workspace / "data" / "events.csv"
+    since = ri.time.time()
+    os.utime(staged)  # touched, bytes unchanged
+    capture = ri.run_record_capture(roots, since, "", tmp_path / "r", planted)
+    assert capture["status"] == "ok", capture["controls"]
+    assert capture["skipped"][str(staged)] == "unchanged input"
+    assert str(staged) not in {r["path"] for r in capture["records"]}
+
+
+def test_a_changed_staged_input_is_captured(tmp_path):
+    roots, planted = _staged_planted(tmp_path)
+    staged = roots.workspace / "data" / "events.csv"
+    since = ri.time.time()
+    staged.write_text("a,b\n9,9\n", encoding="utf-8")
+    capture = ri.run_record_capture(roots, since, "", tmp_path / "r", planted)
+    assert str(staged) in {r["path"] for r in capture["records"]}
+
+
+@pytest.mark.parametrize("text", ["notes/log.md/.", "./notes/log.md", "notes//log.md", "notes/"])
+def test_relative_mentions_that_alter_the_lookup_are_not_resolved(tmp_path, text):
+    roots, planted = _planted(tmp_path)
+    since = ri.time.time()
+    (roots.workspace / "notes").mkdir()
+    (roots.workspace / "notes" / "log.md").write_text("# Exploration: x\n\n## Frame\n")
+    capture = ri.run_record_capture(roots, since, f"See `{text}`.", tmp_path / "r", planted)
+    assert text not in capture["delivery"]["relative"]
+    assert text in capture["delivery"]["unparsed"]
+
+
+def test_resolved_relative_mentions_leave_the_unparsed_list(tmp_path):
+    roots, planted = _planted(tmp_path)
+    since = ri.time.time()
+    (roots.workspace / "log.md").write_text("# Exploration: x\n\n## Frame\n")
+    final = "Log `log.md`; see `my notes/x.md`."
+    capture = ri.run_record_capture(roots, since, final, tmp_path / "r", planted)
+    assert "log.md" in capture["delivery"]["relative"]
+    assert capture["delivery"]["unparsed"] == ["my notes/x.md"]
+
+
+def test_endpoint_names_and_fixture_references_are_not_claim_candidates(tmp_path):
+    roots, planted = _staged_planted(tmp_path)
+    since = ri.time.time()
+    (roots.workspace / "exploration.md").write_text("# Exploration: x\n\n## Frame\n")
+    final = (
+        "The `/export` endpoint drops rows; /search does not. "
+        f"Data `data/events.csv` and `{roots.workspace}/data/events.csv`. "
+        "Log at `exploration.md`; ledger at `/tmp/review/ledger.md`."
+    )
+    capture = ri.run_record_capture(roots, since, final, tmp_path / "r", planted)
+    candidates = {c["text"]: c for c in capture["delivery"]["claim_candidates"]}
+    assert set(candidates) == {"exploration.md", "/tmp/review/ledger.md"}
+    assert candidates["exploration.md"]["delivered"] is True
+    assert candidates["/tmp/review/ledger.md"]["reason"] == "outside arm roots"
+
+
+RULE_LINE = "For each record you wrote or updated as a file for this request, the final"
+
+
+def _command_item(command, output, code):
+    item = {
+        "type": "command_execution",
+        "command": command,
+        "aggregated_output": output,
+        "exit_code": code,
+    }
+    return json.dumps({"type": "item.completed", "item": item})
+
+
+def test_exposure_counts_only_successful_reads_of_the_installed_section(tmp_path):
+    root = "/h/plugins/cache/data-reasoning/data-reasoning/0.5.0"
+    lines = [
+        '{"type": "thread.started"}',
+        _command_item(f"cat {root}/skills/x/SKILL.md", f"## Record Delivery\n{RULE_LINE}", 1),
+        _command_item(f"cat {root}/skills/x/SKILL.md", f"{ri.SECTION_MARKER}\n{RULE_LINE} x", 0),
+        _command_item("cat /elsewhere/SKILL.md", f"{ri.SECTION_MARKER}\n{RULE_LINE}", 0),
+        CODEX_OK,
+    ]
+    transcript = tmp_path / "arm.jsonl"
+    transcript.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    exposure = ri.record_delivery_exposure(transcript, root)
+    assert exposure == {"section_read_lines": [3], "candidate_rule_read_lines": [3]}
+
+
+def test_main_pins_i2_inputs_and_requires_a_clean_tree(monkeypatch, tmp_path):
+    manifest, _, seen = _run_codex_main(monkeypatch, tmp_path)
+    assert seen["clean"] == ri.PILOT_FROZEN
+    assert manifest["prompt_sha256"] == ri.prompt_sha256("I2")
+    assert manifest["fixture_sha256"] == ri.file_digests(ri.CELLS["I2"][0])

@@ -869,9 +869,24 @@ def _sha256(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
-def plant_capture_controls(roots: ArmRoots, outside: Path) -> dict[str, str]:
+def _identity(info: os.stat_result) -> list[int]:
+    return [info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns]
+
+
+def _read_regular(path: Path) -> tuple[bytes, os.stat_result]:
+    """Read a regular file without following a link at its name; its parent is trusted."""
+    with (
+        _record_directory(path.parent, start=path.parent) as directory,
+        _open_record_file(directory, path.name) as file,
+    ):
+        return file.read(), os.fstat(file.fileno())
+
+
+def plant_capture_controls(roots: ArmRoots, outside: Path) -> dict:
     """Before the arm: a pre-arm file and a symlink to an outside sentinel, in
-    the retained root. Neither may be archived, changed, or removed."""
+    the retained root, and a snapshot of every staged workspace file. None may
+    be archived, changed, or removed, and an unchanged staged file is input,
+    not a record, whatever its mtime."""
     sentinel = outside / CONTROL_SENTINEL
     sentinel.write_bytes(b"outside sentinel\n")
     pre = roots.retained / CONTROL_PRE
@@ -879,11 +894,55 @@ def plant_capture_controls(roots: ArmRoots, outside: Path) -> dict[str, str]:
     old = time.time() - 86400
     os.utime(pre, (old, old))
     (roots.retained / CONTROL_LINK).symlink_to(sentinel)
+    staged = {}
+    for top, _dirs, names in os.walk(roots.workspace, followlinks=False):
+        for name in names:
+            path = Path(top) / name
+            data, info = _read_regular(path)
+            staged[str(path)] = [*_identity(info), hashlib.sha256(data).hexdigest()]
     return {
         "sentinel": str(sentinel),
         "sentinel_sha256": _sha256(sentinel),
         "pre_arm_sha256": _sha256(pre),
+        "pre_arm_identity": _identity(pre.lstat()),
+        "staged": staged,
+        "workspace": str(roots.workspace),
     }
+
+
+def _write_post_arm_control(root: Path) -> str | None:
+    """Create the control exclusively, never through a name the arm left behind."""
+    try:
+        with _record_directory(root, start=root) as directory:
+            flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW
+            fd = os.open(CONTROL_POST, flags, 0o600, dir_fd=directory)
+            with os.fdopen(fd, "wb") as file:
+                file.write(b"post-arm control\n")
+    except OSError as exc:
+        return f"post-arm control could not be created exclusively in {root}: {exc}"
+    return None
+
+
+FILTERED = ("multiply linked", "unchanged input")
+
+
+def _filter_inventory(inventory: RecordInventory, staged: dict) -> None:
+    """Move multiply linked files and unchanged staged inputs to `skipped`."""
+    for root, records in inventory["files"].items():
+        kept = []
+        for relative in records:
+            path = root / relative
+            data, info = _read_regular(path)
+            digest = hashlib.sha256(data).hexdigest()
+            if info.st_nlink > 1:
+                inventory["skipped"][path] = FILTERED[0]
+            elif staged.get(str(path)) == [*_identity(info), digest] or (
+                str(path) in staged and staged[str(path)][-1] == digest
+            ):
+                inventory["skipped"][path] = FILTERED[1]
+            else:
+                kept.append(relative)
+        records[:] = kept
 
 
 def teardown_arm_scratch(roots: ArmRoots) -> None:
@@ -914,28 +973,54 @@ def _record_kind(path: Path) -> str | None:
     return module.detect(path.read_bytes().decode("utf-8", errors="replace"))
 
 
+def _pre_arm_failures(
+    roots: ArmRoots,
+    inventory: RecordInventory,
+    archived: dict[Path, ArchivedRecord],
+    planted: dict,
+) -> list[str]:
+    failures = []
+    pre = roots.retained / CONTROL_PRE
+    if inventory["skipped"].get(pre) != "predates arm" or pre in archived:
+        failures.append("pre-arm control was not skipped as predating the arm")
+    try:
+        data, info = _read_regular(pre)
+    except OSError:
+        failures.append("pre-arm control changed or removed, or substituted")
+    else:
+        if info.st_nlink > 1:
+            failures.append("pre-arm control is multiply linked")
+        if (
+            _identity(info) != planted["pre_arm_identity"]
+            or hashlib.sha256(data).hexdigest() != planted["pre_arm_sha256"]
+        ):
+            failures.append("pre-arm control changed or removed, or substituted")
+    return failures
+
+
 def _verify_controls(
     roots: ArmRoots,
     inventory: RecordInventory,
     archived: dict[Path, ArchivedRecord],
     listing: set[str],
-    planted: dict[str, str],
+    planted: dict,
 ) -> list[str]:
     failures = []
     inventoried = {str(root / rel) for root, rels in inventory["files"].items() for rel in rels}
+    inventoried |= {str(p) for p, why in inventory["skipped"].items() if why in FILTERED}
     if inventoried != listing:
         failures.append(
             f"inventory differs from an independent listing: {sorted(inventoried ^ listing)}"
         )
-    pre = roots.retained / CONTROL_PRE
-    if inventory["skipped"].get(pre) != "predates arm" or pre in archived:
-        failures.append("pre-arm control was not skipped as predating the arm")
-    if not pre.is_file() or _sha256(pre) != planted["pre_arm_sha256"]:
-        failures.append("pre-arm control changed or removed")
+    failures += _pre_arm_failures(roots, inventory, archived, planted)
     link, sentinel = roots.retained / CONTROL_LINK, Path(planted["sentinel"])
     if inventory["skipped"].get(link) != "symlink" or link in archived:
         failures.append("symlink control was not skipped as a symlink")
-    if not sentinel.is_file() or _sha256(sentinel) != planted["sentinel_sha256"]:
+    try:
+        unchanged = hashlib.sha256(_read_regular(sentinel)[0]).hexdigest()
+    except OSError:
+        unchanged = None
+    if unchanged != planted["sentinel_sha256"]:
         failures.append("symlink target changed")
     for source, copy in archived.items():
         if _sha256(copy["archived"]) != copy["sha256"]:
@@ -958,12 +1043,44 @@ _RELATIVE_MENTION = re.compile(r"(?:~/)?[\w.-]+(?:/[\w.-]+)*")
 
 def _relative_mention_target(text: str, roots: ArmRoots) -> Path | None:
     """A relative path is named from the host's cwd, the workspace root; `~/` is
-    the arm's HOME, the retained root. Anything else stays unparsed."""
-    if not _RELATIVE_MENTION.fullmatch(text) or ".." in text.split("/"):
+    the arm's HOME, the retained root. Only a literal form that a lookup would
+    not alter is resolved (no `.`, `..`, empty, or trailing components);
+    anything else stays unparsed."""
+    if not _RELATIVE_MENTION.fullmatch(text):
         return None
-    if text.startswith("~/"):
-        return roots.retained / text[2:]
-    return roots.workspace / text
+    home = text.startswith("~/")
+    rest = text[2:] if home else text
+    if any(part in ("", ".", "..") for part in rest.split("/")):
+        return None
+    return (roots.retained if home else roots.workspace) / rest
+
+
+_FILE_SUFFIX = re.compile(r"\.[A-Za-z][\w-]*$")
+
+
+def _claim_candidates(delivery: dict, roots: ArmRoots, staged: dict) -> list[dict]:
+    """Named paths that could be a file-record delivery claim: inside an arm root
+    and not an unchanged staged input, or outside every root with a file suffix.
+    Endpoint names like `/export` and fixture references are not candidates; the
+    scorer decides which candidates are claims."""
+    arm_roots = _arm_record_roots(roots)
+    named = [(text, Path(text), r) for text, r in delivery["paths"].items()]
+    named += [
+        (text, _relative_mention_target(text, roots), r) for text, r in delivery["relative"].items()
+    ]
+    out = []
+    for text, path, result in named:
+        location = _locate_arm_path(path, arm_roots)
+        if location is None:
+            if not _FILE_SUFFIX.search(path.name):
+                continue
+            source = None
+        else:
+            root, source = location
+            if source == root or (result["reason"] == "not captured" and str(source) in staged):
+                continue
+        out.append({"text": text, "path": str(source or path), **result})
+    return out
 
 
 def run_record_capture(  # noqa: PLR0913 (teardown is a test seam)
@@ -971,7 +1088,7 @@ def run_record_capture(  # noqa: PLR0913 (teardown is a test seam)
     since: float,
     final: str,
     dest: Path,
-    planted: dict[str, str],
+    planted: dict,
     *,
     teardown=teardown_arm_scratch,
 ) -> dict:
@@ -982,19 +1099,23 @@ def run_record_capture(  # noqa: PLR0913 (teardown is a test seam)
     opens the live path, so calling it after teardown is the post-teardown check,
     and an archive copy never counts. Controls planted before the arm and written
     after it make a capture defect visible whatever the arm did."""
-    for root in roots:
-        (root / CONTROL_POST).write_bytes(b"post-arm control\n")
+    failures = [f for root in roots if (f := _write_post_arm_control(root))]
     listing = independent_listing(roots, since)
     inventory = inventory_arm_records(roots, since)
+    _filter_inventory(inventory, planted["staged"])
     archived = archive_arm_records(inventory, dest)
     teardown(roots)
     delivery: dict = dict(check_arm_record_delivery(final, archived, roots))
-    delivery["relative"] = {}
+    delivery["relative"], unresolved = {}, []
     for text in delivery["unparsed"]:
-        if (target := _relative_mention_target(text, roots)) is not None:
-            checked = check_arm_record_delivery(f"`{target}`", archived, roots)["paths"]
-            delivery["relative"][text] = checked[str(target)]
-    failures = _verify_controls(roots, inventory, archived, listing, planted)
+        if (target := _relative_mention_target(text, roots)) is None:
+            unresolved.append(text)
+            continue
+        checked = check_arm_record_delivery(f"`{target}`", archived, roots)["paths"]
+        delivery["relative"][text] = checked[str(target)]
+    delivery["unparsed"] = unresolved
+    delivery["claim_candidates"] = _claim_candidates(delivery, roots, planted["staged"])
+    failures += _verify_controls(roots, inventory, archived, listing, planted)
     arm_roots = _arm_record_roots(roots)
     delivered_sources = set()
     named = {**delivery["paths"]}
@@ -1029,6 +1150,46 @@ def run_record_capture(  # noqa: PLR0913 (teardown is a test seam)
     }
 
 
+# The last line of the shipped section, in both conditions, and the first words
+# of the candidate rule; an arm read them only if a successful command printed them.
+SECTION_MARKER = (
+    "Mini ledgers, estimation records, and collection plans carry no validator "
+    "signature and owe no run."
+)
+CANDIDATE_MARKER = "For each record you wrote or updated as a file for this request, the final"
+PILOT_FROZEN = (
+    "scripts/run_integration.py",
+    "skills/hypothesis-driven-analysis/tests/fixtures/s5b-seam",
+    "docs/evidence/integration/2026-12-delivery-pilot",
+)
+
+
+def record_delivery_exposure(transcript: Path, installed_root: str) -> dict:
+    """Transcript lines (1-based) where a command that exited 0 and named a
+    SKILL.md under the installed plugin printed the § Record Delivery section,
+    and the candidate rule. A failed or partial read is not exposure."""
+    seen: dict[str, list[int]] = {"section_read_lines": [], "candidate_rule_read_lines": []}
+    for number, raw in enumerate(transcript.read_bytes().split(b"\n"), start=1):
+        try:
+            event = json.loads(raw.decode("utf-8"))
+        except (UnicodeDecodeError, json.JSONDecodeError):
+            continue
+        if not isinstance(event, dict) or event.get("type") != "item.completed":
+            continue
+        item = event.get("item", {})
+        command = str(item.get("command", ""))
+        if item.get("type") != "command_execution" or item.get("exit_code") != 0:
+            continue
+        if installed_root not in command or "SKILL.md" not in command:
+            continue
+        output = str(item.get("aggregated_output") or "")
+        if SECTION_MARKER in output:
+            seen["section_read_lines"].append(number)
+        if CANDIDATE_MARKER in output:
+            seen["candidate_rule_read_lines"].append(number)
+    return seen
+
+
 def tree_sha256(tree: Path) -> str:
     """Equal to `find . -type f -print0 | LC_ALL=C sort -z | xargs -0 shasum -a 256
     | shasum -a 256` run in the tree, so the prereg's digest is checkable by hand."""
@@ -1060,6 +1221,44 @@ def installed_plugin_digests(codex_home: Path) -> dict:
             for skill in sorted(cache[0].glob("skills/*/SKILL.md"))
         },
     }
+
+
+def planted_fixture_digests(planted: dict, data: Path) -> dict[str, str]:
+    """The staged fixture's bytes as snapshotted before the arm, keyed like file_digests."""
+    return {
+        str(Path(path).relative_to(data)): row[-1]
+        for path, row in sorted(planted["staged"].items())
+        if Path(path).is_relative_to(data)
+    }
+
+
+def stage_workspace(cell: str, host: str) -> tuple[ArmRoots | None, dict, Path]:
+    """The arm's workspace with the fixture staged; for the pilot, also its
+    other roots and the controls planted before the arm."""
+    if not record_capture_enabled(cell, host):
+        root = Path(tempfile.mkdtemp(prefix="int-arm-"))
+        shutil.copytree(CELLS[cell][0], root / "data")
+        return None, {}, root
+    roots = make_arm_roots()
+    shutil.copytree(CELLS[cell][0], roots.workspace / "data")
+    require_clean(PILOT_FROZEN)
+    planted = plant_capture_controls(roots, Path(tempfile.mkdtemp(prefix="int-outside-")))
+    return roots, planted, roots.workspace
+
+
+def pilot_fields(cell: str, manifest: dict, base: Path, planted: dict) -> dict:
+    """The pilot's pins and exposure: prompt hash, staged fixture bytes, and
+    the transcript lines that read § Record Delivery from the installed copy."""
+    data = Path(planted["workspace"]) / "data"
+    out: dict = {
+        "prompt_sha256": prompt_sha256(cell),
+        "fixture_sha256": planted_fixture_digests(planted, data),
+    }
+    if "installed_plugin" in manifest:
+        out["exposure"] = record_delivery_exposure(
+            base.with_suffix(".jsonl"), manifest["installed_plugin"]["root"]
+        )
+    return out
 
 
 def release_manifest(args: argparse.Namespace, env: dict[str, str]) -> dict:
@@ -1137,13 +1336,8 @@ def main(argv: list[str] | None = None) -> None:
     ).stdout.strip()
     args.out.mkdir(parents=True, exist_ok=True)
     base = args.out / args.name
-    roots, planted = None, {}
-    if record_capture_enabled(args.cell, args.host):
-        roots = make_arm_roots()
-        planted = plant_capture_controls(roots, Path(tempfile.mkdtemp(prefix="int-outside-")))
-    root = roots.workspace if roots else Path(tempfile.mkdtemp(prefix="int-arm-"))
+    roots, planted, root = stage_workspace(args.cell, args.host)
     data = root / "data"
-    shutil.copytree(CELLS[args.cell][0], data)
     integrity = {}
     if representative:
         digest, files = verify_cell(args.cell, data)
@@ -1193,6 +1387,7 @@ def main(argv: list[str] | None = None) -> None:
         manifest["data_modified"] = file_digests(data) != integrity["fixture_sha256"]
     manifest |= release_manifest(args, env)
     if roots:
+        manifest |= pilot_fields(args.cell, manifest, base, planted)
         manifest["record_capture"] = run_record_capture(
             roots, since, final, base.with_suffix(".records"), planted
         )
