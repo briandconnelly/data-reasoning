@@ -83,3 +83,79 @@ def test_rescan_records_unreadable_lines(tmp_path: Path) -> None:
         "transcript line 2: unreadable record, tool calls unscanned"
     ]
     assert manifest["rescans"][-1]["tool_use_count"] == 1
+
+
+# --also-skill: a second skill staged beside the primary one (2026-12 seam wave).
+
+_SINGLE_SKILL_BLOCK = "\n".join(
+    [
+        "",
+        "A skill is installed. Its full instructions live at:",
+        "{SKILL_PATH}",
+        "",
+        "Read that file and follow it as your working method; its references live beside it.",
+        "",
+    ]
+)
+
+
+def test_frame_without_also_skill_is_byte_identical(tmp_path: Path) -> None:
+    skill = tmp_path / "skills" / "hypothesis-driven-analysis"
+    expected = _SINGLE_SKILL_BLOCK.replace("{SKILL_PATH}", str(skill / "SKILL.md"))
+    assert ra.render_skill_lines(skill, []) == expected
+
+
+def test_frame_names_each_also_skill_after_the_primary(tmp_path: Path) -> None:
+    skill = tmp_path / "skills" / "hypothesis-driven-analysis"
+    other = tmp_path / "skills" / "causal-identification-review"
+    block = ra.render_skill_lines(skill, [other])
+    single = ra.render_skill_lines(skill, [])
+    assert block.startswith(single)
+    assert block[len(single) :] == (
+        "Also installed: the `causal-identification-review` skill, "
+        f"whose instructions live at {other / 'SKILL.md'}.\n"
+    )
+
+
+def test_also_skill_skill_md_is_not_contamination(tmp_path: Path) -> None:
+    skill = tmp_path / "skills" / "hypothesis-driven-analysis"
+    other = tmp_path / "skills" / "causal-identification-review"
+    elsewhere = tmp_path / "skills" / "decision-analysis"
+    lines = [
+        json.dumps(_tool_use(f"cat {skill}/SKILL.md")),
+        json.dumps(_tool_use(f"cat {other}/SKILL.md")),
+        json.dumps(_tool_use(f"cat {elsewhere}/SKILL.md")),
+    ]
+    info = ra.scan(_write(tmp_path / "t.jsonl", lines))
+    # Known positive: without the also-skill, reading its SKILL.md is a hit.
+    assert ra.scan_hits(info, skill) == [
+        "ordinal 2: SKILL.md outside the staged skill",
+        "ordinal 3: SKILL.md outside the staged skill",
+    ]
+    assert ra.scan_hits(info, skill, [other]) == ["ordinal 3: SKILL.md outside the staged skill"]
+
+
+def test_rescan_honours_also_skills(tmp_path: Path) -> None:
+    root = tmp_path / "root"
+    base = tmp_path / "arm"
+    other = root / "skills" / "causal-identification-review"
+    _write(base.with_suffix(".jsonl"), [json.dumps(_tool_use(f"cat {other}/SKILL.md"))])
+    manifest = {
+        "contaminated": [],
+        "skill": "hypothesis-driven-analysis",
+        "staging_root": str(root),
+        "also_skills": ["causal-identification-review"],
+    }
+    base.with_suffix(".manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
+    assert ra.rescan(base) == 0
+    assert json.loads(base.with_suffix(".manifest.json").read_text())["contaminated"] == []
+
+
+def test_stage_skill_stages_a_second_skill_from_a_ref(tmp_path: Path) -> None:
+    dest = tmp_path / "skills"
+    primary = ra.stage_skill("hypothesis-driven-analysis", "HEAD", dest)
+    other = ra.stage_skill("causal-identification-review", "HEAD", dest)
+    assert (primary / "SKILL.md").is_file()
+    assert (other / "SKILL.md").is_file()
+    assert (other / "references" / "identification-review-template.md").is_file()
+    assert not (other / "tests").exists()

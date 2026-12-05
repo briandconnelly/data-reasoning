@@ -82,11 +82,28 @@ SKILL_LINES = "\n".join(
         "{SKILL_PATH}",
         "",
         "Read that file and follow it as your working method; its references live beside it.",
-        "",
+        "{ALSO_SKILL_LINES}",
     ]
 )
 
+# One line per co-installed skill (--also-skill), naming where its instructions
+# live, as a host that exposes skills as files would. Empty when there are none,
+# so an arm without --also-skill gets the frame byte for byte as before.
+ALSO_SKILL_LINE = "Also installed: the `{NAME}` skill, whose instructions live at {PATH}."
+
 DEFAULT_TOOLS = "Read,Write,Edit,Bash,Glob,Grep"
+
+
+def render_skill_lines(staged_skill: Path, also_skills: list[Path]) -> str:
+    """The frame's skill block: the primary skill's path, then one line per
+    co-installed skill. With none, the block is exactly the single-skill text."""
+    also = "".join(
+        ALSO_SKILL_LINE.replace("{NAME}", p.name).replace("{PATH}", str(p / "SKILL.md")) + "\n"
+        for p in also_skills
+    )
+    return SKILL_LINES.replace("{SKILL_PATH}", str(staged_skill / "SKILL.md")).replace(
+        "{ALSO_SKILL_LINES}", also
+    )
 
 
 def sha256_bytes(b: bytes) -> str:
@@ -217,12 +234,14 @@ def scan(jsonl: Path) -> dict:
     }
 
 
-def scan_hits(info: dict, staged_skill: Path | None) -> list[str]:
+def scan_hits(
+    info: dict, staged_skill: Path | None, also_skills: list[Path] | None = None
+) -> list[str]:
     """The arm's `contaminated` list: path hits from the tool calls that were
     read, plus one entry per transcript line that could not be read, since
     its tool calls went unscanned. A non-empty list voids the arm, so an
     unreadable record fails closed rather than passing as clean."""
-    hits = contamination(info["tool_uses"], staged_skill)
+    hits = contamination(info["tool_uses"], staged_skill, also_skills)
     hits += [
         f"transcript line {n}: unreadable record, tool calls unscanned"
         for n in info["unparsed_lines"]
@@ -233,11 +252,15 @@ def scan_hits(info: dict, staged_skill: Path | None) -> list[str]:
 PATH_FIELDS = ("file_path", "path", "command", "pattern", "notebook_path")
 
 
-def contamination(tool_uses: list[dict], staged_skill: Path | None) -> list[str]:
+def contamination(
+    tool_uses: list[dict], staged_skill: Path | None, also_skills: list[Path] | None = None
+) -> list[str]:
     """Tool calls whose path-bearing fields reach outside the staged tree: the
-    repository, any SKILL.md other than the staged one, or any tests/ path.
+    repository, any SKILL.md other than a staged one (the primary skill or a
+    co-installed `--also-skill`), or any tests/ path.
     A Write's `content` is prose the arm produced, not a path it read, so it
     is not scanned -- a record that mentions "SKILL.md" is not contamination."""
+    allowed = [str(p) for p in [staged_skill, *(also_skills or [])] if p is not None]
     hits = []
     for tu in tool_uses:
         try:
@@ -247,7 +270,7 @@ def contamination(tool_uses: list[dict], staged_skill: Path | None) -> list[str]
         text = " ".join(str(inp.get(k, "")) for k in PATH_FIELDS if inp.get(k))
         if str(REPO) in text:
             hits.append(f"ordinal {tu['ordinal']}: repository path")
-        if "SKILL.md" in text and (staged_skill is None or str(staged_skill) not in text):
+        if "SKILL.md" in text and not any(root in text for root in allowed):
             hits.append(f"ordinal {tu['ordinal']}: SKILL.md outside the staged skill")
         if "/tests/" in text:
             hits.append(f"ordinal {tu['ordinal']}: a tests/ path")
@@ -266,7 +289,9 @@ def rescan(base: Path) -> int:
     staged_skill = None
     if manifest.get("skill"):
         staged_skill = Path(manifest["staging_root"]) / "skills" / manifest["skill"]
-    hits = scan_hits(info, staged_skill)
+    names = manifest.get("also_skills") or []
+    also = [Path(manifest["staging_root"]) / "skills" / name for name in names]
+    hits = scan_hits(info, staged_skill, also)
     manifest.setdefault("rescans", []).append(
         {
             "at_utc": datetime.now(UTC).isoformat(),
@@ -288,6 +313,13 @@ def main() -> int:  # noqa: PLR0915 -- one linear pass: stage, run, archive
     ap.add_argument("--prompt-file", required=True, type=Path)
     ap.add_argument("--skill", default=None, help="skill directory name for a skill arm")
     ap.add_argument("--skill-ref", default=None, help="git ref to stage the skill from")
+    ap.add_argument(
+        "--also-skill",
+        action="append",
+        default=[],
+        help="stage another skill beside --skill, from the same --skill-ref, and name it in "
+        "the frame as installed (repeatable); its SKILL.md is not contamination",
+    )
     ap.add_argument(
         "--instruments-from",
         choices=["skill-ref", "working-tree"],
@@ -331,6 +363,11 @@ def main() -> int:  # noqa: PLR0915 -- one linear pass: stage, run, archive
     scratch = root / "work"
     scratch.mkdir()
     staged_skill = stage_skill(args.skill, args.skill_ref, root / "skills") if args.skill else None
+    if args.also_skill and staged_skill is None:
+        sys.exit("--also-skill needs --skill")
+    if len(set([args.skill, *args.also_skill])) != 1 + len(args.also_skill):
+        sys.exit("--also-skill must name skills other than --skill, each once")
+    also_skills = [stage_skill(name, args.skill_ref, root / "skills") for name in args.also_skill]
     if args.skill_md is not None:
         if staged_skill is None:
             sys.exit("--skill-md needs --skill")
@@ -340,7 +377,7 @@ def main() -> int:  # noqa: PLR0915 -- one linear pass: stage, run, archive
 
     skill_lines = ""
     if staged_skill:
-        skill_lines = SKILL_LINES.replace("{SKILL_PATH}", str(staged_skill / "SKILL.md"))
+        skill_lines = render_skill_lines(staged_skill, also_skills)
     scenario = (
         args.prompt_file.read_text(encoding="utf-8")
         .strip()
@@ -392,7 +429,7 @@ def main() -> int:  # noqa: PLR0915 -- one linear pass: stage, run, archive
         shutil.copytree(scratch, args.out / f"{args.name}.scratch", dirs_exist_ok=True)
 
     info = scan(base.with_suffix(".jsonl"))
-    hits = scan_hits(info, staged_skill)
+    hits = scan_hits(info, staged_skill, also_skills)
     manifest = {
         "name": args.name,
         "started_utc": started,
@@ -414,6 +451,8 @@ def main() -> int:  # noqa: PLR0915 -- one linear pass: stage, run, archive
             else None
         ),
         "skill_files_sha256": hash_tree(staged_skill) if staged_skill else None,
+        "also_skills": args.also_skill,
+        "also_skill_files_sha256": {p.name: hash_tree(p) for p in also_skills},
         "instruments_sha256": hash_tree(staged_instruments),
         "fixture": str(args.fixture),
         "fixture_files_sha256": hash_tree(staged_fixture),

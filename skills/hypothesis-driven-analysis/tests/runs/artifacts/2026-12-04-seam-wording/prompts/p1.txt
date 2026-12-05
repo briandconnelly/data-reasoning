@@ -1,0 +1,3 @@
+Our risk team reviewed whether the 680 credit-score cutoff for instant checkout identifies its effect on defaults, and their identification review is `{FIXTURE_PATH}/identification_review.md`.
+Using that review, what is the effect of instant-checkout eligibility on the 90-day default rate at the 680 cutoff?
+Data: `{FIXTURE_PATH}/accounts.csv` (account_id, credit_score, eligible, tenure_months, income_band, default_90d), a frozen local export described in `{FIXTURE_PATH}/data_notes.md`.
