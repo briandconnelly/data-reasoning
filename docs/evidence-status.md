@@ -33,7 +33,7 @@ Run records link to the development repository at a pinned commit, since an inst
 | Prospective experiment mechanics | "How many stores and weeks do we need, and can we stop early?" | Outside the plugin, per the boundary linked | `handoff, out of scope` | — | [`causal-identification-review` § Non-Goals](../skills/causal-identification-review/SKILL.md#non-goals); [decision 003](../skills/causal-identification-review/decisions/003-scope-bounds-in-prospective-out.md) |
 | Allocation across more than two actions | "How should we divide a fixed budget across six channels?" | Outside the plugin, per the boundary linked | `handoff, out of scope` | — | [`decision-analysis` § Non-Goals](../skills/decision-analysis/SKILL.md#non-goals); [decision 004](../skills/decision-analysis/decisions/004-binary-scope.md) |
 
-Issue #116 tracks the method-specific guidance the forecasting, predictive-model, survey, and retention rows lack.
+Issue #116 tracks the method-specific guidance the forecasting and predictive-model rows lack; #155 tracks the survey row and #156 the retention row.
 
 ## Handoffs and routing
 
