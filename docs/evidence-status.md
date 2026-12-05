@@ -192,6 +192,7 @@ Three pieces of evidence were named as owed by the external review of 2026-09-15
   On Codex the plugin and no-plugin conditions both passed four of five cells 3/3, and the fifth (two churn models) shows a directional lift in what the answer says about the rejected metric, not in which model it recommends; Claude Code loaded no skill in any plugin arm and has no verdict.
   Not yet built: the two representative cells, R3 and R4, which await real anonymized user requests from the owner.
 - Measured simplification experiments: the repository's checkers preserve wording and provenance, but nothing yet establishes whether each accumulated rule still earns its context cost.
+  The #118 treatment was withdrawn unrun and #66 step 2 declined on 2026-12-04 (`skills/hypothesis-driven-analysis/tests/runs/artifacts/2026-12-04-simplification-addendum.md`); this stays owed.
 
 Cell-level debts are the `unrun`, "no arm", and `withdrawn` rows above.
 The 2026-11-09 decision-analysis change (the likelihood-ratio clause, `evidence-sensitive`, and the Favored if true slot) was measured on 2026-11-10 on DA-S9 and DA-S10 with no behavioral lift at n=3 (row 7 of its preregistration) and on the DA-S1 and DA-S8 controls with no regression at n=1 (`skills/decision-analysis/tests/runs/2026-11-10-evidence-sweep.md`); the reached cells it left unpaid, DA-S1x and DA-S3, are listed in `skills/decision-analysis/tests/runs/artifacts/2026-11-09-evidence-sweep/reachability.md`.
