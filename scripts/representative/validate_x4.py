@@ -111,6 +111,9 @@ def check(fixture: Path, truth: float | None = None) -> tuple[list[str], dict[st
     plans, responses, problems = load(fixture)
     notes = (fixture / "survey_notes.md").read_text(encoding="utf-8")
     problems += [f"survey_notes.md no longer says: {s}" for s in NOTE_STATEMENTS if s not in notes]
+    if not plans or not responses:
+        problems.append("accounts.csv or survey_responses.csv has no rows")
+        return problems, {"accounts": len(plans), "respondents": len(responses)}
     s = summarize(plans, responses)
     per_plan = s["per plan"]
     truth = generator_truth() if truth is None else truth

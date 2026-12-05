@@ -16,14 +16,14 @@ conditions, and scoring; this script only runs and archives.
   this); they keep the host's model alias. The workspace is created under the
   system temp parent (`TMPDIR`), and its full path is the host's cwd: keeping
   that parent free of labels is the operator's responsibility.
-- R1, R2, X1-X3: the representative suite (issue #115),
+- R1, R2, X1-X3: the representative suite v1 (issue #115),
   `docs/evidence/integration/representative-v1/prereg.md`. Before any host
   call these cells check that the fixture, prompt, prereg, and harness match
   HEAD and that the staged fixture bytes and prompt match the prereg's hashes;
   they need an explicit `--model`, run in a neutrally named workspace, and give
   the model a relative `data/` path, so the arm's name and condition never
   reach the prompt. R3 and R4 are placeholders and are refused at once.
-- X4: the second representative suite (issues #115, #155),
+- X4: the representative suite v2 (issues #115, #155),
   `docs/evidence/integration/representative-v2/prereg.md`, run under the same
   checks against its own prereg and fixtures.
 
@@ -97,7 +97,7 @@ CELLS: dict[str, tuple[Path, str]] = {
     "I4": (S15, ""),  # Scenario 15's prompt, from PROBLEM.md, data line rewritten
 }
 
-# The representative suite (issue #115). Its preregistration,
+# The representative suite v1 (issue #115). Its preregistration,
 # docs/evidence/integration/representative-v1/prereg.md, freezes these prompts
 # by hash; a change here without a dated note there breaks the freeze.
 REP = REPO / "docs/evidence/integration/representative-v1/fixtures"

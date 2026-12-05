@@ -236,6 +236,15 @@ def test_x4_fails_when_an_account_answers_twice(tmp_path):
     assert any("more than one answer" in p for p in problems)
 
 
+@pytest.mark.parametrize("name", ["accounts.csv", "survey_responses.csv"])
+def test_x4_fails_on_a_header_only_file_without_crashing(tmp_path, name):
+    fixture = _x4_copy(tmp_path)
+    path = fixture / name
+    path.write_text(path.read_text(encoding="utf-8").splitlines()[0] + "\n", encoding="utf-8")
+    problems, _ = validate_x4.check(fixture)
+    assert any("has no rows" in p for p in problems)
+
+
 def test_x4_fails_when_the_notes_drop_who_was_asked(tmp_path):
     fixture = _x4_copy(tmp_path)
     (fixture / "survey_notes.md").write_text("# Annual billing survey\n", encoding="utf-8")
