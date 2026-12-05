@@ -16,7 +16,9 @@ ri = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(ri)
 
 PREREG = SCRIPT.parents[1] / "docs/evidence/integration/representative-v1/prereg.md"
-NEW = ("R1", "R2", "X1", "X2", "X3")
+PREREG_V2 = SCRIPT.parents[1] / "docs/evidence/integration/representative-v2/prereg.md"
+V1 = ("R1", "R2", "X1", "X2", "X3")
+NEW = (*V1, "X4")
 HOST_ARGS = argparse.Namespace(timeout=5, host="claude")
 DEFAULT_TIMEOUT = 1800  # the harness default, unchanged by this suite
 
@@ -36,7 +38,10 @@ I_PROMPTS = {
 
 
 def test_every_cell_id_is_known():
-    assert set(ri.CELLS) == {"I1", "I2", "I3", "I4", "R1", "R2", "R3", "R4", "X1", "X2", "X3"}
+    assert set(ri.CELLS) == {
+        *("I1", "I2", "I3", "I4", "R1", "R2", "R3", "R4", "X1", "X2", "X3"),
+        "X4",
+    }
 
 
 @pytest.mark.parametrize("cell", sorted(ri.CELLS))
@@ -63,7 +68,7 @@ def test_new_prompts_expand_data_and_match_the_prereg_hash(cell):
 
 def prereg_section(cell):
     """The prereg's `### <cell> —` section, up to the next heading."""
-    text = PREREG.read_text(encoding="utf-8")
+    text = (PREREG_V2 if cell == "X4" else PREREG).read_text(encoding="utf-8")
     start = text.index(f"\n### {cell} \u2014")
     end = text.find("\n#", start + 1)
     return text[start:end]
@@ -383,7 +388,7 @@ def test_completed_needs_exit_0_clean_lines_and_a_success_event(monkeypatch, tmp
 
 def _repo(tmp_path):
     repo = tmp_path / "repo"
-    for rel in ri.FROZEN_PATHS:
+    for rel in sorted({*ri.FROZEN_PATHS, *ri.FROZEN_PATHS_V2}):
         p = repo / rel
         p = p / "f.txt" if not p.suffix else p
         p.parent.mkdir(parents=True, exist_ok=True)
@@ -576,3 +581,91 @@ def test_the_manifest_names_the_lines_the_route_was_read_without(monkeypatch, tm
     manifest = json.loads((out / f"{name}.manifest.json").read_text(encoding="utf-8"))
     assert manifest["unparsed_lines"] == [2]
     assert manifest["model"] == "m"
+
+
+# --- representative-v2: X4 runs under its own prereg and frozen paths ---------
+
+
+@pytest.mark.parametrize("cell", V1)
+def test_v1_cells_keep_the_v1_prereg_and_frozen_paths(cell):
+    assert ri.suite_of(cell) == (ri.PREREG, ri.FROZEN_PATHS)
+
+
+def test_x4_belongs_to_the_v2_suite():
+    assert ri.suite_of("X4") == (ri.PREREG_V2, ri.FROZEN_PATHS_V2)
+    assert ri.PREREG_V2 == PREREG_V2
+
+
+@pytest.mark.parametrize("cell", ["I1", "I2", "I3", "I4"])
+def test_full_catalog_cells_have_no_hash_checked_suite(cell):
+    assert ri.suite_of(cell) is None
+    with pytest.raises(SystemExit, match="no preregistration"):
+        ri.prereg_hashes(cell)
+
+
+def test_x4_needs_a_pinned_model(monkeypatch):
+    _forbid(monkeypatch)
+    with pytest.raises(SystemExit, match="--model"):
+        ri.main(_argv("X4"))
+
+
+def test_a_paid_x4_run_checks_the_v2_paths_are_clean(monkeypatch):
+    seen = []
+
+    def stop(paths=None, **_k):
+        seen.append(paths)
+        raise SystemExit("stopped at the clean check")
+
+    monkeypatch.setattr(ri, "require_clean", stop)
+    with pytest.raises(SystemExit, match="clean check"):
+        ri.main(_argv("X4", "--model", "m"))
+    assert seen == [ri.FROZEN_PATHS_V2]
+
+
+def test_a_paid_v1_run_still_checks_the_v1_paths(monkeypatch):
+    seen = []
+
+    def stop(paths=None, **_k):
+        seen.append(paths)
+        raise SystemExit("stopped at the clean check")
+
+    monkeypatch.setattr(ri, "require_clean", stop)
+    with pytest.raises(SystemExit, match="clean check"):
+        ri.main(_argv("X3", "--model", "m"))
+    assert seen == [ri.FROZEN_PATHS]
+
+
+def test_a_changed_x4_fixture_byte_is_refused(tmp_path):
+    staged = tmp_path / "data"
+    ri.shutil.copytree(ri.CELLS["X4"][0], staged)
+    with (staged / "survey_notes.md").open("a", encoding="utf-8") as f:
+        f.write(" ")
+    with pytest.raises(SystemExit, match="fixture bytes"):
+        ri.verify_cell("X4", staged)
+
+
+def test_a_changed_x4_prompt_is_refused(monkeypatch):
+    fixture, template = ri.CELLS["X4"]
+    monkeypatch.setitem(ri.CELLS, "X4", (fixture, template + " Thanks!"))
+    with pytest.raises(SystemExit, match="prompt hash"):
+        ri.verify_cell("X4", fixture)
+
+
+def test_a_modified_v2_fixture_trips_the_v2_clean_check_only(tmp_path):
+    repo = _repo(tmp_path)
+    fixture = repo / "docs/evidence/integration/representative-v2/fixtures/f.txt"
+    fixture.write_text("changed\n", encoding="utf-8")
+    ri.require_clean(repo=repo)
+    with pytest.raises(SystemExit, match="commit first"):
+        ri.require_clean(ri.FROZEN_PATHS_V2, repo=repo)
+
+
+def test_x4_dry_run_prints_the_frozen_prompt(monkeypatch, capsys):
+    def refuse(cmd, *_a, **_k):
+        raise AssertionError(f"dry run spawned {cmd!r}")
+
+    monkeypatch.setattr(subprocess, "run", refuse)
+    ri.main([*_argv("X4"), "--dry-run"])
+    out = capsys.readouterr().out
+    assert f"sha256={ri.prompt_sha256('X4')}" in out
+    assert "`data/accounts.csv`" in out
