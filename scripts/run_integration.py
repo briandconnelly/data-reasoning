@@ -67,6 +67,7 @@ import json
 import os
 import re
 import shutil
+import signal
 import stat
 import subprocess
 import tempfile
@@ -440,26 +441,37 @@ def execution_status(path: Path, host: str, code: int | None) -> str:
     return "completed"
 
 
+def _run_own_session(cmd, io: dict, timeout: int) -> tuple[int | None, str]:
+    """Run the host as a session leader and, once it exits (or times out), kill
+    its whole process group, so no writer it started outlives the arm. A
+    process that left the group is not covered."""
+    proc = subprocess.Popen(cmd, start_new_session=True, **io)
+    status = "completed"
+    try:
+        proc.wait(timeout=timeout)
+    except subprocess.TimeoutExpired:
+        status = f"invalid-execution: timeout after {timeout}s"
+    with suppress(ProcessLookupError, PermissionError):
+        os.killpg(proc.pid, signal.SIGKILL)
+    proc.wait()
+    return (proc.returncode if status == "completed" else None), status
+
+
 def run_host(cmd, root: Path, env: dict[str, str], base: Path, args: argparse.Namespace):
     """Run the host; anything short of a clean, successful run is an invalid
     execution with an explicit status, and everything is still archived."""
     start = time.monotonic()
     status, code = "completed", None
     with base.with_suffix(".jsonl").open("w") as out, base.with_suffix(".stderr").open("w") as err:
-        try:
-            proc = subprocess.run(
-                cmd,
-                cwd=root,
-                env=env,
-                stdout=out,
-                stderr=err,
-                stdin=subprocess.DEVNULL,
-                timeout=args.timeout,
-                check=False,
-            )
-            code = proc.returncode
-        except subprocess.TimeoutExpired:
-            status = f"invalid-execution: timeout after {args.timeout}s"
+        io = {"cwd": root, "env": env, "stdout": out, "stderr": err, "stdin": subprocess.DEVNULL}
+        if getattr(args, "own_session", False):
+            code, status = _run_own_session(cmd, io, args.timeout)
+        else:
+            try:
+                proc = subprocess.run(cmd, timeout=args.timeout, check=False, **io)
+                code = proc.returncode
+            except subprocess.TimeoutExpired:
+                status = f"invalid-execution: timeout after {args.timeout}s"
     if status == "completed":
         status = execution_status(base.with_suffix(".jsonl"), args.host, code)
     return code, status, round(time.monotonic() - start)
@@ -535,16 +547,39 @@ def _record_directory(
         os.close(directory)
 
 
+class MultiplyLinkedError(OSError):
+    """A regular file with more than one name: its bytes are not read."""
+
+
 @contextmanager
-def _open_record_file(directory: int, name: str) -> Iterator[BinaryIO]:
+def _open_record_file(
+    directory: int, name: str, *, expected: tuple[int, int, int, int] | None = None
+) -> Iterator[BinaryIO]:
+    """Open a regular file without following a link, and check the open
+    descriptor before any byte is read: regular, one link, and, when given,
+    the expected identity."""
     if not stat.S_ISREG(os.stat(name, dir_fd=directory, follow_symlinks=False).st_mode):
         raise OSError(f"not a regular file: {name}")
     # Refuse a symlink or FIFO swapped in after the stat, before reading any bytes.
     fd = os.open(name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=directory)
     with os.fdopen(fd, "rb") as file:
-        if not stat.S_ISREG(os.fstat(file.fileno()).st_mode):
+        info = os.fstat(file.fileno())
+        if not stat.S_ISREG(info.st_mode):
             raise OSError(f"not a regular file: {name}")
+        if info.st_nlink > 1:
+            raise MultiplyLinkedError(f"multiply linked: {name}")
+        if expected is not None and _record_identity(info) != tuple(expected):
+            raise OSError(f"record changed since inventory: {name}")
         yield file
+
+
+def _read_bytes(file: BinaryIO) -> bytes:
+    return file.read()
+
+
+def _read_chunks(file: BinaryIO) -> Iterator[bytes]:
+    while chunk := file.read(1024 * 1024):
+        yield chunk
 
 
 def canonicalize_arm_record_root(root: Path) -> Path:
@@ -653,19 +688,19 @@ def archive_arm_records(inventory: RecordInventory, dest: Path) -> dict[Path, Ar
             size = 0
             with (
                 _record_directory(source.parent, start=roots[root]) as source_dir,
-                _open_record_file(source_dir, source.name) as original,
+                _open_record_file(
+                    source_dir, source.name, expected=inventory["identities"][source]
+                ) as original,
+                _record_directory(copy.parent, create_from=dest) as copy_dir,
             ):
-                if _record_identity(os.fstat(original.fileno())) != inventory["identities"][source]:
-                    raise OSError(f"record changed since inventory: {source}")
-                with _record_directory(copy.parent, create_from=dest) as copy_dir:
-                    fd = os.open(
-                        copy.name, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600, dir_fd=copy_dir
-                    )
-                    with os.fdopen(fd, "wb") as output:
-                        while chunk := original.read(1024 * 1024):
-                            output.write(chunk)
-                            digest.update(chunk)
-                            size += len(chunk)
+                fd = os.open(
+                    copy.name, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600, dir_fd=copy_dir
+                )
+                with os.fdopen(fd, "wb") as output:
+                    for chunk in _read_chunks(original):
+                        output.write(chunk)
+                        digest.update(chunk)
+                        size += len(chunk)
             archived[source] = {"archived": copy, "sha256": digest.hexdigest(), "size": size}
     return archived
 
@@ -761,19 +796,45 @@ def _record_delivery_reason(path: Path, root: Path, captured: ArchivedRecord | N
     try:
         with _record_directory(path.parent, start=root) as directory:
             if captured is None:
-                mode = os.stat(path.name, dir_fd=directory, follow_symlinks=False).st_mode
-                return "not captured" if stat.S_ISREG(mode) else "not a regular file"
+                info = os.stat(path.name, dir_fd=directory, follow_symlinks=False)
+                if not stat.S_ISREG(info.st_mode):
+                    return "not a regular file"
+                return "multiply linked" if info.st_nlink > 1 else "not captured"
             with _open_record_file(directory, path.name) as file:
-                digest = hashlib.file_digest(file, "sha256").hexdigest()
+                hasher = hashlib.sha256()
+                for chunk in _read_chunks(file):
+                    hasher.update(chunk)
+                digest = hasher.hexdigest()
     except FileNotFoundError:
         return "missing"
+    except MultiplyLinkedError:
+        return "multiply linked"
     except OSError:
         return "symlink, non-regular, or unreadable path"
     return None if digest == captured["sha256"] else "bytes differ"
 
 
+def _locate_named_path(
+    path: Path, roots: dict[Path, Path], aliases: dict[Path, Path]
+) -> tuple[Path, Path] | None:
+    """Map a path taken from the final message to (root, path) by prefix alone,
+    against the canonical roots and a table of aliases frozen before launch.
+    Nothing on the filesystem is consulted."""
+    for prefix in (*reversed(path.parents), path):
+        if prefix in roots:
+            return prefix, path
+        if prefix in aliases and aliases[prefix] in roots:
+            root = aliases[prefix]
+            return root, root / path.relative_to(prefix)
+    return None
+
+
 def check_arm_record_delivery(
-    final: str, archived: dict[Path, ArchivedRecord], roots: Iterable[Path]
+    final: str,
+    archived: dict[Path, ArchivedRecord],
+    roots: Iterable[Path],
+    *,
+    aliases: dict[Path, Path] | None = None,
 ) -> DeliveryCheck:
     """Report whether each named path still opens inside an arm root with the captured hash.
 
@@ -787,9 +848,11 @@ def check_arm_record_delivery(
     paths are unsupported. Slashless names without an extension are prose.
     An ambiguous bare path followed by a filename-like token goes in `unparsed`
     as a single span with a reason.
-    Supply roots canonicalized before the arm starts. Resolve aliases only in
-    the named path's trusted ancestry above the root. Refuse symlinks at or
-    below the root and classify outside paths without opening the named file.
+    Supply roots canonicalized before the arm starts. A named path is mapped to
+    a root by prefix only, against the roots and the `aliases` table (alias
+    prefix to canonical root) frozen before launch; nothing outside a root is
+    probed on the strength of the message. Refuse symlinks and multiply linked
+    files at or below the root.
     """
     arm_roots = _arm_record_roots(roots)
     paths: dict[str, RecordDelivery] = {}
@@ -799,7 +862,7 @@ def check_arm_record_delivery(
             unparsed.append(text)
         elif text not in paths:
             reason = "outside arm roots"
-            if (location := _locate_arm_path(path, arm_roots)) is not None:
+            if (location := _locate_named_path(path, arm_roots, aliases or {})) is not None:
                 root, source = location
                 if source != root:
                     reason = _record_delivery_reason(source, root, archived.get(source))
@@ -873,20 +936,28 @@ def _identity(info: os.stat_result) -> list[int]:
     return [info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns]
 
 
-def _read_regular(path: Path) -> tuple[bytes, os.stat_result]:
-    """Read a regular file without following a link at its name; its parent is trusted."""
+def _read_regular(
+    path: Path, start: Path, *, expected: tuple[int, int, int, int] | None = None
+) -> tuple[bytes, os.stat_result]:
+    """Read a regular file, walking without links from `start` (the owning arm
+    root, or the harness's own directory), and checking the open descriptor
+    (regular, one link, expected identity) before any byte is read."""
     with (
-        _record_directory(path.parent, start=path.parent) as directory,
-        _open_record_file(directory, path.name) as file,
+        _record_directory(path.parent, start=start) as directory,
+        _open_record_file(directory, path.name, expected=expected) as file,
     ):
-        return file.read(), os.fstat(file.fileno())
+        info = os.fstat(file.fileno())
+        return _read_bytes(file), info
+
+
+def _owning_root(path: Path, roots: Iterable[Path]) -> Path:
+    return next(root for root in roots if root in (path, *path.parents))
 
 
 def plant_capture_controls(roots: ArmRoots, outside: Path) -> dict:
     """Before the arm: a pre-arm file and a symlink to an outside sentinel, in
-    the retained root, and a snapshot of every staged workspace file. None may
-    be archived, changed, or removed, and an unchanged staged file is input,
-    not a record, whatever its mtime."""
+    the retained root, and a snapshot of every staged workspace file. The roots
+    are fresh, so every other file found in them afterwards is the arm's."""
     sentinel = outside / CONTROL_SENTINEL
     sentinel.write_bytes(b"outside sentinel\n")
     pre = roots.retained / CONTROL_PRE
@@ -898,16 +969,22 @@ def plant_capture_controls(roots: ArmRoots, outside: Path) -> dict:
     for top, _dirs, names in os.walk(roots.workspace, followlinks=False):
         for name in names:
             path = Path(top) / name
-            data, info = _read_regular(path)
+            data, info = _read_regular(path, roots.workspace)
             staged[str(path)] = [*_identity(info), hashlib.sha256(data).hexdigest()]
     return {
         "sentinel": str(sentinel),
         "sentinel_sha256": _sha256(sentinel),
+        "pre_arm": str(pre),
         "pre_arm_sha256": _sha256(pre),
         "pre_arm_identity": _identity(pre.lstat()),
         "staged": staged,
         "workspace": str(roots.workspace),
     }
+
+
+def _snapshot(planted: dict) -> set[str]:
+    """Everything the harness put in the roots before the arm."""
+    return {*planted["staged"], planted["pre_arm"]}
 
 
 def _write_post_arm_control(root: Path) -> str | None:
@@ -923,26 +1000,40 @@ def _write_post_arm_control(root: Path) -> str | None:
     return None
 
 
-FILTERED = ("multiply linked", "unchanged input")
+NOT_RECORDS = ("multiply linked", "unchanged input", "modified input")
+
+
+def _input_state(path: Path, root: Path, staged: dict, expected=None) -> str | None:
+    """`multiply linked`, `unchanged input`, `modified input`, or None for an
+    arm file; a multiply linked file is classified before any byte is read."""
+    try:
+        data, _info = _read_regular(path, root, expected=expected)
+    except MultiplyLinkedError:
+        return NOT_RECORDS[0]
+    if str(path) not in staged:
+        return None
+    same = hashlib.sha256(data).hexdigest() == staged[str(path)][-1]
+    return NOT_RECORDS[1] if same else NOT_RECORDS[2]
 
 
 def _filter_inventory(inventory: RecordInventory, staged: dict) -> None:
-    """Move multiply linked files and unchanged staged inputs to `skipped`."""
+    """Move multiply linked files and staged inputs, changed or not, to
+    `skipped`; a staged input with an old timestamp is re-checked for changes."""
     for root, records in inventory["files"].items():
         kept = []
         for relative in records:
             path = root / relative
-            data, info = _read_regular(path)
-            digest = hashlib.sha256(data).hexdigest()
-            if info.st_nlink > 1:
-                inventory["skipped"][path] = FILTERED[0]
-            elif staged.get(str(path)) == [*_identity(info), digest] or (
-                str(path) in staged and staged[str(path)][-1] == digest
-            ):
-                inventory["skipped"][path] = FILTERED[1]
-            else:
+            state = _input_state(path, root, staged, inventory["identities"][path])
+            if state is None:
                 kept.append(relative)
+            else:
+                inventory["skipped"][path] = state
         records[:] = kept
+    for path, why in list(inventory["skipped"].items()):
+        if why == "predates arm" and str(path) in staged:
+            root = _owning_root(path, inventory["files"])
+            if _input_state(path, root, staged) == NOT_RECORDS[2]:
+                inventory["skipped"][path] = NOT_RECORDS[2]
 
 
 def teardown_arm_scratch(roots: ArmRoots) -> None:
@@ -950,17 +1041,18 @@ def teardown_arm_scratch(roots: ArmRoots) -> None:
     shutil.rmtree(roots.scratch)
 
 
-def independent_listing(roots: Iterable[Path], since: float, tolerance: float = 2.0) -> set[str]:
-    """Regular files at or after `since`, by os.walk without following links:
+def independent_listing(roots: Iterable[Path], planted: dict) -> set[str]:
+    """Every regular file in the roots, by os.walk without following links and
+    with no timestamp cutoff, minus what the harness planted before the arm:
     a second instrument the inventory is checked against."""
     found = set()
-    cutoff = since - tolerance
+    snapshot = _snapshot(planted)
     for root in roots:
         for top, _dirs, names in os.walk(root, followlinks=False):
             for name in names:
-                info = os.lstat(Path(top) / name)
-                if stat.S_ISREG(info.st_mode) and info.st_mtime >= cutoff:
-                    found.add(str(Path(top) / name))
+                path = str(Path(top) / name)
+                if stat.S_ISREG(os.lstat(path).st_mode) and path not in snapshot:
+                    found.add(path)
     return found
 
 
@@ -984,16 +1076,15 @@ def _pre_arm_failures(
     if inventory["skipped"].get(pre) != "predates arm" or pre in archived:
         failures.append("pre-arm control was not skipped as predating the arm")
     try:
-        data, info = _read_regular(pre)
+        data, _info = _read_regular(
+            pre, roots.retained, expected=tuple(planted["pre_arm_identity"])
+        )
+    except MultiplyLinkedError:
+        failures.append("pre-arm control is multiply linked")
     except OSError:
         failures.append("pre-arm control changed or removed, or substituted")
     else:
-        if info.st_nlink > 1:
-            failures.append("pre-arm control is multiply linked")
-        if (
-            _identity(info) != planted["pre_arm_identity"]
-            or hashlib.sha256(data).hexdigest() != planted["pre_arm_sha256"]
-        ):
+        if hashlib.sha256(data).hexdigest() != planted["pre_arm_sha256"]:
             failures.append("pre-arm control changed or removed, or substituted")
     return failures
 
@@ -1006,18 +1097,21 @@ def _verify_controls(
     planted: dict,
 ) -> list[str]:
     failures = []
-    inventoried = {str(root / rel) for root, rels in inventory["files"].items() for rel in rels}
-    inventoried |= {str(p) for p, why in inventory["skipped"].items() if why in FILTERED}
-    if inventoried != listing:
-        failures.append(
-            f"inventory differs from an independent listing: {sorted(inventoried ^ listing)}"
-        )
+    snapshot = _snapshot(planted)
+    seen = {str(root / rel) for root, rels in inventory["files"].items() for rel in rels}
+    seen |= {str(p) for p, why in inventory["skipped"].items() if why != "symlink"}
+    seen -= snapshot
+    if seen != listing:
+        failures.append(f"inventory differs from an independent listing: {sorted(seen ^ listing)}")
+    old = [str(p) for p, why in inventory["skipped"].items() if why == "predates arm"]
+    if unplanted := sorted(set(old) - snapshot):
+        failures.append(f"a file with an old timestamp was not planted: {unplanted}")
     failures += _pre_arm_failures(roots, inventory, archived, planted)
     link, sentinel = roots.retained / CONTROL_LINK, Path(planted["sentinel"])
     if inventory["skipped"].get(link) != "symlink" or link in archived:
         failures.append("symlink control was not skipped as a symlink")
     try:
-        unchanged = hashlib.sha256(_read_regular(sentinel)[0]).hexdigest()
+        unchanged = hashlib.sha256(_read_regular(sentinel, sentinel.parent)[0]).hexdigest()
     except OSError:
         unchanged = None
     if unchanged != planted["sentinel_sha256"]:
@@ -1058,11 +1152,20 @@ def _relative_mention_target(text: str, roots: ArmRoots) -> Path | None:
 _FILE_SUFFIX = re.compile(r"\.[A-Za-z][\w-]*$")
 
 
-def _claim_candidates(delivery: dict, roots: ArmRoots, staged: dict) -> list[dict]:
+def _reference_form(text: str) -> str:
+    if text.startswith("/"):
+        return "absolute"
+    return "home-relative" if text.startswith("~/") else "workspace-relative"
+
+
+def _claim_candidates(
+    delivery: dict, roots: ArmRoots, staged: dict, aliases: dict[Path, Path]
+) -> list[dict]:
     """Named paths that could be a file-record delivery claim: inside an arm root
-    and not an unchanged staged input, or outside every root with a file suffix.
-    Endpoint names like `/export` and fixture references are not candidates; the
-    scorer decides which candidates are claims."""
+    and not an unchanged staged input, or outside every root with a file suffix
+    or two or more components. Single-component endpoint names like `/export`
+    and fixture references are not candidates; the scorer decides which
+    candidates are claims."""
     arm_roots = _arm_record_roots(roots)
     named = [(text, Path(text), r) for text, r in delivery["paths"].items()]
     named += [
@@ -1070,17 +1173,32 @@ def _claim_candidates(delivery: dict, roots: ArmRoots, staged: dict) -> list[dic
     ]
     out = []
     for text, path, result in named:
-        location = _locate_arm_path(path, arm_roots)
+        location = _locate_named_path(path, arm_roots, aliases)
         if location is None:
-            if not _FILE_SUFFIX.search(path.name):
+            if not _FILE_SUFFIX.search(path.name) and len(path.parts) < 3:  # noqa: PLR2004
                 continue
             source = None
         else:
             root, source = location
             if source == root or (result["reason"] == "not captured" and str(source) in staged):
                 continue
-        out.append({"text": text, "path": str(source or path), **result})
+        out.append(
+            {"text": text, "path": str(source or path), "form": _reference_form(text), **result}
+        )
     return out
+
+
+def _check_named(final: str, archived, roots: ArmRoots, aliases: dict[Path, Path]) -> dict:
+    delivery: dict = dict(check_arm_record_delivery(final, archived, roots, aliases=aliases))
+    delivery["relative"], unresolved = {}, []
+    for text in delivery["unparsed"]:
+        if (target := _relative_mention_target(text, roots)) is None:
+            unresolved.append(text)
+            continue
+        checked = check_arm_record_delivery(f"`{target}`", archived, roots)["paths"]
+        delivery["relative"][text] = checked[str(target)]
+    delivery["unparsed"] = unresolved
+    return delivery
 
 
 def run_record_capture(  # noqa: PLR0913 (teardown is a test seam)
@@ -1099,35 +1217,29 @@ def run_record_capture(  # noqa: PLR0913 (teardown is a test seam)
     opens the live path, so calling it after teardown is the post-teardown check,
     and an archive copy never counts. Controls planted before the arm and written
     after it make a capture defect visible whatever the arm did."""
+    aliases = {Path(a): Path(c) for a, c in planted.get("aliases", {}).items()}
     failures = [f for root in roots if (f := _write_post_arm_control(root))]
-    listing = independent_listing(roots, since)
+    listing = independent_listing(roots, planted)
     inventory = inventory_arm_records(roots, since)
     _filter_inventory(inventory, planted["staged"])
     archived = archive_arm_records(inventory, dest)
     teardown(roots)
-    delivery: dict = dict(check_arm_record_delivery(final, archived, roots))
-    delivery["relative"], unresolved = {}, []
-    for text in delivery["unparsed"]:
-        if (target := _relative_mention_target(text, roots)) is None:
-            unresolved.append(text)
-            continue
-        checked = check_arm_record_delivery(f"`{target}`", archived, roots)["paths"]
-        delivery["relative"][text] = checked[str(target)]
-    delivery["unparsed"] = unresolved
-    delivery["claim_candidates"] = _claim_candidates(delivery, roots, planted["staged"])
+    delivery = _check_named(final, archived, roots, aliases)
+    delivery["claim_candidates"] = _claim_candidates(delivery, roots, planted["staged"], aliases)
     failures += _verify_controls(roots, inventory, archived, listing, planted)
     arm_roots = _arm_record_roots(roots)
-    delivered_sources = set()
     named = {**delivery["paths"]}
     named.update(
         {str(_relative_mention_target(t, roots)): r for t, r in delivery["relative"].items()}
     )
-    for text, result in named.items():
-        if result["delivered"] and (location := _locate_arm_path(Path(text), arm_roots)):
-            delivered_sources.add(location[1])
+    delivered_sources = {
+        location[1]
+        for text, result in named.items()
+        if result["delivered"] and (location := _locate_named_path(Path(text), arm_roots, aliases))
+    }
     records = [
         {
-            "root": ArmRoots._fields[roots.index(root)],
+            "root": ArmRoots._fields[roots.index(_owning_root(source, roots))],
             "path": str(source),
             "archived": str(copy["archived"]),
             "sha256": copy["sha256"],
@@ -1137,26 +1249,35 @@ def run_record_capture(  # noqa: PLR0913 (teardown is a test seam)
             "delivered": source in delivered_sources,
         }
         for source, copy in archived.items()
-        for root in (next(r for r in roots if r in (source, *source.parents)),)
     ]
+    skipped = {str(path): reason for path, reason in inventory["skipped"].items()}
     return {
         "status": "capture-defect" if failures else "ok",
         "roots": {name: str(path) for name, path in roots._asdict().items()},
         "since": since,
         "records": records,
-        "skipped": {str(path): reason for path, reason in inventory["skipped"].items()},
+        "skipped": skipped,
+        "modified_inputs": sorted(p for p, why in skipped.items() if why == NOT_RECORDS[2]),
         "delivery": delivery,
         "controls": {"failures": failures},
     }
 
 
-# The last line of the shipped section, in both conditions, and the first words
-# of the candidate rule; an arm read them only if a successful command printed them.
-SECTION_MARKER = (
+# The shipped section's last sentence, in both conditions, and the two candidate
+# sentences (exp/138-delivery-rule-variant, e4c8cc8), each compared whole after
+# whitespace is normalised; a truncated or failed read is not exposure.
+SECTION_SENTENCE = (
     "Mini ledgers, estimation records, and collection plans carry no validator "
     "signature and owe no run."
 )
-CANDIDATE_MARKER = "For each record you wrote or updated as a file for this request, the final"
+CANDIDATE_SENTENCES = (
+    "For each record you wrote or updated as a file for this request, the final message "
+    "names a path the user can open after the turn; a summary in the answer does not "
+    "replace it.",
+    "When nothing you can write to stays open to the user after the turn, say so as a "
+    "delivery limitation rather than presenting a path as delivered; the owning route's "
+    "record and its timing still apply.",
+)
 PILOT_FROZEN = (
     "scripts/run_integration.py",
     "skills/hypothesis-driven-analysis/tests/fixtures/s5b-seam",
@@ -1166,40 +1287,94 @@ PILOT_FROZEN = (
 """Arm outputs and dispatch state beside the prereg are outside this, as in the
 representative suite, so a batch runs without a commit after every arm."""
 
+_SKILL_READ = re.compile(r"skills/(?:\{([^{}]*)\}|([\w-]+))/SKILL\.md")
 
-def record_delivery_exposure(transcript: Path, installed_root: str) -> dict:
-    """Transcript lines (1-based) where a command that exited 0 and named a
-    SKILL.md under the installed plugin printed the § Record Delivery section,
-    and the candidate rule. A failed or partial read is not exposure."""
-    seen: dict[str, list[int]] = {"section_read_lines": [], "candidate_rule_read_lines": []}
+
+def _completed_commands(transcript: Path) -> Iterator[tuple[int, dict]]:
+    """(1-based line, item) for each completed command or file change."""
     for number, raw in enumerate(transcript.read_bytes().split(b"\n"), start=1):
         try:
             event = json.loads(raw.decode("utf-8"))
         except (UnicodeDecodeError, json.JSONDecodeError):
             continue
-        if not isinstance(event, dict) or event.get("type") != "item.completed":
-            continue
-        item = event.get("item", {})
+        if isinstance(event, dict) and event.get("type") == "item.completed":
+            item = event.get("item", {})
+            if item.get("type") in ("command_execution", "file_change"):
+                yield number, item
+
+
+def record_delivery_exposure(transcript: Path, installed_root: str) -> dict:
+    """Per sentence, the transcript lines where a command that exited 0 and named
+    a SKILL.md under the installed plugin printed that whole sentence, and which
+    skill's SKILL.md the command named."""
+    wants = {
+        "section_last": SECTION_SENTENCE,
+        "candidate_1": CANDIDATE_SENTENCES[0],
+        "candidate_2": CANDIDATE_SENTENCES[1],
+    }
+    sentences: dict[str, list[dict]] = {key: [] for key in wants}
+    for number, item in _completed_commands(transcript):
         command = str(item.get("command", ""))
         if item.get("type") != "command_execution" or item.get("exit_code") != 0:
             continue
         if installed_root not in command or "SKILL.md" not in command:
             continue
-        output = str(item.get("aggregated_output") or "")
-        if SECTION_MARKER in output:
-            seen["section_read_lines"].append(number)
-        if CANDIDATE_MARKER in output:
-            seen["candidate_rule_read_lines"].append(number)
-    return seen
+        names = [
+            name
+            for brace, single in _SKILL_READ.findall(command)
+            for name in (brace.split(",") if brace else [single])
+        ]
+        output = " ".join(str(item.get("aggregated_output") or "").split())
+        for key, sentence in wants.items():
+            if " ".join(sentence.split()) in output:
+                sentences[key].append({"line": number, "skill": ",".join(names) or None})
+    full = bool(sentences["candidate_1"]) and bool(sentences["candidate_2"])
+    return {"sentences": sentences, "full_candidate": full}
+
+
+_ARM_DIR = re.compile(r"int-(?:arm|tmp|home|outside|plugin|codex-home)-[\w-]+")
+
+
+def contamination(transcript: Path, own: set[str], forbidden: list[str]) -> list[dict]:
+    """Commands (any exit status) that name the repository, a forbidden prefix
+    such as the release-tree build directory, or another run's directories."""
+    hits = []
+    for number, item in _completed_commands(transcript):
+        text = str(item.get("command", "")) + json.dumps(item.get("changes", ""))
+        others = sorted(set(_ARM_DIR.findall(text)) - own)
+        if str(REPO) in text or any(p in text for p in forbidden) or others:
+            hits.append({"line": number, "command": text[:500]})
+    return hits
+
+
+def pilot_model(codex_home: str | None) -> tuple[str | None, list[str]]:
+    """Exactly one model id from the session rollouts, or None; and every id seen."""
+    models = set()
+    for f in Path(codex_home or "").glob("sessions/**/*.jsonl"):
+        models.update(re.findall(r'"model":"([^"]+)"', f.read_text(encoding="utf-8")))
+    seen = sorted(models)
+    return (seen[0] if len(seen) == 1 else None), seen
+
+
+def remove_copied_auth(codex_home: Path) -> None:
+    """Remove the copied auth.json by its exact name, never following a link."""
+    fd = os.open(codex_home, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+    try:
+        with suppress(FileNotFoundError):
+            os.unlink("auth.json", dir_fd=fd)
+    finally:
+        os.close(fd)
 
 
 def tree_sha256(tree: Path) -> str:
     """Equal to `find . -type f -print0 | LC_ALL=C sort -z | xargs -0 shasum -a 256
     | shasum -a 256` run in the tree, so the prereg's digest is checkable by hand."""
+    entries = list(tree.rglob("*"))
+    for path in entries:
+        if path.is_symlink() or not (path.is_file() or path.is_dir()):
+            raise ValueError(f"release tree holds a link or special file: {path}")
     files = sorted(
-        ("./" + str(path.relative_to(tree))).encode()
-        for path in tree.rglob("*")
-        if path.is_file() and not path.is_symlink()
+        ("./" + str(path.relative_to(tree))).encode() for path in entries if path.is_file()
     )
     lines = b"".join(
         hashlib.sha256((tree / name[2:].decode()).read_bytes()).hexdigest().encode()
@@ -1246,6 +1421,9 @@ def stage_workspace(cell: str, host: str) -> tuple[ArmRoots | None, dict, Path]:
     shutil.copytree(CELLS[cell][0], roots.workspace / "data")
     require_clean(PILOT_FROZEN)
     planted = plant_capture_controls(roots, Path(tempfile.mkdtemp(prefix="int-outside-")))
+    # Frozen before launch: the uncanonicalised spelling of each root.
+    raw = Path(tempfile.gettempdir())
+    planted["aliases"] = {str(raw / r.name): str(r) for r in roots if raw / r.name != r}
     return roots, planted, roots.workspace
 
 
@@ -1262,6 +1440,15 @@ def pilot_fields(cell: str, manifest: dict, base: Path, planted: dict) -> dict:
             base.with_suffix(".jsonl"), manifest["installed_plugin"]["root"]
         )
     return out
+
+
+def pilot_audit(args: argparse.Namespace, env: dict[str, str], base: Path, roots) -> dict:
+    """One model id or null, every id seen, and commands that reach outside the arm."""
+    model, seen = pilot_model(env.get("CODEX_HOME"))
+    own = {p.name for p in roots} | {Path(env.get("CODEX_HOME", "")).name}
+    forbidden = [str(args.release_tree.resolve().parent)] if args.release_tree else []
+    hits = contamination(base.with_suffix(".jsonl"), own, forbidden)
+    return {"model": model, "models_seen": seen, "contamination": hits}
 
 
 def release_manifest(args: argparse.Namespace, env: dict[str, str]) -> dict:
@@ -1359,7 +1546,10 @@ def main(argv: list[str] | None = None) -> None:
         json.dumps({"cwd": str(root), "argv": shown}, indent=2) + "\n", encoding="utf-8"
     )
     since = time.time()
+    args.own_session = bool(roots)
     code, status, duration = run_host(cmd, root, env, base, args)
+    if roots and env.get("CODEX_HOME"):
+        remove_copied_auth(Path(env["CODEX_HOME"]))
 
     events, unparsed = read_events(base.with_suffix(".jsonl"))
     model = model_of(events, env.get("CODEX_HOME"), args.host)
@@ -1391,6 +1581,7 @@ def main(argv: list[str] | None = None) -> None:
     manifest |= release_manifest(args, env)
     if roots:
         manifest |= pilot_fields(args.cell, manifest, base, planted)
+        manifest |= pilot_audit(args, env, base, roots)
         manifest["record_capture"] = run_record_capture(
             roots, since, final, base.with_suffix(".records"), planted
         )

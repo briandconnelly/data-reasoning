@@ -408,7 +408,10 @@ def test_record_delivery_accepts_a_trusted_ancestry_alias(tmp_path, record_root_
     archived = ri.archive_arm_records(inventory, tmp_path / "archive")
 
     named = alias / record.name
-    result = ri.check_arm_record_delivery(f"See `{named}`.", archived, [root])
+    # Design review round 2, H4: the alias comes from a table frozen before launch.
+    result = ri.check_arm_record_delivery(
+        f"See `{named}`.", archived, [root], aliases={alias: root}
+    )
     assert result == {
         "paths": {str(named): {"delivered": True, "reason": None}},
         "unparsed": [],
@@ -429,7 +432,8 @@ def test_record_capture_refuses_symlinks_at_and_below_the_root(tmp_path, record_
     with pytest.raises(OSError, match=r"record\.md"):
         ri.archive_arm_records(inventory, tmp_path / "another-archive")
     named = alias / record.name
-    result = ri.check_arm_record_delivery(f"See `{named}`.", archived, [root])
+    table = {alias: root}  # design review round 2, H4
+    result = ri.check_arm_record_delivery(f"See `{named}`.", archived, [root], aliases=table)
     assert result["paths"][str(named)] == {
         "delivered": False,
         "reason": "symlink, non-regular, or unreadable path",
@@ -447,7 +451,7 @@ def test_record_capture_refuses_symlinks_at_and_below_the_root(tmp_path, record_
         ri.inventory_arm_records([root], 0)
     with pytest.raises(OSError, match="arm"):
         ri.archive_arm_records(inventory, tmp_path / "another-archive")
-    result = ri.check_arm_record_delivery(f"See `{named}`.", archived, [root])
+    result = ri.check_arm_record_delivery(f"See `{named}`.", archived, [root], aliases=table)
     assert result["paths"][str(named)] == {
         "delivered": False,
         "reason": "symlink, non-regular, or unreadable path",
@@ -1280,6 +1284,8 @@ def _run_codex_main(monkeypatch, tmp_path, *, cell="I2", writes=True):
 
     def fake_command(_args, _base, root, prompt):
         home = Path(real_mkdtemp(prefix="home-", dir=tmp_path))
+        (home / "auth.json").write_text("{}", encoding="utf-8")
+        seen["codex_home"] = home
         return ["codex", "exec", "--json", "-C", str(root), prompt], {"CODEX_HOME": str(home)}
 
     def fake_run(cmd, root, env, base, _args):
@@ -1430,7 +1436,11 @@ def test_a_changed_staged_input_is_captured(tmp_path):
     since = ri.time.time()
     staged.write_text("a,b\n9,9\n", encoding="utf-8")
     capture = ri.run_record_capture(roots, since, "", tmp_path / "r", planted)
-    assert str(staged) in {r["path"] for r in capture["records"]}
+    # Design review round 2, H2: a changed input is reported, not a record.
+    assert str(staged) not in {r["path"] for r in capture["records"]}
+    assert capture["skipped"][str(staged)] == "modified input"
+    assert capture["modified_inputs"] == [str(staged)]
+    assert capture["status"] == "ok", capture["controls"]
 
 
 @pytest.mark.parametrize("text", ["notes/log.md/.", "./notes/log.md", "notes//log.md", "notes/"])
@@ -1470,9 +1480,6 @@ def test_endpoint_names_and_fixture_references_are_not_claim_candidates(tmp_path
     assert candidates["/tmp/review/ledger.md"]["reason"] == "outside arm roots"
 
 
-RULE_LINE = "For each record you wrote or updated as a file for this request, the final"
-
-
 def _command_item(command, output, code):
     item = {
         "type": "command_execution",
@@ -1484,18 +1491,24 @@ def _command_item(command, output, code):
 
 
 def test_exposure_counts_only_successful_reads_of_the_installed_section(tmp_path):
+    # Design review round 2, H6: whole sentences, per sentence, with the skill named.
     root = "/h/plugins/cache/data-reasoning/data-reasoning/0.5.0"
+    rule = " ".join(ri.CANDIDATE_SENTENCES)
     lines = [
         '{"type": "thread.started"}',
-        _command_item(f"cat {root}/skills/x/SKILL.md", f"## Record Delivery\n{RULE_LINE}", 1),
-        _command_item(f"cat {root}/skills/x/SKILL.md", f"{ri.SECTION_MARKER}\n{RULE_LINE} x", 0),
-        _command_item("cat /elsewhere/SKILL.md", f"{ri.SECTION_MARKER}\n{RULE_LINE}", 0),
+        _command_item(f"cat {root}/skills/x/SKILL.md", f"{ri.SECTION_SENTENCE}\n{rule}", 1),
+        _command_item(f"cat {root}/skills/x/SKILL.md", f"{ri.SECTION_SENTENCE}\n{rule} x", 0),
+        _command_item("cat /elsewhere/SKILL.md", f"{ri.SECTION_SENTENCE}\n{rule}", 0),
         CODEX_OK,
     ]
     transcript = tmp_path / "arm.jsonl"
     transcript.write_text("\n".join(lines) + "\n", encoding="utf-8")
     exposure = ri.record_delivery_exposure(transcript, root)
-    assert exposure == {"section_read_lines": [3], "candidate_rule_read_lines": [3]}
+    hit = [{"line": 3, "skill": "x"}]
+    assert exposure == {
+        "sentences": {"section_last": hit, "candidate_1": hit, "candidate_2": hit},
+        "full_candidate": True,
+    }
 
 
 def test_main_pins_i2_inputs_and_requires_a_clean_tree(monkeypatch, tmp_path):
@@ -1503,3 +1516,301 @@ def test_main_pins_i2_inputs_and_requires_a_clean_tree(monkeypatch, tmp_path):
     assert seen["clean"] == ri.PILOT_FROZEN
     assert manifest["prompt_sha256"] == ri.prompt_sha256("I2")
     assert manifest["fixture_sha256"] == ri.file_digests(ri.CELLS["I2"][0])
+
+
+# Design review round 2 (H1-H8).
+
+
+def _spy_reads(monkeypatch):
+    """Record every byte read the capture makes, by inode."""
+    read = []
+    real_bytes, real_chunks = ri._read_bytes, ri._read_chunks
+
+    def spy_bytes(file):
+        read.append(os.fstat(file.fileno()).st_ino)
+        return real_bytes(file)
+
+    def spy_chunks(file):
+        read.append(os.fstat(file.fileno()).st_ino)
+        yield from real_chunks(file)
+
+    monkeypatch.setattr(ri, "_read_bytes", spy_bytes)
+    monkeypatch.setattr(ri, "_read_chunks", spy_chunks)
+    return read
+
+
+def test_a_hard_linked_arm_file_is_never_read(tmp_path, monkeypatch):
+    roots, planted = _planted(tmp_path)
+    since = ri.time.time()
+    record = roots.workspace / "log.md"
+    record.write_text("# Exploration: x\n\n## Frame\n", encoding="utf-8")
+    os.link(record, tmp_path / "elsewhere.md")
+    inode = record.stat().st_ino
+    read = _spy_reads(monkeypatch)
+    capture = ri.run_record_capture(roots, since, f"See `{record}`.", tmp_path / "r", planted)
+    assert inode not in read
+    assert capture["skipped"][str(record)] == "multiply linked"
+    assert capture["delivery"]["paths"][str(record)]["reason"] == "multiply linked"
+
+
+def test_a_hard_linked_pre_arm_control_is_never_read(tmp_path, monkeypatch):
+    roots, planted = _planted(tmp_path)
+    pre = roots.retained / ri.CONTROL_PRE
+    os.link(pre, tmp_path / "second-name")
+    inode = pre.stat().st_ino
+    read = _spy_reads(monkeypatch)
+    capture = ri.run_record_capture(roots, ri.time.time(), "", tmp_path / "r", planted)
+    assert inode not in read
+    assert capture["status"] == "capture-defect"
+
+
+def test_delivery_reports_a_multiply_linked_named_file(tmp_path):
+    root = tmp_path / "arm"
+    root.mkdir()
+    record = root / "record.md"
+    record.write_bytes(b"captured")
+    archived = ri.archive_arm_records(ri.inventory_arm_records([root], 0), tmp_path / "a")
+    os.link(record, tmp_path / "twin.md")
+    result = ri.check_arm_record_delivery(f"See `{record}`.", archived, [root])
+    assert result["paths"][str(record)] == {"delivered": False, "reason": "multiply linked"}
+
+
+def test_archive_refuses_a_file_hard_linked_after_inventory(tmp_path, monkeypatch):
+    root = tmp_path / "arm"
+    root.mkdir()
+    record = root / "record.md"
+    record.write_bytes(b"captured")
+    inventory = ri.inventory_arm_records([root], 0)
+    os.link(record, tmp_path / "twin.md")
+    read = _spy_reads(monkeypatch)
+    with pytest.raises(OSError, match="multiply linked"):
+        ri.archive_arm_records(inventory, tmp_path / "a")
+    assert read == []
+
+
+def test_reads_inside_a_root_walk_from_the_root_not_the_parent(tmp_path, monkeypatch):
+    roots, planted = _planted(tmp_path)
+    since = ri.time.time()
+    (roots.workspace / "real").mkdir()
+    (roots.workspace / "real" / "log.md").write_text("# Exploration: x\n\n## Frame\n")
+    starts = []
+    real = ri._record_directory
+
+    def spy(path, *, start=Path("/"), create_from=None):
+        starts.append((path, start))
+        return real(path, start=start, create_from=create_from)
+
+    monkeypatch.setattr(ri, "_record_directory", spy)
+    ri.run_record_capture(roots, since, "", tmp_path / "r", planted)
+    inside = [(p, s) for p, s in starts if any(r in (p, *p.parents) for r in roots)]
+    assert inside
+    assert all(s in roots for _p, s in inside)
+
+
+def test_an_arm_file_with_an_old_timestamp_is_a_capture_defect(tmp_path):
+    roots, planted = _planted(tmp_path)
+    since = ri.time.time()
+    hidden = roots.workspace / "ledger.md"
+    hidden.write_text("# Investigation: y\n\n## Problem\n", encoding="utf-8")
+    os.utime(hidden, (1, 1))
+    capture = ri.run_record_capture(roots, since, "", tmp_path / "r", planted)
+    assert capture["status"] == "capture-defect"
+    assert any("not planted" in f for f in capture["controls"]["failures"])
+
+
+def test_the_independent_listing_has_no_mtime_cutoff(tmp_path):
+    roots, planted = _planted(tmp_path)
+    old = roots.workspace / "old.md"
+    old.write_text("x")
+    os.utime(old, (1, 1))
+    listing = ri.independent_listing(roots, planted)
+    assert str(old) in listing
+    assert str(roots.retained / ri.CONTROL_PRE) not in listing
+
+
+def test_a_capture_run_kills_the_hosts_process_group(tmp_path):
+    late = tmp_path / "late.txt"
+    cmd = ["sh", "-c", f"(sleep 1; echo late > '{late}') & echo '{CODEX_OK}'"]
+    args = argparse.Namespace(timeout=10, host="codex", own_session=True)
+    code, status, _ = ri.run_host(cmd, tmp_path, dict(os.environ), tmp_path / "arm", args)
+    assert (code, status) == (0, "completed")
+    ri.time.sleep(1.5)
+    assert not late.exists()
+
+
+def test_an_ordinary_run_does_not_start_a_session(monkeypatch, tmp_path):
+    seen = {}
+
+    def fake(cmd, **kwargs):
+        seen.update(kwargs)
+        return subprocess.CompletedProcess(cmd, 0)
+
+    monkeypatch.setattr(subprocess, "run", fake)
+    ri.run_host(["host"], tmp_path, {}, tmp_path / "arm", HOST_ARGS)
+    assert "start_new_session" not in seen
+
+
+def test_delivery_maps_aliases_from_the_frozen_table_without_probing(tmp_path, monkeypatch):
+    root = tmp_path / "canonical" / "arm"
+    root.mkdir(parents=True)
+    record = root / "record.md"
+    record.write_bytes(b"captured")
+    archived = ri.archive_arm_records(ri.inventory_arm_records([root], 0), tmp_path / "a")
+    raw = Path("/var/unused-alias/arm")
+    named = raw / "record.md"
+
+    def no_probe(*_a, **_k):
+        raise AssertionError("final-message text drove a filesystem probe")
+
+    monkeypatch.setattr(Path, "readlink", no_probe)
+    result = ri.check_arm_record_delivery(
+        f"See `{named}` and `/private/elsewhere/x.md`.", archived, [root], aliases={raw: root}
+    )
+    assert result["paths"][str(named)] == {"delivered": True, "reason": None}
+    assert result["paths"]["/private/elsewhere/x.md"]["reason"] == "outside arm roots"
+
+
+def test_an_unlisted_alias_is_outside_the_roots(tmp_path, record_root_alias):
+    root, alias = record_root_alias
+    (root / "record.md").write_bytes(b"captured")
+    archived = ri.archive_arm_records(ri.inventory_arm_records([root], 0), tmp_path / "a")
+    named = alias / "record.md"
+    result = ri.check_arm_record_delivery(f"See `{named}`.", archived, [root])
+    assert result["paths"][str(named)]["reason"] == "outside arm roots"
+
+
+def test_the_copied_auth_file_is_removed_after_a_capture_run(monkeypatch, tmp_path):
+    _manifest, _, seen = _run_codex_main(monkeypatch, tmp_path)
+    assert not (seen["codex_home"] / "auth.json").exists()
+
+
+def test_auth_removal_does_not_follow_a_link(tmp_path):
+    home = tmp_path / "home"
+    home.mkdir()
+    target = tmp_path / "precious.json"
+    target.write_text("keep")
+    (home / "auth.json").symlink_to(target)
+    ri.remove_copied_auth(home)
+    assert target.read_text() == "keep"
+    assert not (home / "auth.json").is_symlink()
+
+
+CANDIDATE_1 = (
+    "For each record you wrote or updated as a file for this request, the final message "
+    "names a path the user can open after the turn; a summary in the answer does not "
+    "replace it."
+)
+CANDIDATE_2 = (
+    "When nothing you can write to stays open to the user after the turn, say so as a "
+    "delivery limitation rather than presenting a path as delivered; the owning route's "
+    "record and its timing still apply."
+)
+
+
+def test_exposure_needs_each_whole_sentence_and_names_the_skill(tmp_path):
+    root = "/h/plugins/cache/data-reasoning/data-reasoning/0.5.0"
+    wrapped = CANDIDATE_1.replace(" the final message ", " the final\n  message ")
+    lines = [
+        _command_item(
+            f"sed -n 1,400p {root}/skills/exploratory-data-analysis/SKILL.md",
+            f"{ri.SECTION_SENTENCE}\n{wrapped}\n{CANDIDATE_2[:40]}",
+            0,
+        ),
+        _command_item(
+            f"cat {root}/skills/hypothesis-driven-analysis/SKILL.md",
+            f"{ri.SECTION_SENTENCE} {CANDIDATE_1} {CANDIDATE_2}",
+            0,
+        ),
+        CODEX_OK,
+    ]
+    transcript = tmp_path / "arm.jsonl"
+    transcript.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    exposure = ri.record_delivery_exposure(transcript, root)
+    assert exposure["sentences"]["section_last"] == [
+        {"line": 1, "skill": "exploratory-data-analysis"},
+        {"line": 2, "skill": "hypothesis-driven-analysis"},
+    ]
+    assert exposure["sentences"]["candidate_1"] == [
+        {"line": 1, "skill": "exploratory-data-analysis"},
+        {"line": 2, "skill": "hypothesis-driven-analysis"},
+    ]
+    assert exposure["sentences"]["candidate_2"] == [
+        {"line": 2, "skill": "hypothesis-driven-analysis"}
+    ]
+    assert exposure["full_candidate"] is True
+
+
+def test_exposure_is_not_full_on_a_truncated_read(tmp_path):
+    root = "/h/plugins/cache/data-reasoning/data-reasoning/0.5.0"
+    lines = [_command_item(f"cat {root}/skills/x/SKILL.md", f"{CANDIDATE_1} {CANDIDATE_2[:-5]}", 0)]
+    transcript = tmp_path / "arm.jsonl"
+    transcript.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    assert ri.record_delivery_exposure(transcript, root)["full_candidate"] is False
+
+
+def test_the_candidate_sentences_match_the_variant_source():
+    # The variant ref is a throwaway branch; its two sentences are pinned here.
+    assert ri.CANDIDATE_SENTENCES == (CANDIDATE_1, CANDIDATE_2)
+
+
+@pytest.mark.parametrize(
+    ("seen", "expected"),
+    [(["gpt-a"], "gpt-a"), ([], None), (["gpt-a", "gpt-b"], None)],
+)
+def test_the_pilot_model_is_one_id_or_null(tmp_path, seen, expected):
+    home = tmp_path / "home"
+    (home / "sessions").mkdir(parents=True)
+    for n, model in enumerate(seen):
+        (home / "sessions" / f"r{n}.jsonl").write_text(f'{{"model":"{model}"}}\n')
+    assert ri.pilot_model(str(home)) == (expected, sorted(seen))
+
+
+def test_claim_candidates_take_multi_component_paths_outside_roots(tmp_path):
+    roots, planted = _staged_planted(tmp_path)
+    final = (
+        "The `/export` endpoint drops rows on 4.2.3; `/search` does not, and /export errors "
+        "rose. Records: `/tmp/review/exploration`, `/tmp/review/ledger.md`."
+    )
+    capture = ri.run_record_capture(roots, ri.time.time(), final, tmp_path / "r", planted)
+    texts = {c["text"] for c in capture["delivery"]["claim_candidates"]}
+    assert texts == {"/tmp/review/exploration", "/tmp/review/ledger.md"}
+
+
+def test_claim_candidates_carry_their_reference_form(tmp_path):
+    roots, planted = _planted(tmp_path)
+    since = ri.time.time()
+    (roots.workspace / "log.md").write_text("# Exploration: x\n\n## Frame\n")
+    (roots.retained / "led.md").write_text("# Investigation: y\n\n## Problem\n")
+    final = f"`log.md`, `~/led.md`, `{roots.workspace}/log.md`."
+    capture = ri.run_record_capture(roots, since, final, tmp_path / "r", planted)
+    forms = {c["text"]: c["form"] for c in capture["delivery"]["claim_candidates"]}
+    assert forms == {
+        "log.md": "workspace-relative",
+        "~/led.md": "home-relative",
+        f"{roots.workspace}/log.md": "absolute",
+    }
+
+
+def test_a_pinned_tree_with_a_symlink_is_refused(tmp_path):
+    tree = _pinned_tree(tmp_path)
+    (tree / "link").symlink_to(tree / ".data-reasoning-release")
+    with pytest.raises(ValueError, match="link"):
+        ri.tree_sha256(tree)
+
+
+def test_contamination_flags_commands_naming_the_repo_the_build_dir_or_other_arms(tmp_path):
+    lines = [
+        _command_item("cat data/events.csv", "", 0),
+        _command_item("ls /x/int-arm-own/", "", 0),
+        _command_item(f"cat {ri.REPO}/README.md", "", 0),
+        _command_item("ls /b/trees/630554d", "", 0),
+        _command_item("cat /var/T/int-arm-other1/exploration.md", "", 1),
+        _command_item("cat /h/int-codex-home-own/plugins/x/SKILL.md", "", 0),
+        CODEX_OK,
+    ]
+    transcript = tmp_path / "arm.jsonl"
+    transcript.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    hits = ri.contamination(
+        transcript, own={"int-arm-own", "int-codex-home-own"}, forbidden=["/b/trees"]
+    )
+    assert [h["line"] for h in hits] == [3, 4, 5]
