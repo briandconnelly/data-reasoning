@@ -132,7 +132,8 @@ Orient runs as above against those sources, and its absence-semantics rule does 
 The entity record is the descriptive facts the sources settle about the entity across the framed window, in associational wording.
 A change over time is reported as a change, never as a cause: § Handoff's no-causal-assertions rule binds here exactly as it binds on the explore route.
 Dated sequence is descriptive and belongs in the record, and the record names each change as a change with its date — "the plan changed to annual on 2026-02-03; monthly spend fell from March" states two changes the sources settle — rather than leaving a reader to infer a change from the figures on either side of it.
-Attribution is what this route does not make: "spend fell after they moved to the annual plan" reads as one event explaining the other, so the record states the sequence, names the attribution as unresolved, and hands it to `hypothesis-driven-analysis` as a lead when the user wants it settled.
+Attribution is what this route does not make, and what separates it from sequence is what a sentence asserts against what the sources settle, not whether it contains a word like "after": "spend fell from March, the month after the plan changed to annual" asserts only the order of two dated changes, which the sources settle, while "spend fell after they moved to the annual plan", written as the account of why spend fell, asserts that the move produced the fall, which no source settles.
+So the record states the sequence, names the attribution as unresolved, and hands it to `hypothesis-driven-analysis` as a lead when the user wants it settled.
 When the ask names an effect to explain rather than an entity to describe — "why did this account's spend drop" — the `out: adjudicate` row governs and this route does not run.
 
 ## Data Rules
