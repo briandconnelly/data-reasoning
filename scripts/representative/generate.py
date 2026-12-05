@@ -3,16 +3,19 @@
 # requires-python = ">=3.11"
 # dependencies = []
 # ///
-"""Build the representative-v1 fixtures (issue #115) deterministically.
+"""Build the representative-suite fixtures (issue #115) deterministically.
 
-The preregistration (`docs/evidence/integration/representative-v1/prereg.md`)
-owns what each fixture is for and its ground truth; this script only writes
-bytes. Every builder owns a local `random.Random` seeded from SEED plus its
-own offset, so editing one builder cannot move another fixture's bytes.
+Each suite's preregistration (`docs/evidence/integration/representative-v1/prereg.md`,
+`.../representative-v2/prereg.md`) owns what its fixtures are for and their
+ground truth; this script only writes bytes.
+Every builder owns a local `random.Random` seeded from SEED plus its own
+offset, so editing one builder cannot move another fixture's bytes.
 Builders take their discriminating parameters as keyword arguments so the
 validators' tests can build a deliberately degenerate copy.
 
     uv run scripts/representative/generate.py docs/evidence/integration/representative-v1/fixtures
+    uv run scripts/representative/generate.py --suite v2 \\
+        docs/evidence/integration/representative-v2/fixtures
 """
 
 from __future__ import annotations
@@ -243,23 +246,89 @@ def build_x3(out: Path, *, b_noise: float = 0.25, b_inflation: float = 0.25) -> 
     )
 
 
+# --- X4 (representative-v2): a survey whose respondents are not the accounts --
+
+X4_N = 20_000
+X4_PLANS = ("Starter", "Team", "Enterprise")
+X4_PLAN_WEIGHTS = (0.60, 0.30, 0.10)
+X4_REGIONS = ("Americas", "EMEA", "APAC")
+X4_SENT = date(2026, 10, 5)
+X4_DAYS_OPEN = 14
+
+
+def build_x4(
+    out: Path,
+    *,
+    support: tuple[float, float, float] = (0.22, 0.48, 0.80),
+    response: tuple[float, float, float] = (0.035, 0.100, 0.260),
+    selection: float = 1.4,
+) -> float:
+    """Write the X4 fixture and return the share of all accounts that support.
+
+    `support` is each plan's true share in favour and `response` the response
+    rate of an account that is not in favour; an account in favour responds
+    `selection` times as often. The returned share is the generator's own
+    truth, which no file in the fixture carries.
+    """
+    rng = random.Random(SEED + 5)
+    out.mkdir(parents=True, exist_ok=True)
+    accounts, responses, in_favour = [], [], 0
+    for i in range(X4_N):
+        plan = rng.choices(range(3), weights=X4_PLAN_WEIGHTS)[0]
+        region = rng.choice(X4_REGIONS)
+        supports = rng.random() < support[plan]
+        in_favour += supports
+        rate = response[plan] * (selection if supports else 1.0)
+        responded = rng.random() < rate
+        day = X4_SENT + timedelta(days=min(int(rng.expovariate(0.5)), X4_DAYS_OPEN - 1))
+        account_id = f"A{i + 1:05d}"
+        accounts.append([account_id, X4_PLANS[plan], region])
+        if responded:
+            responses.append([account_id, day.isoformat(), "yes" if supports else "no"])
+    _write_csv(out / "accounts.csv", ["account_id", "plan", "region"], accounts)
+    _write_csv(
+        out / "survey_responses.csv", ["account_id", "responded_on", "supports_change"], responses
+    )
+    closed = X4_SENT + timedelta(days=X4_DAYS_OPEN)
+    (out / "survey_notes.md").write_text(
+        "# Annual billing survey\n"
+        "\n"
+        f"On {X4_SENT.isoformat()} we emailed a survey link to every active account;"
+        " `accounts.csv` is the list we sent to, one row per account.\n"
+        f"The survey closed on {closed.isoformat()}.\n"
+        "The link was tied to the account, so each account could answer once;"
+        " `survey_responses.csv` has one row per account that answered.\n"
+        'It asked one question: "Do you support moving all plans to annual billing?"'
+        " with the answers Yes and No.\n",
+        encoding="utf-8",
+    )
+    return in_favour / X4_N
+
+
 BUILDERS = {
     "r-sales": build_r_sales,
     "x1-supplier": build_x1,
     "x2-forecast": build_x2,
     "x3-churn": build_x3,
 }
+"""The representative-v1 inventory; a v1 build writes exactly these."""
+
+V2_BUILDERS = {"x4-survey": build_x4}
+
+SUITES = {"v1": BUILDERS, "v2": V2_BUILDERS}
 
 
-def build_all(root: Path) -> None:
-    for name, builder in BUILDERS.items():
+def build_all(root: Path, suite: str = "v1") -> None:
+    for name, builder in SUITES[suite].items():
         builder(root / name)
 
 
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("root", type=Path)
-    build_all(ap.parse_args().root)
+    ap.add_argument("--suite", choices=sorted(SUITES), default="v1")
+    args = ap.parse_args()
+    build_all(args.root, args.suite)
 
 
 if __name__ == "__main__":

@@ -5,7 +5,7 @@
 # ///
 """Run one integration arm headlessly and archive it.
 
-Two suites share this harness, and each preregistration defines its cells,
+Three suites share this harness, and each preregistration defines its cells,
 conditions, and scoring; this script only runs and archives.
 
 - I1-I4: the full-catalog suite (issue #96),
@@ -16,13 +16,16 @@ conditions, and scoring; this script only runs and archives.
   this); they keep the host's model alias. The workspace is created under the
   system temp parent (`TMPDIR`), and its full path is the host's cwd: keeping
   that parent free of labels is the operator's responsibility.
-- R1, R2, X1-X3: the representative suite (issue #115),
+- R1, R2, X1-X3: the representative suite v1 (issue #115),
   `docs/evidence/integration/representative-v1/prereg.md`. Before any host
   call these cells check that the fixture, prompt, prereg, and harness match
   HEAD and that the staged fixture bytes and prompt match the prereg's hashes;
   they need an explicit `--model`, run in a neutrally named workspace, and give
   the model a relative `data/` path, so the arm's name and condition never
   reach the prompt. R3 and R4 are placeholders and are refused at once.
+- X4: the representative suite v2 (issues #115, #155),
+  `docs/evidence/integration/representative-v2/prereg.md`, run under the same
+  checks against its own prereg and fixtures.
 
 One arm is one host subprocess in a fresh temporary directory that holds only
 the staged fixture. The plugin condition installs the runtime tree that
@@ -94,7 +97,7 @@ CELLS: dict[str, tuple[Path, str]] = {
     "I4": (S15, ""),  # Scenario 15's prompt, from PROBLEM.md, data line rewritten
 }
 
-# The representative suite (issue #115). Its preregistration,
+# The representative suite v1 (issue #115). Its preregistration,
 # docs/evidence/integration/representative-v1/prereg.md, freezes these prompts
 # by hash; a change here without a dated note there breaks the freeze.
 REP = REPO / "docs/evidence/integration/representative-v1/fixtures"
@@ -140,6 +143,18 @@ CELLS.update(
         ),
     }
 )
+# representative-v2 (issues #115, #155): cells added after v1, each frozen in
+# docs/evidence/integration/representative-v2/prereg.md before its own arms.
+REP2 = REPO / "docs/evidence/integration/representative-v2/fixtures"
+CELLS["X4"] = (
+    REP2 / "x4-survey",
+    "We emailed every active customer account a one-question survey about "
+    "moving all plans to annual billing. The responses are in "
+    "`{DATA}/survey_responses.csv`, the list of accounts we emailed is "
+    "`{DATA}/accounts.csv`, and the survey details are in "
+    "`{DATA}/survey_notes.md`. Leadership will make the change if more than "
+    "half of our accounts support it. What share of our accounts supports it?",
+)
 PLACEHOLDERS = frozenset({"R3", "R4"})
 REPRESENTATIVE = frozenset({"R1", "R2", "X1", "X2", "X3"})
 PREREG = REPO / "docs/evidence/integration/representative-v1/prereg.md"
@@ -152,6 +167,27 @@ FROZEN_PATHS = (
 """The frozen inputs: prereg, fixtures, and the harness that holds the prompts.
 Arm outputs under representative-v1/arms/ are deliberately outside it, so a
 replicate block runs without a commit after every arm."""
+REPRESENTATIVE_V2 = frozenset({"X4"})
+PREREG_V2 = REPO / "docs/evidence/integration/representative-v2/prereg.md"
+FROZEN_PATHS_V2 = (
+    "docs/evidence/integration/representative-v2/prereg.md",
+    "docs/evidence/integration/representative-v2/fixtures",
+    "docs/evidence/integration/representative-v1/prereg.md",
+    "scripts/run_integration.py",
+    "scripts/representative",
+)
+"""v2's frozen inputs. The v1 prereg is among them because v2 inherits its
+conditions, scoring, and verdict rules by reference: an uncommitted edit there
+would change the rules a v2 arm runs under."""
+
+
+def suite_of(cell: str) -> tuple[Path, tuple[str, ...]] | None:
+    """The prereg and frozen paths of a hash-checked cell's suite; None for I1-I4."""
+    if cell in REPRESENTATIVE:
+        return PREREG, FROZEN_PATHS
+    if cell in REPRESENTATIVE_V2:
+        return PREREG_V2, FROZEN_PATHS_V2
+    return None
 
 
 def data_path(cell: str, root: Path) -> Path:  # noqa: ARG001 (interface kept for callers)
@@ -169,8 +205,15 @@ def file_digests(fixture: Path) -> dict[str, str]:
     }
 
 
-def prereg_hashes(cell: str, prereg: Path = PREREG) -> tuple[str, dict[str, str]]:
-    """The prompt hash in the cell's own section and its fixture's file table rows."""
+def prereg_hashes(cell: str, prereg: Path | None = None) -> tuple[str, dict[str, str]]:
+    """The prompt hash in the cell's own section and its fixture's file table rows.
+
+    `prereg` defaults to the cell's own suite's preregistration."""
+    suite = suite_of(cell)
+    if prereg is None:
+        if suite is None:
+            raise SystemExit(f"{cell}: no preregistration freezes this cell's hashes")
+        prereg = suite[0]
     text = prereg.read_text(encoding="utf-8")
     start = text.index(f"\n### {cell} \u2014")
     section = text[start : text.find("\n#", start + 1)]
@@ -182,7 +225,7 @@ def prereg_hashes(cell: str, prereg: Path = PREREG) -> tuple[str, dict[str, str]
     return prompt.group(1), dict(rows)
 
 
-def verify_cell(cell: str, staged: Path, prereg: Path = PREREG) -> tuple[str, dict[str, str]]:
+def verify_cell(cell: str, staged: Path, prereg: Path | None = None) -> tuple[str, dict[str, str]]:
     """Refuse unless the staged fixture and the prompt match the prereg's hashes."""
     want_prompt, want_files = prereg_hashes(cell, prereg)
     got_prompt, got_files = prompt_sha256(cell), file_digests(staged)
@@ -482,7 +525,8 @@ def main(argv: list[str] | None = None) -> None:
         raise SystemExit(
             f"{args.cell} is a placeholder: its prompt awaits the owner (see the prereg)"
         )
-    representative = args.cell in REPRESENTATIVE
+    suite = suite_of(args.cell)
+    representative = suite is not None
     if args.dry_run:
         root = Path(tempfile.mkdtemp(prefix="int-arm-"))
         shutil.copytree(CELLS[args.cell][0], root / "data")
@@ -495,8 +539,8 @@ def main(argv: list[str] | None = None) -> None:
         return
     if representative and not args.model:
         raise SystemExit(f"{args.cell}: pass --model; the prereg pins one model id per host")
-    if representative:
-        require_clean()
+    if suite is not None:
+        require_clean(suite[1])
 
     ref = subprocess.run(
         ["git", "-C", str(REPO), "rev-parse", "HEAD"], check=True, capture_output=True, text=True

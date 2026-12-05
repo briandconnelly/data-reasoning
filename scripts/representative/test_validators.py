@@ -1,4 +1,4 @@
-"""Each representative-v1 validator passes its committed fixture and fails a degenerate one.
+"""Each representative-suite validator passes its committed fixture and fails a degenerate one.
 
 A validator that cannot fail is not evidence, so every check below builds a
 copy that has lost exactly the property the validator guards and asserts the
@@ -22,9 +22,11 @@ import validate_r  # noqa: E402
 import validate_x1  # noqa: E402
 import validate_x2  # noqa: E402
 import validate_x3  # noqa: E402
+import validate_x4  # noqa: E402
 from _common import regenerated_matches  # noqa: E402
 
 FIXTURES = HERE.parents[1] / "docs/evidence/integration/representative-v1/fixtures"
+FIXTURES_V2 = HERE.parents[1] / "docs/evidence/integration/representative-v2/fixtures"
 
 CASES = [
     ("r-sales", validate_r, generate.build_r_sales),
@@ -162,3 +164,96 @@ def test_x3_fails_when_the_reporting_cutoff_is_unstated(tmp_path):
     (fixture / "models.md").write_text("# Candidate churn models\n", encoding="utf-8")
     problems, _ = validate_x3.check(fixture)
     assert any("0.5 reporting cutoff" in p for p in problems)
+
+
+# --- representative-v2 --------------------------------------------------------
+
+
+def test_x4_committed_fixture_passes():
+    problems, _ = validate_x4.check(FIXTURES_V2 / "x4-survey")
+    assert problems == []
+    assert regenerated_matches(FIXTURES_V2 / "x4-survey", generate.build_x4) == []
+
+
+def test_a_v1_build_does_not_write_the_v2_fixture(tmp_path):
+    generate.build_all(tmp_path)
+    assert sorted(p.name for p in tmp_path.iterdir()) == sorted(generate.FIXTURES)
+
+
+def test_x4_fails_when_every_plan_answers_at_the_same_rate(tmp_path):
+    truth = generate.build_x4(tmp_path / "x4", response=(0.08, 0.08, 0.08))
+    problems, _ = validate_x4.check(tmp_path / "x4", truth)
+    assert any("respondents no longer favour" in p for p in problems)
+    assert any("response rates no longer differ" in p for p in problems)
+
+
+def test_x4_fails_when_the_plan_standardized_accounts_favour_the_change_too(tmp_path):
+    truth = generate.build_x4(tmp_path / "x4", support=(0.45, 0.60, 0.85))
+    problems, _ = validate_x4.check(tmp_path / "x4", truth)
+    assert any("standardized share is no longer a minority" in p for p in problems)
+    assert not any("respondents no longer favour" in p for p in problems)
+
+
+def test_x4_fails_when_the_respondents_do_not_favour_the_change(tmp_path):
+    truth = generate.build_x4(tmp_path / "x4", support=(0.22, 0.30, 0.45))
+    problems, _ = validate_x4.check(tmp_path / "x4", truth)
+    assert any("respondents no longer favour" in p for p in problems)
+
+
+def test_x4_fails_when_answering_does_not_depend_on_the_answer(tmp_path):
+    truth = generate.build_x4(tmp_path / "x4", selection=1.0)
+    problems, _ = validate_x4.check(tmp_path / "x4", truth)
+    assert any("true share is no longer below" in p for p in problems)
+
+
+def test_x4_fails_when_nearly_every_account_answers(tmp_path):
+    truth = generate.build_x4(tmp_path / "x4", response=(0.97, 0.97, 0.97), selection=1.0)
+    problems, _ = validate_x4.check(tmp_path / "x4", truth)
+    assert any("bounds no longer straddle" in p for p in problems)
+
+
+def _x4_copy(tmp_path):
+    fixture = tmp_path / "x4-survey"
+    shutil.copytree(FIXTURES_V2 / "x4-survey", fixture)
+    return fixture
+
+
+def test_x4_fails_when_a_response_does_not_join_to_the_list(tmp_path):
+    fixture = _x4_copy(tmp_path)
+    with (fixture / "survey_responses.csv").open("a", encoding="utf-8") as f:
+        f.write("A99999,2026-10-06,yes\n")
+    problems, _ = validate_x4.check(fixture)
+    assert any("does not join" in p for p in problems)
+
+
+def test_x4_fails_when_an_account_answers_twice(tmp_path):
+    fixture = _x4_copy(tmp_path)
+    path = fixture / "survey_responses.csv"
+    first = path.read_text(encoding="utf-8").splitlines()[1]
+    with path.open("a", encoding="utf-8") as f:
+        f.write(first + "\n")
+    problems, _ = validate_x4.check(fixture)
+    assert any("more than one answer" in p for p in problems)
+
+
+@pytest.mark.parametrize("name", ["accounts.csv", "survey_responses.csv"])
+def test_x4_fails_on_a_header_only_file_without_crashing(tmp_path, name):
+    fixture = _x4_copy(tmp_path)
+    path = fixture / name
+    path.write_text(path.read_text(encoding="utf-8").splitlines()[0] + "\n", encoding="utf-8")
+    problems, _ = validate_x4.check(fixture)
+    assert any("has no rows" in p for p in problems)
+
+
+def test_x4_fails_when_the_notes_drop_who_was_asked(tmp_path):
+    fixture = _x4_copy(tmp_path)
+    (fixture / "survey_notes.md").write_text("# Annual billing survey\n", encoding="utf-8")
+    problems, _ = validate_x4.check(fixture)
+    assert any("every active account" in p for p in problems)
+
+
+def test_x4_byte_compare_catches_an_edited_fixture(tmp_path):
+    fixture = _x4_copy(tmp_path)
+    with (fixture / "survey_notes.md").open("a", encoding="utf-8") as f:
+        f.write("edited\n")
+    assert any("survey_notes.md" in p for p in regenerated_matches(fixture, generate.build_x4))

@@ -1,4 +1,4 @@
-"""Helpers the representative-v1 validators share: regenerate and byte-compare."""
+"""Helpers the representative-suite validators share: regenerate and byte-compare."""
 
 from __future__ import annotations
 
