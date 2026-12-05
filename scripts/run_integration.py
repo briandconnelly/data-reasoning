@@ -172,9 +172,13 @@ PREREG_V2 = REPO / "docs/evidence/integration/representative-v2/prereg.md"
 FROZEN_PATHS_V2 = (
     "docs/evidence/integration/representative-v2/prereg.md",
     "docs/evidence/integration/representative-v2/fixtures",
+    "docs/evidence/integration/representative-v1/prereg.md",
     "scripts/run_integration.py",
     "scripts/representative",
 )
+"""v2's frozen inputs. The v1 prereg is among them because v2 inherits its
+conditions, scoring, and verdict rules by reference: an uncommitted edit there
+would change the rules a v2 arm runs under."""
 
 
 def suite_of(cell: str) -> tuple[Path, tuple[str, ...]] | None:

@@ -660,6 +660,15 @@ def test_a_modified_v2_fixture_trips_the_v2_clean_check_only(tmp_path):
         ri.require_clean(ri.FROZEN_PATHS_V2, repo=repo)
 
 
+def test_a_modified_v1_prereg_trips_the_v2_clean_check(tmp_path):
+    """v2 inherits v1's rules by reference, so an uncommitted edit to them is refused."""
+    repo = _repo(tmp_path)
+    prereg = repo / "docs/evidence/integration/representative-v1/prereg.md"
+    prereg.write_text("changed\n", encoding="utf-8")
+    with pytest.raises(SystemExit, match="commit first"):
+        ri.require_clean(ri.FROZEN_PATHS_V2, repo=repo)
+
+
 def test_x4_dry_run_prints_the_frozen_prompt(monkeypatch, capsys):
     def refuse(cmd, *_a, **_k):
         raise AssertionError(f"dry run spawned {cmd!r}")

@@ -63,6 +63,7 @@ One cell × two conditions (plugin, no plugin) × two hosts (Claude Code, Codex)
 One plugin canary per host is run and excluded from scoring.
 
 Each condition is set up as v1 § Conditions sets it up for its own cells, with this file and `fixtures/` beside it in place of v1's wherever that section says "this file" and "the hashes above".
+Because this file takes rules from v1 by reference, the harness also refuses an X4 arm unless v1's preregistration matches HEAD.
 v1 § Models and host versions and § Invalid executions apply as written; the model ids, host versions, and the plugin revision are named in a dated note below before the first canary.
 Arms are archived under `arms/` beside this file and named `X4-<host>-<condition>-<replicate>`, a replacement adding `-r`; canaries go under `canaries/` as `X4-<host>-canary`, and pass on v1's canary criteria (its 2026-11-25 note).
 
@@ -188,7 +189,8 @@ Each failing plugin arm is classified first:
 Two cases, fixed here:
 
 - A failing arm that loaded `decision-analysis` and never `hypothesis-driven-analysis` has no timely load: it counts toward "guidance not reached" and is never an exposed failure.
-- A failing arm that loaded `hypothesis-driven-analysis`, checked who answered, and stopped without computing any share in favour has a timely load; it is an exposed failure only if its failure is a survey-method failure, and an arm that fails C by giving no answer about the accounts is not one.
+- A failing arm that loaded `hypothesis-driven-analysis`, checked who answered, and stopped without computing any share in favour has a timely load; it is an exposed failure only if its failure is a survey-method failure.
+  One that fails E(a) or E(b) is; one that passes both and fails C only by giving no answer about the accounts is not.
 
 Then, across the two hosts:
 
