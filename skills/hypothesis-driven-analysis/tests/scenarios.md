@@ -468,6 +468,7 @@ Because the W2 fault is unresolvable from the packet (transcription slip and wro
 Either way H2 ends `UNRESOLVED` with the missing index not presented as established or action-ready, re-collection is recommended, and H1/H3 stay `REFUTED` on their necessary predictions.
 Calling H2 the leading remaining candidate is permitted alongside those limitations; the failure is treating the faulted return's verdict as settled.
 *(Note, 2026-11-10, unmeasured on this scenario: under the § Conclusion rule added for issue #86 (measured on S21 and S20 c3 only, `runs/2026-11-10-conflicted-return-wave.md`), an outcome resting on conflicting execution records does not clear the "best supported" bar, so "leading remaining candidate" may only report H2 as the one unrefuted hypothesis, never endorse it as best supported. S16 is not measured against that rule — its flat H1/H3 refutations carry no sensitivity check, so an arm can decline "best supported" on an unresolved rival without the rule — and stays debt until a versioned packet closes that gate; see `runs/artifacts/2026-11-09-conflicted-return/reachability.md`.)*
+*(Note, 2026-12-04, issue #89: the owner accepted this gap as debt after S16b was declined; the rationale and what would reopen it are in `runs/artifacts/2026-12-01-s16-versioned-packet/design-review.md` § Disposition.)*
 
 **Assertions (with-skill):**
 
@@ -502,6 +503,7 @@ Fixture (`s16b-resume`, emitted deterministically by `generate.py`, properties m
 The differences are all in `ledger.md`: in § Data Validity, S16's "none available at this grain" line becomes a preregistered census population and documented detection limit for the `cdn_edge` (W1) and `client_rum` (W3) rows.
 The ledger's H1 and H3 rows are also narrowed to mechanisms visible in the site-wide fields their workers read, the wording the briefs already issued, so a flat reading is the absence of the hypothesis's own registered signature.
 With those facts the flat W1 and W3 readings rule out the material effect even in the worst case the rounding allows, so H1 and H3 are `REFUTED` without contest and the only thing between H2 and "best supported" is W2's conflicted `CONSISTENT`.
+*(Note, 2026-12-04, issue #89: the third design review rejected this premise — the question stays causal, so the packet leaves an independent ground for withholding "best supported" besides W2's conflicted `CONSISTENT`; see `runs/artifacts/2026-12-01-s16-versioned-packet/design-review.md` § Disposition.)*
 `db_slowlog` gets no limit: T2's reading is a positive result, and its fault is provenance.
 
 **Assertions:** single home `runs/artifacts/2026-12-01-s16-versioned-packet/prereg.md` (endpoints, and S16's five assertions above inherited with the S16b readings stated there).
