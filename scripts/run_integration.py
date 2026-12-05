@@ -1160,8 +1160,11 @@ CANDIDATE_MARKER = "For each record you wrote or updated as a file for this requ
 PILOT_FROZEN = (
     "scripts/run_integration.py",
     "skills/hypothesis-driven-analysis/tests/fixtures/s5b-seam",
-    "docs/evidence/integration/2026-12-delivery-pilot",
+    "docs/evidence/integration/2026-12-delivery-pilot/prereg.md",
+    "docs/evidence/integration/2026-12-delivery-pilot/dispatch.sh",
 )
+"""Arm outputs and dispatch state beside the prereg are outside this, as in the
+representative suite, so a batch runs without a commit after every arm."""
 
 
 def record_delivery_exposure(transcript: Path, installed_root: str) -> dict:
