@@ -9,7 +9,7 @@ It edits no earlier file; where it supersedes one, it says so here.
 
 By owner decision on 2026-12-04, the treatment preregistered in `2026-11-simplification-prereg.md` is withdrawn unrun.
 Zero arms ran: no canary and no scored arm in any cell or condition.
-The reason is the size of the saving: the short `## Estimation Route` is 35 words shorter than the current one (140 against 175), as that preregistration's own opening paragraph states, and a 35-word cut in a file of about 6,900 words does not justify a 30-arm screen.
+The reason is the size of the saving: the short `## Estimation Route` is 35 words shorter than the current one (140 against 175), as that preregistration's own opening paragraph states, and a 35-word cut in a file of about 6,900 words does not justify a screen of 30 scored arms plus five canaries.
 No verdict exists for the experiment, and none of that preregistration's verdict states applies.
 
 That preregistration is merged and stays as written.
@@ -52,6 +52,11 @@ So § Conclusion would run from about token 5,585 to about 7,200, wholly past 5,
 ## Reopening criterion
 
 #66 reopens when someone first observes, on a pinned Claude Code version, what a real compaction retains or rereads of this skill, and then has a candidate that passes both the `o200k_base` and the bytes/4 screen.
+
+Three things stay distinct here.
+First, #66 step 1, the earlier hoist, was withdrawn on the full file: S21 d3 went from 3/3 pre to 1/3 post, which fired that wave's preregistered regression row; `../2026-11-08-binding-rules-hoist-wave.md` § Verdict states the result and § Debt and limits its limits, and this addendum does not restate either.
+Second, that wave's prefix-only approximation arms are a separate measurement, described there, and did not decide the withdrawal.
+Third, the candidate below is a different move from that hoist and has not been run.
 
 One candidate is recorded as a starting point for that reopening, not as a recommendation.
 Moving § Conclusion intact (lines 279–333) to directly after the `## The Loop (full route)` introduction, before `### Problem`, ends it at token 4,793 on `o200k_base` but 5,820 on bytes/4.
