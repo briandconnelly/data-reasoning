@@ -6,6 +6,8 @@ The version is the `version` field of the plugin manifests; installs track the `
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-07
+
 ### Added
 
 - Decision analysis can record a choice where verified evidence rules one state out: a `resolved` verdict states the structural exclusion and recommends from the losses in the surviving state, and the record validator checks that record's structure; whether an exclusion is truly structural, and not a zero count in a finite sample, is for a reviewer to judge.
@@ -120,7 +122,8 @@ The version is the `version` field of the plugin manifests; installs track the `
 - The `exploratory-data-analysis`, `hypothesis-driven-analysis`, and `causal-identification-review` skills.
 - The plugin manifest, README, and repository conventions.
 
-[Unreleased]: https://github.com/briandconnelly/data-reasoning/compare/v0.5.0...dev
+[Unreleased]: https://github.com/briandconnelly/data-reasoning/compare/v0.6.0...dev
+[0.6.0]: https://github.com/briandconnelly/data-reasoning/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/briandconnelly/data-reasoning/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/briandconnelly/data-reasoning/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/briandconnelly/data-reasoning/compare/v0.2.0...v0.3.0
