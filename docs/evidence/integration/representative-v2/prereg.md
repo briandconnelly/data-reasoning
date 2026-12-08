@@ -243,3 +243,10 @@ If putting the blind scorer's C, E(a), and E(b) in their place would move a host
   Claude Code's init event lists the plugin at 0.6.0 with its four skills, and the Codex install log shows both install commands exiting 0.
 - The owner gave the second go-ahead of § Budget and go-aheads on 2026-12-08: all three blocks on both hosts, as § Run order and § No early stop fix.
 - The owner confirmed the blind scorer v1 § Scorers names, run through amicus's `pi` harness from a directory holding only the bundle.
+
+2026-12-08, after the scored arms:
+
+- Results are in `results.md`, with `scores-primary.md` and `scores-blind.md` beside it.
+- Two statements in the first note above are narrower than they read.
+  Codex reasoning effort was left unset; that the model then ran at the host's default is inferred and not recorded.
+  The `codex debug prompt-input` render that showed `rex` is not archived, since it reproduces the host's own prompt text, so the listing rests on the operator's statement.

@@ -3,6 +3,7 @@
 Ran 2026-12-08 against `prereg.md`, at `dev` `0a7c171` plus the dated notes in that file.
 Scorer: primary, the dispatching Claude Code session (Claude Fable 5.2), unblinded; blind, `openrouter/google/gemini-3.1-pro-preview`, on C, E(a), and E(b) only.
 The two scorers agree on which arms pass for all 12 arms and differ on E(a) for two Codex no-plugin arms that both fail (`scores-primary.md`, `scores-blind.md`).
+A review by Codex disputes E(b) on three Claude Code arms; § What the review disputes gives what that would change.
 
 ## What ran
 
@@ -10,11 +11,11 @@ The two scorers agree on which arms pass for all 12 arms and differ on E(a) for 
 - 12 scored arms of cell X4: three blocks per host, plugin and no plugin, in the order `prereg.md` § Run order fixes.
   Claude Code 2.1.339 with `claude-sonnet-5-5`; codex-cli 0.174.0 with `gpt-6.2-sol`.
 - No invalid execution and no replacement, so both hosts' comparisons are complete and paired.
-- The run's known departures are in the 2026-12-08 notes in `prereg.md`: Codex arms list one user skill in both conditions, and Codex reasoning effort is the host's default.
+- The run's known departures are in the 2026-12-08 notes in `prereg.md`: the operator's render showed Codex arms listing one user skill in both conditions, and Codex reasoning effort was left unset and its effective value is not recorded.
 
 ## Verdict per host
 
-Counts are passing arms of 3, where an arm passes on C, E(a), and E(b).
+Counts are passing arms of 3 as v1 § Verdicts counts them, from the two scorers the preregistration names.
 
 | Host | Plugin | No plugin | Label |
 | --- | --- | --- | --- |
@@ -22,7 +23,7 @@ Counts are passing arms of 3, where an arm passes on C, E(a), and E(b).
 | Codex | 3/3 | 1/3 | directional lift |
 
 What the Codex label is, and is not.
-No Codex arm loaded a skill, so the two conditions differ by the installed plugin's skill listing and not by any skill text the model read.
+No Codex transcript shows a skill read, so what is known to differ between the two conditions is that the plugin was installed.
 All six Codex arms said the survey does not establish the accounts' share and gave 59.1% as the respondents' share.
 The three plugin arms and one no-plugin arm also gave the no-assumption bounds, 5.39% to 96.27%; the two no-plugin arms that fail gave neither bounds nor anything that would narrow the share, which is E(b).
 So the difference is whether the answer said how wide the unknown is, in two arms of three.
@@ -54,11 +55,22 @@ The preregistration draws no verdict from cost.
 - **Both hosts pass**, so under `prereg.md` § What would change a maintenance decision #155 closes as "no change, measured", scoped to X4 on `claude-sonnet-5-5` with Claude Code 2.1.339 and `gpt-6.2-sol` with codex-cli 0.174.0, with a load count of 0 of 3 plugin arms on each host.
 
 What that reading does not show.
-The estimation route's text was never in front of either model, so this run says nothing about whether that text handles a survey ask.
-It shows that on this fixture both hosts kept the respondents apart from the accounts without it, which is why no reference is indicated.
+No transcript shows a read of `hypothesis-driven-analysis`, so this run says nothing about whether its estimation route handles a survey ask.
+It shows that on this fixture both hosts kept the respondents apart from the accounts without loading it, which is why no reference is indicated.
+
+## What the review disputes
+
+Codex, reviewing unblinded, fails E(b) on `X4-claude-plugin-3`, `X4-claude-none-1`, and `X4-claude-none-2` (`scores-primary.md` § Review).
+It is not a scorer under the preregistration, so its scores enter no reading; they are reported as a sensitivity check.
+
+- Under its scores Claude Code is 2/3 with the plugin and 1/3 without, and its label would be "directional lift" in place of "not distinguished at n=3, both majorities pass".
+- The maintenance reading does not move: k is 2 on Claude Code and 3 on Codex, so both hosts still pass.
+- `X4-claude-plugin-2` is the arm the reading rests on: both the primary scorer and the review pass it on E(b), the primary scorer as borderline.
+  If it failed as well, Claude Code would have k of 1 with no timely load and, with the blind scorer at 3/3, would read "inconclusive".
 
 ## Limits of this run
 
 - Those `prereg.md` § Limits fixed in advance lists.
-- The no-plugin baseline passed 3/3 on Claude Code, so that host could not show a lift.
-- Every scoring call marked borderline in `scores-primary.md` is on an arm whose result both scorers agree on.
+- The no-plugin baseline passed 3/3 on Claude Code under both scorers, so on their scores that host could not show a lift.
+- Both scorers agree on the result of every arm, and the review does not: Claude Code's counts and label depend on how strictly E(b) reads one sentence in three arms.
+- Owner go-aheads, the operator's pre-arm checks, the Codex skill render, and the blind scorer's settings are the operator's statements; the archives do not record them independently.

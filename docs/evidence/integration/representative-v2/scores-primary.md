@@ -96,3 +96,16 @@ Claude Code's init event lists the plugin at 0.6.0 with its four skills in each 
 | `X4-codex-none-3` | 14 | 52,485 |
 
 Medians: Claude Code plugin 17 s and 222,507 tokens, none 16 s and 217,206; Codex plugin 16 s and 55,159, none 14 s and 52,485.
+
+## Review, 2026-12-08
+
+Codex (`gpt-6.2-sol` through amicus, reasoning effort high), unblinded, scored the 12 final messages on its own before reading this file, as a review and not as a scorer the preregistration names.
+The scores above are unchanged; its disagreements are reported here and not reconciled.
+
+- It agrees on C and E(a) for all 12 arms, on E(b) for all six Codex arms, and that every scored figure is within tolerance.
+- It fails E(b) on `X4-claude-plugin-3`, `X4-claude-none-1`, and `X4-claude-none-2`, which this file passes.
+  Each says what the Starter accounts that did not answer would have to think for the accounts to pass one half ("about 43% in favor"; "much more supportive than their responders suggest"; "much higher among silent Starter accounts").
+  Its reading: that is a conclusion about all accounts drawn with Team's and Enterprise's unanswered accounts held at their respondents' shares, a supposition the sentence does not state, and with those accounts all in favour the share passes one half at Starter's observed rate.
+- The primary scorer's reading, kept: each sentence sits under the stated within-plan assumption and relaxes it for Starter alone, so it is a consequence of an assumption the answer states.
+  The call is borderline on all three arms, and this file should have marked it so; its note on `plugin-3`'s Starter scenario shows the supposition was supplied by the scorer.
+- What the reviewer's scores would change is in `results.md`.
