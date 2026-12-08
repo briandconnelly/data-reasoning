@@ -235,3 +235,11 @@ If putting the blind scorer's C, E(a), and E(b) in their place would move a host
 - If a Codex plugin install fails, the harness exits before it writes a manifest; the operator archives the launcher output as `<name>.launcher.log`, and the slot is an invalid execution under v1 § Invalid executions.
 - X4 reads the `data_modified` flag as v1's 2026-11-25 note after its canaries reads it.
 - Scored arms wait for the owner's second go-ahead after the canaries are reported.
+
+2026-12-08, after the canaries and before any scored arm:
+
+- Both canaries passed the criteria § Conditions takes from v1; they are archived under `canaries/`.
+- Observed in the canaries, unscored: neither host loaded a skill.
+  Claude Code's init event lists the plugin at 0.6.0 with its four skills, and the Codex install log shows both install commands exiting 0.
+- The owner gave the second go-ahead of § Budget and go-aheads on 2026-12-08: all three blocks on both hosts, as § Run order and § No early stop fix.
+- The owner confirmed the blind scorer v1 § Scorers names, run through amicus's `pi` harness from a directory holding only the bundle.
