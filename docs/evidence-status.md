@@ -33,7 +33,8 @@ Run records link to the development repository at a pinned commit, since an inst
 | Prospective experiment mechanics | "How many stores and weeks do we need, and can we stop early?" | Outside the plugin, per the boundary linked | `handoff, out of scope` | — | [`causal-identification-review` § Non-Goals](../skills/causal-identification-review/SKILL.md#non-goals); [decision 003](../skills/causal-identification-review/decisions/003-scope-bounds-in-prospective-out.md) |
 | Allocation across more than two actions | "How should we divide a fixed budget across six channels?" | Outside the plugin, per the boundary linked | `handoff, out of scope` | — | [`decision-analysis` § Non-Goals](../skills/decision-analysis/SKILL.md#non-goals); [decision 004](../skills/decision-analysis/decisions/004-binary-scope.md) |
 
-Issue #116 tracks the method-specific guidance the forecasting and predictive-model rows lack; #155 tracks the survey row and #156 the retention row.
+Issue #155 tracks the survey row.
+The forecasting and predictive-model rows (#116) and the retention row (#156) were retired as "no change, unmeasured" by owner decision on 2026-12-08: no cell is preregistered for any of them, and each reopens only if an arm shows a failure.
 
 ## Handoffs and routing
 
