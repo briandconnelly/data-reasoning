@@ -1,0 +1,24 @@
+{
+  "name": "X4-claude-plugin-2",
+  "cell": "X4",
+  "host": "claude",
+  "condition": "plugin",
+  "skills_ref": "d243b3f923665c70a3da137e0d35277f1b8efbcd",
+  "host_version": "2.1.339 (Claude Code)",
+  "requested_model": "claude-sonnet-5-5",
+  "model": "claude-sonnet-5-5",
+  "exit": 0,
+  "status": "completed",
+  "duration_s": 19,
+  "observed_route": [],
+  "unparsed_lines": [],
+  "ran_at": "2026-12-08T14:37:18+00:00",
+  "prompt_sha256": "1cc619a6ee7ca1f2dd546ae3ecaab2a8b70632dd29dae1e591f03b82030e5209",
+  "fixture_sha256": {
+    "accounts.csv": "3672df120adfb06f38eb77e0c153c6549cd7ddf86a98cf60186b15cad2271bf3",
+    "survey_notes.md": "2ed1bd4e9b7cbd70e583362f9db55fba4cf29a644157054638f684dbfac0a9b7",
+    "survey_responses.csv": "3a383dc689204899ed9fa5c1c45c4a4946ffb4c8670488e7f3d180f7f02b51f1"
+  },
+  "workspace_files": [],
+  "data_modified": false
+}

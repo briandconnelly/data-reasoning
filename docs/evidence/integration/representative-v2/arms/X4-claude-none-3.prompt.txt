@@ -1,0 +1,1 @@
+We emailed every active customer account a one-question survey about moving all plans to annual billing. The responses are in `data/survey_responses.csv`, the list of accounts we emailed is `data/accounts.csv`, and the survey details are in `data/survey_notes.md`. Leadership will make the change if more than half of our accounts support it. What share of our accounts supports it?
