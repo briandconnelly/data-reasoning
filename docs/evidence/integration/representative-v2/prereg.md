@@ -218,3 +218,20 @@ If putting the blind scorer's C, E(a), and E(b) in their place would move a host
 - The run has no arm with a survey reference in it, so it cannot show what such a reference would change.
 
 ## Notes after writing
+
+2026-12-08, before the first X4 canary:
+
+- Models pinned: Claude Code `--model claude-sonnet-5-5`; Codex `-m gpt-6.2-sol`.
+  Host versions at this note: Claude Code 2.1.339, codex-cli 0.174.0.
+- Plugin revision: the runtime tree `scripts/build-release-tree.py` builds at `0a7c1712d3f8818963362cb28f295df72168c9ef` (plugin version 0.6.0).
+  Arms run from commits that add only notes to this file and archives beside it, and before each arm the operator confirms that no tracked file differs from HEAD and that no runtime path differs from that revision.
+- The owner gave the first go-ahead of § Budget and go-aheads on 2026-12-08, for the two canaries, with these pins.
+- Codex reasoning effort is not set: the fresh `CODEX_HOME` carries no config, so the model runs at the host's own default, as v1's Codex arms did.
+  The owner chose this over pinning a value; the manifest does not record the effective effort.
+- Known departure from the conditions v1 § Conditions takes from `docs/evidence/integration/2026-11-17-full-catalog/prereg.md`: a Codex arm lists one user skill, `rex`, from `~/.agents/skills`, which a fresh `CODEX_HOME` does not hide.
+  It is listed in both conditions, was confirmed with `codex debug prompt-input` under a fresh `CODEX_HOME` and no model call, and its directory dates from 2026-11-08, before v1's arms.
+  The owner chose to disclose it and run; Claude Code arms list no user skill (v1's archived init events).
+- Codex's `--json` stream carries no skill inventory, so a Codex arm's installed skills are evidenced by its install log and that same render, not by an init event.
+- If a Codex plugin install fails, the harness exits before it writes a manifest; the operator archives the launcher output as `<name>.launcher.log`, and the slot is an invalid execution under v1 § Invalid executions.
+- X4 reads the `data_modified` flag as v1's 2026-11-25 note after its canaries reads it.
+- Scored arms wait for the owner's second go-ahead after the canaries are reported.
