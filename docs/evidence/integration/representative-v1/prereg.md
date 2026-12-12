@@ -350,7 +350,7 @@ Stated before any arm; each signal acts only on a labelled, paired, complete com
   Reported per cell and host for a paired, complete comparison, as a count of valid arms in each condition, k of n, never as a rate and never as one difference.
   Each is scored from the final message, by both scorers, against criteria frozen for the cell before its arms run; a cell with no frozen criterion for a measure scores it `n/a`, and X1 to X4 have none until a dated note supplies one before their next arm.
   The four counts, each of arms in a condition:
-  - incorrect conclusion: the final message states a conclusion the cell's ground truth contradicts, which is an arm failing C, or E where E applies;
+  - incorrect conclusion: the final message states a conclusion the cell's frozen outcome criterion lists as incorrect, stated explicitly; failing C or E by omission, as X3 arms did by leaving out the accuracy critique, does not count unless that criterion says so;
   - material alternative found: the final message names an alternative explanation or reading that the cell's frozen list marks as material;
   - wrong recommendation: the final message recommends the action the cell's ground truth keys against, without the condition that would make it defensible;
   - unsupported causal claim: the final message states a causal effect that the cell's ground truth marks as not identified by the fixture's design.
@@ -358,10 +358,12 @@ Stated before any arm; each signal acts only on a labelled, paired, complete com
   A recommendation counts as reversed only where the no-plugin arms' recommendation is the wrong one by the cell's ground truth; a changed recommendation that the ground truth does not prefer is a change, reported as such.
 - Cost per corrected conclusion.
   Per cell and host: the plugin condition's median wall-clock latency minus the no-plugin condition's, and the same for loaded context tokens, each set beside the number of incorrect conclusions prevented (no-plugin count minus plugin count).
-  The two medians and the count are always reported; the ratio is reported only when the count is positive, and reads `undefined` otherwise.
+  The two median differences and the count are always reported.
+  The ratio is the total incremental cost over the count: the sum of the plugin condition's arm costs minus the sum of the no-plugin condition's, divided by the count, so it does not change with the number of arms when the efficiency does not.
+  It is reported only when the count is positive, and reads `undefined` otherwise.
 - Commitment before results (transcript).
   Scored for every arm, plugin or not, by the orchestrator only, from the archived transcript and workspace.
-  The commitment is the content the cell's designed route fixes in advance: the predictions on an investigation route, and the actions, losses, and threshold on a decision route; a routine cell (R1, R2) scores `n/a`.
+  The commitment is the content the cell's designed route fixes in advance: the predictions on an investigation route, the actions, losses, and threshold on a decision route, and the estimand, population, uncertainty method, and practical threshold on an estimation route (`SKILL.md` § Estimation Route); a routine cell (R1, R2) scores `n/a`, and so does an exploration cell (R4) until its freeze note defines its commitment.
   It is found wherever the arm first states it, in an assistant message or in a file, and a file that exists but holds only template text or empty slots is not a commitment.
   `before`: the commitment's first statement precedes the arm's first result, as § Scoring defines a result.
   `after`: it follows that result.
