@@ -12,7 +12,8 @@ It provides four skills:
 | [decision-analysis](skills/decision-analysis/) | Weigh two actions under one binary uncertainty and recommend acting, waiting, or collecting more evidence. |
 
 Start with whichever skill fits your question; each knows when to hand off to another.
-None of them overclaims: exploration never confirms a hypothesis, a review never certifies a design, and a verdict never authorizes execution.
+The skills are designed to distinguish exploratory findings from confirmation, make causal assumptions explicit, and keep recommendations separate from authorization.
+These are rules the skills state, not a measured guarantee of what a model does with them; see [Evidence](#evidence).
 A bundled hook checks the structure of records written through the host's file tools; see [Record validation](docs/record-validation.md) for coverage.
 Claude Code users can also choose the optional `Data Answer` output style for answer-first responses.
 
@@ -34,6 +35,12 @@ codex plugin add data-reasoning@data-reasoning
 
 Start a new Codex session after installing, then follow [Installing](docs/installing.md) to trust and verify the hook.
 The plugin is also listed in [briandconnelly-plugins](https://github.com/briandconnelly/briandconnelly-plugins).
+
+## Evidence
+
+What has been measured is narrower than what the skills describe, and it varies by task and by host.
+The procedure costs time and context, and on representative requests the evidence that it changes an answer is limited.
+[Evidence status](docs/evidence-status.md) holds the record, and nothing here restates it: its [capability map](docs/evidence-status.md#capability-map) says which kinds of question have a measured workflow, [Owed evidence](docs/evidence-status.md#owed-evidence) says what has not been measured and where the plugin was not distinguished from an agent without it, and [Context cost](docs/evidence-status.md#context-cost) says what each skill loads.
 
 ## Learn more
 

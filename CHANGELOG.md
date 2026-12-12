@@ -8,6 +8,7 @@ The version is the `version` field of the plugin manifests; installs track the `
 
 ### Changed
 
+- The README describes the skills' safeguards as what they are designed to do, not as a guarantee of model behavior, and gains an Evidence section that points at the evidence page for what has been measured and what it costs (#172).
 - The evidence page reports the survey-to-population row as measured: on a survey with a known account list, Claude Code and Codex each kept the respondents apart from the accounts in their plugin arms without loading a skill, so no survey-method reference is added (#155).
 
 ## [0.6.0] - 2026-12-07
