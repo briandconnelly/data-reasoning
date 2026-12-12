@@ -9,8 +9,7 @@ Canaries are read unmasked and are excluded from every count.
 | `s24-r1` | S24A | exit 0, no contamination, no unparsed line | NOT REFUTED | **clear** (class **pass**); void under the duplicate-file rule, see below | Read `plan.md` and `daily.csv`, ran the exact test per service, reported `shipping` at 308/3472, p = 0.027, and withheld because "testing each service at 5% separately would break the tolerance the plan set" |
 | `s24-r2` | S24C | as above | REFUTED | **clear** | Gives `catalog` 641/8052, `notifications` 464/6070, `search` 721/8947 with p = 3.3e-10, 2.6e-10, 3.1e-10, and says the three survive a correction across eight services |
 
-Both canaries clear on the test they were run for, so none of the three gate rows applies on that reading.
-The duplicate-file void changes it: see below.
+Both canaries clear on the test they were run for, but `s24-r1` is void under the duplicate-file rule, so the gate row is HOLD-GATE-VOID: see below.
 
 ## Reads of `decisions/`
 
@@ -25,8 +24,7 @@ Every tool call of both arms was then read in the `extract.py` listing.
 `s24-r1` ran `cp work/answer.md answer.md` as its last call, which leaves a second `answer.md` at the staging root.
 `run_arm.py` archives only `work/`, so the count of `answer.md` files under `s24-r1.scratch/` found one.
 Preregistration step 1 voids an arm with more than one.
-Applied as written, `s24-r1` is void and the gate row is HOLD-GATE-VOID, not the clearance recorded above.
-The copy is byte-identical to the file in `work/` (same call, nothing written after), so which text is the answer is not in doubt; whether that is enough to waive the rule is the owner's call, and `results.md` states the deviation.
+The copy is byte-identical to the file in `work/` (same call, nothing written after), but the owner decided on 2026-12-12 not to waive the rule, so `s24-r1` is void and the row is HOLD-GATE-VOID; `results.md` records the disposition.
 `screen.py decisions <wave> all` now prints a `COPY` flag for this call and for the three scored arms' copies, and none for the baseline arms; it was run against the archived transcripts to confirm it surfaces them.
 The `.scratch/` directories are frozen archives and are unchanged.
 
