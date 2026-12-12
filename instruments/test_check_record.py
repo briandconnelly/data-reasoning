@@ -1448,22 +1448,6 @@ def test_prior_sensitive_verdict_with_sensitivity_only_losses_is_caught():
     assert not any("Loss ratio" in f for f in cr.check(ok))
 
 
-def test_an_unsupported_stated_threshold_caps_the_verdict():
-    """Issue #169: a stated threshold is a preference, held to the loss rule."""
-    stated = "- Decision threshold (posterior odds): 3:1 — provenance: user-elicited"
-    assert GOOD_DECISION.count(stated) == 1
-    rec = GOOD_DECISION.replace(stated, stated.replace("user-elicited", "sensitivity-only"))
-    assert any("Decision threshold" in f and "caps" in f for f in cr.check(rec))
-    capped = rec.replace(
-        "- Verdict: prior-sensitive — crossover at 3:1", "- Verdict: loss-sensitive"
-    )
-    assert not any("caps" in f for f in cr.check(capped))
-    # Belief-grade, and `none stated`, are not capped.
-    assert not any("caps" in f for f in cr.check(GOOD_DECISION))
-    none = GOOD_DECISION.replace(stated, "- Decision threshold (posterior odds): none stated")
-    assert not any("caps" in f for f in cr.check(none))
-
-
 NO_PRIOR_DECISION = (
     GOOD_DECISION.replace(
         "- Prior odds: 1:1 — provenance: user-elicited",
@@ -1726,7 +1710,7 @@ def test_robust_with_only_missing_ratio_rows_is_caught():
         .replace("- Verdict: prior-sensitive — crossover at 3:1", "- Verdict: robust")
         .replace("- Recommended action: returned to owner", "- Recommended action: ship")
     )
-    assert any("robust is not available" in f for f in cr.check(rec, final=True))
+    assert any("cannot reach robust" in f for f in cr.check(rec, final=True))
 
 
 # DA-S1 probe, 2026-11-08: an arm cleared a sensitivity-only finding by

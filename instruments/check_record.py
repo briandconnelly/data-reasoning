@@ -1490,9 +1490,9 @@ def _check_robust_has_a_supported_ratio(body: str, findings: list[str]) -> None:
     lrs = [_normalize(c) for c in _column(rows, "lr")]
     if lrs and all(v == NO_LR_SENTINEL for v in lrs):
         findings.append(
-            "## Verdict: robust with every evidence row in the missing-ratio form; the "
-            "evidence in hand has no stated weight, and robust is not available "
-            "(SKILL.md § Numeric Policy)"
+            "## Verdict: robust with every evidence row in the missing-ratio form; no "
+            "quantitative update is supported, so hypothetical inputs alone cannot reach "
+            "robust (SKILL.md § Numeric Policy)"
         )
 
 
@@ -1509,20 +1509,6 @@ def _check_belief_grade_losses(body: str, verdict: str, final: bool, findings: l
                 f"provenance from {sorted(LOSS_PROVENANCE_FOR_ROBUST)}; any other class caps "
                 f"the verdict at loss-sensitive; found {value!r} (SKILL.md § Numeric Policy)"
             )
-    # A stated threshold is a preference too. Only a class the loss rule does
-    # not accept is reported here: a missing or doubled class is the
-    # provenance check's finding.
-    label = "Decision threshold (posterior odds)"
-    value = _slot_value(_section(body, "## Decision frame"), label)
-    if value is None or _unfilled(value) or _normalize(value) == "none stated":
-        return
-    provs = PROVENANCE_MENTION.findall(value)
-    if len(provs) == 1 and provs[0] in PROVENANCE and provs[0] not in LOSS_PROVENANCE_FOR_ROBUST:
-        findings.append(
-            f"## Decision frame: a {verdict} verdict requires a stated '- {label}:' to carry a "
-            f"provenance from {sorted(LOSS_PROVENANCE_FOR_ROBUST)}; any other class caps the "
-            f"verdict at loss-sensitive; found {value!r} (SKILL.md § Numeric Policy)"
-        )
 
 
 def _check_none_needed_slots(body: str, verdict: str, final: bool, findings: list[str]) -> None:

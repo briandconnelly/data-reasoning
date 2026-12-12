@@ -1,6 +1,8 @@
 # 009 — The threshold contract, and evidence with no supportable ratio
 
-Status: proposed, 2026-12-12 (issues #168, #169, #171); the owner ruled on both questions on 2026-12-12, and the wording is unmeasured until the wave in `../tests/runs/artifacts/2026-12-12-threshold-contract/prereg.md` runs.
+Status: rulings recorded, wording withdrawn, 2026-12-12 (issues #168, #169, #171).
+The owner ruled on both questions; the SKILL.md wording drafted for them was measured the same day, showed no lift and a regression row on one cell, and was not merged (§ Outcome).
+`../SKILL.md` is unchanged by this decision.
 
 ## Questions
 
@@ -23,7 +25,8 @@ Two gaps in `../SKILL.md` § Numeric Policy's ordered verdict rule, both found b
 
 ## Decision
 
-The rules are in `../SKILL.md` § Numeric Policy; this record gives the design choices under them and does not restate them.
+The rulings above are the rule; `../SKILL.md` § Numeric Policy does not yet state them (§ Outcome).
+This section gives the design choices `tests/decision_arithmetic.py` makes under them.
 
 - **Each stated preference supplies a cutoff, and the set is their union, not their hull.**
   Two separated cutoffs leave a gap, and posterior odds in the gap are where the preferences disagree; odds beyond both are where they agree, which stays `robust`.
@@ -33,7 +36,7 @@ The rules are in `../SKILL.md` § Numeric Policy; this record gives the design c
   The record template needed no new slot or sentinel.
 - **A threshold that is the loss ratio's reciprocal as written is one cutoff.**
   A record that states a loss ratio of 9 and a threshold of 0.11 has rounded, not disagreed, and an archived `evidence-sensitive` record of exactly that kind would otherwise read as a preference conflict.
-  The dev checker treats the two as one cutoff, the threshold as written, when one is the other's reciprocal exactly, or is that reciprocal rounded and is itself written to two significant figures or more, which is the rule SKILL.md § Numeric Policy states.
+  The dev checker treats the two as one cutoff, the threshold as written, when one is the other's reciprocal exactly, or is that reciprocal rounded and is itself written to two significant figures or more.
   A one-digit figure is never read as a rounding: `2` is within half a unit of 1/0.45 and of 1/0.48, and reading it so discarded a loss-range endpoint in one review round and merged the cutoffs 0.48 and 0.5 in the next.
 - **A threshold-only owner fills the loss slots from the threshold.**
   The template requires numeric loss slots and said only that a derived threshold carries the loss ratio's class.
@@ -60,7 +63,7 @@ Four kinds of record that both checkers accepted before are now rejected by the 
 
 - `robust` with posterior odds strictly between a stated threshold and a different loss-implied cutoff;
 - `robust` with posterior odds inside a stated threshold range;
-- `robust`, `prior-sensitive`, or `evidence-sensitive` under a stated threshold whose class is not belief-grade (the shipped validator rejects this one too);
+- `robust`, `prior-sensitive`, or `evidence-sensitive` under a stated threshold whose class is not belief-grade;
 - `loss-sensitive` justified by a loss range the posterior does not reach, when a stated threshold was the reason the old hull reached it;
 - `robust` whose swept prior class excludes the stated prior and lies on the other side of a cutoff;
 - `prior-sensitive` or `loss-sensitive` with every ratio missing and a crossover the numbers do not give, which the old checker passed by skipping its arithmetic.
@@ -98,12 +101,23 @@ The rest were fixture and preregistration defects, answered in the fixtures and 
   A stated crossover is compared with the computed one within 1% or its own rounding, as before this decision.
   Two crossover components closer together than that cannot be told apart, so a value between them passes.
 
+## Outcome (2026-12-12)
+
+The wave in `../tests/runs/artifacts/2026-12-12-threshold-contract/` ran 22 scored arms on three new cells and two controls; its result record is in that directory.
+The skill at the pre ref met the primary assertion in nine arms of nine: it already withholds, for the reason each ruling names, on all three packets.
+The drafted wording met it in three of three on DA-S15 and DA-S16 and in one of three on DA-S14, where two final messages recommended an action beside a record that returned the choice.
+The preregistered rows were no lift on two cells and a regression on the third, so the SKILL.md and template edits and the shipped-validator change were withdrawn; they are preserved at commit `f0c0fe768a1501d66ebc6e5e2f2dbaa8a68793c8`.
+What merged is dev-only: the arithmetic, the dev checker that enforces the rulings, the three cells and their fixtures, and the wave's archive.
+The result is for one model and harness at three arms per treatment.
+
 ## Reopening condition
 
-A measured arm that states both preferences and silently applies one under this wording; an arm that gives an unquantified item a ratio in order to reach the hypothetical crossover; or an owner ruling on either open question.
+A measured arm at the shipped text that states both preferences and silently applies one, that recommends an action on evidence with no supportable ratio, or that gives an unquantified item a ratio in order to reach the hypothetical crossover; or an owner ruling on any open question.
+Any of these reopens the question of stating the rulings in `../SKILL.md`, which owes a new wave.
 
 ## Where the rules live
 
-- The ordered rule, the cutoffs, the belief-grade cap, and the no-supported-ratio case: `../SKILL.md` § Numeric Policy.
+- The ordered rule and the belief-grade cap for losses: `../SKILL.md` § Numeric Policy.
+- The threshold contract and the no-supported-ratio verdict: § Owner rulings above, until `../SKILL.md` states them.
 - The slot forms: `../references/decision-record-template.md` § Slot notes, unchanged by this decision.
-- The arithmetic: `tests/decision_arithmetic.py`; the record checks: `tests/check_decision.py` and `instruments/check_record.py`.
+- The arithmetic: `tests/decision_arithmetic.py`; the record checks: `tests/check_decision.py`, which enforces the rulings, and `instruments/check_record.py`, which is unchanged and does no arithmetic.

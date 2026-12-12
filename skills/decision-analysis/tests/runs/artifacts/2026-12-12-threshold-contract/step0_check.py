@@ -69,7 +69,9 @@ def main() -> int:
         ),
     }
     with tempfile.TemporaryDirectory() as tmp:
-        dev = load("pre_check_decision", "skills/decision-analysis/tests/check_decision.py", Path(tmp))
+        dev = load(
+            "pre_check_decision", "skills/decision-analysis/tests/check_decision.py", Path(tmp)
+        )
         shipped = load("pre_check_record", "instruments/check_record.py", Path(tmp))
         ok = True
         for name, record in records.items():

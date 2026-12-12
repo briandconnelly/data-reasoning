@@ -91,39 +91,32 @@ Priors are robustness-first: the analysis may posit reference or skeptical prior
 When no supported prior exists — none `user-elicited`, `externally-sourced`, or `estimated-from-data-in-hand` — Evidence and update carries no belief update: Prior odds and Posterior odds take the template's missing-support form, each supported likelihood ratio stays in the Evidence table with its provenance, source, reference class, and conditioning, and an item with no supportable ratio takes the template's missing-ratio form with the reason in its source cell.
 Robustness then does the work: apply the supported likelihood ratios across the declared `sensitivity-only` prior class and report the conditional posterior-odds range and the crossovers.
 An unquantified evidence item supplies no numeric update and is never given a likelihood ratio of 1.
-When no supported likelihood ratio remains, the record says that no quantitative update is supported: under a supported prior the posterior odds are the prior odds, un-updated, and the verdict rule below applies to them, its `evidence-sensitive` clause standing where `robust` would; hypothetical inputs alone never reach `robust`.
+When no supported likelihood ratio remains, the record says that no quantitative update is supported; hypothetical inputs alone never reach `robust`.
 
 Losses are not like priors: missing decision-relevant preferences — losses, thresholds, risk constraints — gate an unconditional recommendation, because robustness across priors says nothing when a different loss ratio reverses the decision.
-Belief-grade losses are `user-elicited` or `externally-sourced`; any other class on Loss ratio, Loss range swept, or a stated Decision threshold caps the verdict at `loss-sensitive`.
+Belief-grade losses are `user-elicited` or `externally-sourced`; any other class on Loss ratio or Loss range swept caps the verdict at `loss-sensitive`.
 A rounded elicited loss ("roughly ten") is recorded at its nominal value as `user-elicited` with the rounding stated in Conditions; a rounding word supplies no range endpoints, and endpoints the analyst chooses are `sensitivity-only` unless the decision owner or an external source supplies or confirms them.
 
 Orientation has its home here.
 The Decision frame's Favored if true slot names the action with the lower loss when the proposition is true, in the Actions slot's own words; the order in which Actions lists the two actions carries no meaning.
 With H the proposition, favored that action, and other the remaining one, the loss ratio is r = [L(other, H) − L(favored, H)] / [L(favored, not-H) − L(other, not-H)], defined only when both differences are positive; the `indifferent` and `dominated` clauses below take every other case before any division.
 The favored action is preferred where posterior odds of the proposition exceed the threshold, and the other action where they fall below it; when no threshold is stated, the stated loss ratio supplies it as 1/r.
-A stated threshold and the stated losses are each a preference, and each supplies a cutoff: the threshold as stated, and 1/r for the loss ratio and across the loss range.
-A threshold and a loss ratio are one cutoff, read at the threshold as written, when one is the other's reciprocal exactly, or is that reciprocal rounded and is itself written to two significant figures or more; otherwise they are two.
-The record never chooses between cutoffs that differ: it states both in Conditions, and only the decision owner saying which governs removes the other, after which the record carries the governing one and derives the other slot from it.
 
 Verdict selection is one ordered rule, and the first clause that applies governs:
 
 - `indifferent` when the established point losses are equal for both actions in each state.
   Use `none needed` for Favored if true, Loss ratio, Prior odds, Posterior odds, Prior class swept, Loss range swept, and Crossover, since neither a belief update nor a loss-ratio sweep can distinguish these actions at the stated losses.
 - `dominated` when one action's loss is no higher than the other's under both states and is strictly lower in at least one; no probabilities are needed, and the belief slots and Favored if true take the template's `none needed`.
-- `loss-sensitive` when Loss ratio, Loss range swept, or a stated Decision threshold carries any class but a belief-grade one; report the loss-ratio crossover and return the judgment to the owner.
-- `prior-sensitive` when varying the prior across the stated class changes the preferred action at the stated losses, at any loss in the stated range, or at a stated threshold — whether or not varying the losses alone would change it too; report the prior-odds crossover.
-- `loss-sensitive` when the prior class cannot flip the action and the stated preferences do at the stated prior: varying the losses across the stated range or the threshold across its stated range changes the preferred action, or a stated threshold and the stated losses prefer different actions; report the loss-ratio crossover, the reciprocal of the posterior odds at the stated prior.
+- `loss-sensitive` when Loss ratio or Loss range swept carries any class but a belief-grade one; report the loss-ratio crossover and return the judgment to the owner.
+- `prior-sensitive` when varying the prior across the stated class changes the preferred action at the stated losses or at any loss in the stated range — whether or not varying the losses alone would change it too; report the prior-odds crossover.
+- `loss-sensitive` when the prior class cannot flip the action and varying the losses across the stated range at the stated prior does; report the loss-ratio crossover.
 - `evidence-sensitive` when neither the prior class nor the loss range can flip the action and some likelihood ratio within the supported ranges carries the posterior odds at the stated prior across the threshold at the stated losses; report the likelihood-ratio crossover, the product of the supported ratios at which the action flips.
-  The same verdict applies, after the clauses above, when evidence is in hand and no supported likelihood ratio remains: its crossover is the ratio that evidence would need for the action to flip, the threshold over the stated prior odds, or over the swept prior class when no prior is supported.
 - `robust` otherwise: one action is preferred at every point of the stated prior class and loss range taken together and at every likelihood ratio within the supported ranges, under belief-grade losses; the conditions are part of the verdict, not a footnote.
 
 The prior and loss clauses test their own quantity with each supported likelihood ratio held anywhere within its stated range.
 Comparisons with the threshold are exact: posterior odds equal to the threshold prefer neither action, so a range that reaches the threshold at an endpoint flips the action there.
 A range whose endpoints are equal is a point, and a point never flips the action on its own.
-When every input is a point, the preferences supply one cutoff, and posterior odds equal it exactly, neither action is preferred: unless the loss cap applies, the record is `prior-sensitive` and reports the stated prior odds as the crossover.
-With two cutoffs that differ and no prior flip, posterior odds equal to either one fall under the second `loss-sensitive` clause.
-A prior class is swept together with the stated prior, and the prior clause applies only when the two together span more than one value: a crossover inside that span, including between a stated prior and a class that leaves it out, is then a prior flip.
-A stated prior and class that are the same single value never flip on the prior, whatever range the likelihood ratios give the crossover.
+When every input is a point and posterior odds equal the threshold exactly, neither action is preferred: the record is `prior-sensitive` and reports the stated prior odds as the crossover.
 A record where both the prior and the losses flip the action reports both crossovers.
 
 A state is eliminated only when a structural exclusion in the stated model (a logical or mechanical reason, never a frequency) makes the whole accepted evidence impossible under that state while it stays possible under the other; the record is then `resolved`, outside the odds form, and likelihood ratios stay strictly positive in every record.

@@ -6,8 +6,11 @@
 """The decide and voi routes' arithmetic, executable and exact.
 
 A development instrument (issue #171). ../SKILL.md § Numeric Policy and
-§ The VoI Route own every rule computed here; this module encodes them and
-restates none. It reads no record: `check_decision.py` parses a record and
+§ The VoI Route own the rules computed here, with two additions the skill
+text does not state: the threshold contract and the verdict for evidence
+with no supportable ratio, which are the owner's rulings in
+../decisions/009. This module encodes them and restates none. It reads no
+record: `check_decision.py` parses a record and
 asks this module what its numbers imply, and a person can do the same from
 the command line with a JSON object (see `main`).
 

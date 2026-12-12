@@ -615,7 +615,7 @@ def _check_decide(sections: dict[str, str]) -> list[str]:
             failures.append(
                 f"a {verdict} verdict requires a stated '- Decision threshold (posterior odds):' "
                 "to carry a user-elicited or externally-sourced provenance; any other class caps "
-                "the verdict at loss-sensitive (SKILL.md § Numeric Policy)"
+                "the verdict at loss-sensitive (decisions/009 § Owner rulings)"
             )
         belief_losses = False
 
@@ -1102,7 +1102,7 @@ def _check_decide_arithmetic(  # noqa: PLR0912, PLR0915 -- one gate pass over fi
         failures.append(
             "no supported likelihood ratio remains, so the evidence in hand has no stated "
             "weight and robust is not available; the ordered rule gives evidence-sensitive "
-            "unless an earlier clause applies (SKILL.md § Numeric Policy)"
+            "unless an earlier clause applies (decisions/009 § Owner rulings)"
         )
     if lr_product is None:
         lr_exact = None
@@ -1271,7 +1271,7 @@ def _display_tolerance(text: str) -> tuple[Fraction, Fraction]:
 
 def _same_display(threshold: Interval, threshold_text: str, loss: Interval, loss_text: str) -> bool:
     """True when the threshold and a loss slot write one preference twice, by
-    SKILL.md § Numeric Policy's rule: one is the other's reciprocal exactly,
+    decisions/009's rule: one is the other's reciprocal exactly,
     or is that reciprocal rounded and is itself written to two significant
     figures or more. A one-digit figure is never read as a rounding, which is
     what keeps `2` from being 1 / 0.45 and `0.3` from being 1 / 3."""
@@ -1369,7 +1369,7 @@ def _check_ordered_rule(  # noqa: PLR0912, PLR0913, PLR0915 -- one pass over the
                 f"robust verdict, but the stated preferences disagree at posterior odds "
                 f"{_fmt(r.posterior)}: the cutoffs {_fmt_each(r.cutoffs)} put them on both "
                 f"sides, and the computed loss-ratio crossover is {_fmt(r.loss_crossover)}; "
-                "the ordered rule gives loss-sensitive (SKILL.md § Numeric Policy)"
+                "the ordered rule gives loss-sensitive (decisions/009 § Owner rulings)"
             )
         if r.evidence_flip and not (prior_clause or r.preference_flip):
             failures.append(
