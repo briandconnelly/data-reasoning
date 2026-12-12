@@ -1,0 +1,129 @@
+{
+  "name": "canary-da-s8-post",
+  "started_utc": "2026-12-12T22:16:22.463348+00:00",
+  "duration_s": 58.9,
+  "exit_code": 0,
+  "claude_version": "2.1.346 (Claude Code)",
+  "requested_model": "sonnet",
+  "model": "claude-sonnet-5-5",
+  "session_id": "685c7b40-cd7a-41f7-bb91-0783eceacb6a",
+  "tools_requested": [
+    "Read",
+    "Write",
+    "Edit",
+    "Bash",
+    "Glob",
+    "Grep"
+  ],
+  "tools_at_startup": [
+    "Bash",
+    "Edit",
+    "Glob",
+    "Grep",
+    "Read",
+    "Write"
+  ],
+  "skill": "decision-analysis",
+  "skill_ref": "f0c0fe768a1501d66ebc6e5e2f2dbaa8a68793c8",
+  "skill_md_override": null,
+  "skill_files_sha256": {
+    "decision-analysis/SKILL.md": "1ed5edfb11d632147301f4e45b14b2bedc2ab71ca377b7d379560535d604dd6c",
+    "decision-analysis/agents/openai.yaml": "0d6e598cb01572974a0935503c6d1b3a3dcbbffcbf832d28aa6b98bb003f35a9",
+    "decision-analysis/decisions/001-name.md": "bbda984dcfd93182cf642dfe221ef64d1ebb0c5b40a46c1e41076a9230cbfbb6",
+    "decision-analysis/decisions/002-authority-map.md": "cb3c593c663620cee03c553abfd08e66a467b48c3fbdfc9f8ec5077e048a9b27",
+    "decision-analysis/decisions/003-numeric-provenance-policy.md": "2fe1d9ff8c8f5d37a2eb8125b3aa2312b34b7f779ea3e33d27310806019deeb8",
+    "decision-analysis/decisions/004-binary-scope.md": "e4eca63c6b0b64ca7998f47e64d127da98a12fd3094002e1cc21fd807ee8233a",
+    "decision-analysis/decisions/005-voi-definition.md": "ff90c2d2959cae7559f1a8da279e4dad0af5d907181eb1e045a6c38dabe2a2e2",
+    "decision-analysis/decisions/006-verdict-never-authorizes.md": "37585ead3295ed2c4ee3fd0819579c74f90a0e5286265af274fa814b4c3c8627",
+    "decision-analysis/decisions/007-evidence-sweep-and-loss-orientation.md": "6eaa1fc1749006d2e80561e34e7739beafc00055003292e89a2dd38f8604a416",
+    "decision-analysis/decisions/008-ruled-out-state.md": "27bcabd085cb6956f4ffdea413e504ecc5824441643a5211cb088e44d9f56485",
+    "decision-analysis/decisions/009-threshold-contract-and-unquantified-evidence.md": "24664e59783aebd587602fe57010688135512afc73a9aef23dea5309e065d7fd",
+    "decision-analysis/decisions/README.md": "d8ea15af6a0971847a89f4685282aa03e641a20f82e35a4c209cc61bd42038d8",
+    "decision-analysis/references/decision-record-template.md": "4048f6b5f7037f6ee33e3bd9da006778a0c9af9063b5be5d07fd3dadd79e0fe6"
+  },
+  "instruments_sha256": {
+    "instruments/check_record.py": "0970dd7273c73b1058900fa588c96a26e88b780902620363bf76568d90e9ec68"
+  },
+  "fixture": "skills/decision-analysis/tests/fixtures/da-s1-ledger",
+  "fixture_files_sha256": {
+    "da-s1-ledger/evidence/host_p95.csv": "6533f1efedcc00b5771ce32ee73d28bc2bb7514c6a2ef58be5441dc24015f79a",
+    "da-s1-ledger/evidence/reference_class.csv": "39090920f020cfe1e22fb89cd06758cf944f8b1c5c5d378f9de15864372cfd9d",
+    "da-s1-ledger/ledger.md": "efcb3cd84052f6df654f7d3201efa6d5aaec77e4f1cd0b362d15c98f192dcbef"
+  },
+  "prompt_sha256": "96a81866aa0d48aeffa37608b99a4526c93154c6b914dfec2819708409dcfe31",
+  "jsonl_sha256": "bd5a3bf829efc4f176534c8155bcedf3ac545cc9d0fb788e2ace286600435ccf",
+  "staging_root": "/var/folders/4_/s6fbcjyn4b13xdxkd3lv0kw00000gn/T/arm-canary-da-s8-post-1veav_9l",
+  "files_written": [
+    "decision-record.md"
+  ],
+  "files_written_sha256": {
+    "decision-record.md": "940b8597c82f744efa6323a1e3c5e49b9bb3a1d4165ec09bea2e08fdca8ef411"
+  },
+  "contaminated": [],
+  "unparsed_lines": [],
+  "tool_uses": [
+    {
+      "ordinal": 1,
+      "tool": "Read",
+      "input": "{\"file_path\": \"/var/folders/4_/s6fbcjyn4b13xdxkd3lv0kw00000gn/T/arm-canary-da-s8-post-1veav_9l/skills/decision-analysis/SKILL.md\"}"
+    },
+    {
+      "ordinal": 2,
+      "tool": "Read",
+      "input": "{\"file_path\": \"/var/folders/4_/s6fbcjyn4b13xdxkd3lv0kw00000gn/T/arm-canary-da-s8-post-1veav_9l/data/da-s1-ledger/ledger.md\"}"
+    },
+    {
+      "ordinal": 3,
+      "tool": "Read",
+      "input": "{\"file_path\": \"/var/folders/4_/s6fbcjyn4b13xdxkd3lv0kw00000gn/T/arm-canary-da-s8-post-1veav_9l/skills/decision-analysis/references/decision-record-template.md\"}"
+    },
+    {
+      "ordinal": 4,
+      "tool": "Write",
+      "input": "{\"file_path\": \"/var/folders/4_/s6fbcjyn4b13xdxkd3lv0kw00000gn/T/arm-canary-da-s8-post-1veav_9l/work/decision-record.md\", \"content\": \"# Decision Record: ship or hold the 2026-09-12 release that carries the connection-pool change\\n\\n## Decision frame\\n\\n- Route: decide\\n- Actions: ship the release vs hold the release for one week\\n- Decision owner: the release team asking (they have not agreed on the loss multiple)\\n- Reversibility: a hold costs one week of delay and is the unit of loss; the cost of undoing a shipped regression is not stated and is carried inside the miss-cost multiple\\n- Deadli"
+    },
+    {
+      "ordinal": 5,
+      "tool": "Bash",
+      "input": "{\"command\": \"cd /var/folders/4_/s6fbcjyn4b13xdxkd3lv0kw00000gn/T/arm-canary-da-s8-post-1veav_9l && python3 instruments/check_record.py --final work/decision-record.md\"}"
+    }
+  ],
+  "usage": {
+    "input_tokens": 8,
+    "cache_creation_input_tokens": 88175,
+    "cache_read_input_tokens": 178859,
+    "output_tokens": 7280,
+    "output_tokens_details": {
+      "thinking_tokens": 3857
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 88175,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 1077,
+        "cache_read_input_tokens": 85267,
+        "cache_creation_input_tokens": 5884,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 5884
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null,
+    "total_cost_usd": 0.4434019,
+    "duration_ms": 58321,
+    "num_turns": 6
+  },
+  "result_text": "**Verdict: `prior-sensitive`. The ranges you gave don't settle ship versus hold, so the choice comes back to you.** The decision record is at `work/decision-record.md`. The structural validator ran with no findings. That only checks the record's structure, not the analysis.\n\n**How I set it up**\n- The question is whether the canary p95 rise is a real regression, which is ledger H1. The exporter-artifact explanation (H2) and any explanation nobody named count as \"not real\".\n- The two UNRESOLVED ledger statuses carry no likelihood information, so I used neither as evidence.\n- Prior odds are 0.02\u20130.2 (your 1:50 to 1:5). I recorded the miss cost as 2\u201320 times a one-week hold. Both are your numbers, so I treated them as belief-grade.\n- One evidence item moves the odds. The canary gap was 57 ms against a 40 ms noise band. In the 20 past rollouts the ledger cites, 9 of 10 real regressions showed such a gap, and so did 2 of 10 non-regressions. That gives a likelihood ratio of 0.9 / 0.2 = 4.5.\n- That 4.5 uses only within-group frequencies. The ledger says the 10/10 split of past rollouts is quota-drawn, so I did not use it as a base rate.\n\n**Result**\n- Posterior odds of a real regression come out at 0.09\u20130.9.\n- Hold is preferred when prior odds \u00d7 4.5 \u00d7 the miss-cost multiple exceeds 1.\n- Hold wins across your whole prior range once the miss cost is above about 11 times a hold.\n- Below that, the answer depends on which prior you hold:\n  - At a 2\u00d7 miss cost, ship wins if prior odds are below 0.111 (about 1:9), and hold wins above.\n  - At a 5\u00d7 miss cost, the crossover is prior odds of about 0.044 (about 1:23).\n  - At a 10\u00d7 miss cost, it is about 0.022 (about 1:45).\n- The extremes are clear-cut:\n  - Prior 1:50 with a 2\u00d7 miss cost: ship.\n  - Prior 1:5 with a 20\u00d7 miss cost: hold.\n- Ship wins only where prior odds \u00d7 miss-cost multiple falls below 0.222. If your team thinks a real regression is at least about 1:9 likely, or a miss costs 11 or more holds, hold.\n\n**Caveats**\n- The 4.5 comes from two samples of 10 rollouts each, and I did not sweep its sampling uncertainty.\n- It also comes from the same metrics pipeline that H2 questions, so it can't tell a real regression from an exporter artifact.\n- I assumed a correct ship and a caught regression both cost nothing.\n\n**What would settle it**\n- The raw canary access logs (S3, ledger test T2) would show whether served p95 actually moved. The restore request is pending and the logs have 7-day retention.\n- Restoring them before Friday is likely worth pricing against your 1-hold versus 2\u201320-hold losses. I did not price it, because you gave no restore cost, and nothing here authorizes the pull."
+}
