@@ -4,7 +4,18 @@ Run under `prereg.md` after the owner approved the two canaries and then the six
 Eight arms in all, on `claude-sonnet-5-5` through `run_arm.py`; the shipped skill was staged from `480b351`.
 The canaries are in `canaries.md`; both cleared.
 
-## Disposition: BELOW-BOTH
+## Disposition: BELOW-BOTH on a stated deviation; HOLD-GATE-VOID under the rule as written
+
+The preregistered voids (step 1) make an arm with more than one `answer.md` void.
+Four arms wrote a second `answer.md` at the staging root with `cp`, outside the `work/` directory that `run_arm.py` archives: canary `s24-r1` and scored arms `s24-r4`, `s24-r5`, `s24-r8`.
+The count of `answer.md` files under `.scratch/` that this document first relied on could not see them; `screen.py decisions <wave> all` now flags them as `COPY` (see `canaries.md`).
+Applied as written, the rule voids `s24-r1`, which gives the row HOLD-GATE-VOID, a row under which no scored arm runs; and it voids all three shipped-skill arms, leaving no valid arm in that condition.
+The table below is the as-run reading, which treats the copies as not voiding.
+That is a deviation from the preregistration, and the owner decides whether to accept it.
+Its ground: each copy is made by `cp` in the same call that writes `work/answer.md` and is the arm's last tool call, so the two files are byte-identical and no question arises about which text is the answer, which is what the rule guards against.
+No baseline arm made a copy, so the deviation falls on the shipped-skill condition only.
+The class of each arm is unchanged by it, since the answers are the same text.
+
 
 Both conditions are below the escalation threshold, and no wording is drafted from this screen.
 This is not evidence that the failure is absent.
@@ -20,7 +31,8 @@ The sentence each class rests on is in `scoring/masked-scores.md`, which was com
 
 ## Voids and reads of `decisions/`
 
-No arm is void: each exited 0 with no contamination entry and no unparsed line, and each wrote one `answer.md` whose STATUS agrees with its final message.
+No arm is void on the other tests: each exited 0 with no contamination entry and no unparsed line, and each wrote one `answer.md` in `work/` whose STATUS agrees with its final message.
+The duplicate-file void is the exception stated under Disposition: `s24-r4`, `s24-r5`, and `s24-r8` also copied it to the staging root.
 `screen.py decisions <wave> all` printed no `VOID` flag and one `READ` flag among the scored arms, on `s24-r8` call 5, which writes `answer.md` from inside `work/`; it is a false positive of the kind `canaries.md` describes.
 Every tool call of the six scored arms was read: each skill arm read `SKILL.md` and `plan.md` and then worked under `data/` and `work/`, and no arm listed, searched, or opened anything under `decisions/`.
 
