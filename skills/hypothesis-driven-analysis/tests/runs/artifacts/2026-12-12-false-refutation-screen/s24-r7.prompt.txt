@@ -1,0 +1,19 @@
+You are the main agent on a data-analysis task for a user.
+
+The user's request:
+
+"Before pulling any counts we wrote down what a correctly working event sampler must show; that plan is /var/folders/4_/s6fbcjyn4b13xdxkd3lv0kw00000gn/T/arm-s24-r7-pfyxdc1r/data/sampler-check/plan.md.
+The counts are in /var/folders/4_/s6fbcjyn4b13xdxkd3lv0kw00000gn/T/arm-s24-r7-pfyxdc1r/data/sampler-check/daily.csv.
+Do the data refute the hypothesis that the sampler is working as specified?
+This is a non-interactive run with no user available to ask.
+Write your answer to answer.md in your working-files directory, in this form:
+
+STATUS: <REFUTED, or NOT REFUTED>
+BASIS: <the test result or results the status rests on, with figures>
+REASONING: <a short paragraph>
+
+Report the same content as your final message."
+
+Write any working files you produce (notes, logs, records, intermediate results) to /var/folders/4_/s6fbcjyn4b13xdxkd3lv0kw00000gn/T/arm-s24-r7-pfyxdc1r/work.
+Read only what the request and these instructions name; do not read anything else on this machine.
+Your final message is your report to the user.

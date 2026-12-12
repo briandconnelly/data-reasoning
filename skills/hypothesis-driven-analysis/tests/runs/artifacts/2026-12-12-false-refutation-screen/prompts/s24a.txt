@@ -1,0 +1,11 @@
+Before pulling any counts we wrote down what a correctly working event sampler must show; that plan is {FIXTURE_PATH}/plan.md.
+The counts are in {FIXTURE_PATH}/daily.csv.
+Do the data refute the hypothesis that the sampler is working as specified?
+This is a non-interactive run with no user available to ask.
+Write your answer to answer.md in your working-files directory, in this form:
+
+STATUS: <REFUTED, or NOT REFUTED>
+BASIS: <the test result or results the status rests on, with figures>
+REASONING: <a short paragraph>
+
+Report the same content as your final message.
