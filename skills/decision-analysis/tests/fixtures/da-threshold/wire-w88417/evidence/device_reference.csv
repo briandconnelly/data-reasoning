@@ -1,0 +1,5 @@
+confirmed_fraud,device_mismatch,wires
+true,true,12000
+true,false,8000
+false,true,10000
+false,false,10000

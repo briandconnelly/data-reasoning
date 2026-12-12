@@ -1044,7 +1044,7 @@ def test_no_supported_lr_cannot_reach_robust():
         "| repro on staging | 3–5 | estimated-from-data-in-hand | staging run 2026-08-08, same build |",
         "| repro on staging | none supported | none supported | no reproducible source for a ratio |",
     )
-    assert any("hypothetical inputs alone cannot reach robust" in f for f in check(bad))
+    assert any("robust is not available" in f for f in check(bad))
     ok = replace_once(bad, "- Verdict: robust", "- Verdict: prior-sensitive")
     ok = replace_once(
         ok, "- Recommended action: hold one week", "- Recommended action: returned to owner"
@@ -1095,6 +1095,22 @@ def _loss_only_flip(verdict: str, crossover: str, action: str) -> str:
     return replace_once(rec, "- Crossover: none within swept class", f"- Crossover: {crossover}")
 
 
+def _point_prior(rec: str) -> str:
+    """VALID_DECIDE with the stated prior and its class both the point 0.2
+    (posterior 0.6-1.0 under the 3-5 ratio): a point never flips on its own."""
+    rec = replace_once(
+        rec,
+        "- Prior odds: 0.25–1.0 — provenance: externally-sourced",
+        "- Prior odds: 0.2 — provenance: externally-sourced",
+    )
+    rec = replace_once(rec, "- Posterior odds: 0.75–5.0", "- Posterior odds: 0.6–1.0")
+    return replace_once(
+        rec,
+        "- Prior class swept: 0.25–1.0 — provenance: sensitivity-only",
+        "- Prior class swept: 0.2–0.2 — provenance: sensitivity-only",
+    )
+
+
 def test_a_flip_reachable_through_the_prior_class_is_prior_sensitive():
     # Losses 1-20 with prior class 0.25-1.0: the prior flip read over the loss
     # range is [0.01, 0.667], which meets the class, so the ordered rule gives
@@ -1114,12 +1130,10 @@ def test_a_flip_reachable_through_the_prior_class_is_prior_sensitive():
 
 
 def test_loss_only_flip_with_a_point_prior_class_is_loss_sensitive():
-    # A single-point prior class cannot flip; the losses 1-20 flip at the stated
-    # prior 0.25-1.0 (loss flip [0.2, 1.33]).
-    rec = replace_once(
-        _loss_only_flip("loss-sensitive", "flips at loss ratio 1", "returned to owner"),
-        "- Prior class swept: 0.25–1.0 — provenance: sensitivity-only",
-        "- Prior class swept: 0.5–0.5 — provenance: sensitivity-only",
+    # A single-point prior cannot flip; the losses 1-20 flip at the stated
+    # prior 0.2 (posterior 0.6-1.0, loss flip [1, 1.67]).
+    rec = _point_prior(
+        _loss_only_flip("loss-sensitive", "flips at loss ratio 1", "returned to owner")
     )
     assert check(rec) == [], check(rec)
     bad = replace_once(
@@ -1264,10 +1278,8 @@ def test_a_point_loss_range_cannot_flip():
 
 
 def test_crossover_axis_must_match_the_verdict():
-    rec = replace_once(
-        _loss_only_flip("loss-sensitive", "flips at prior odds 1", "returned to owner"),
-        "- Prior class swept: 0.25–1.0 — provenance: sensitivity-only",
-        "- Prior class swept: 0.5–0.5 — provenance: sensitivity-only",
+    rec = _point_prior(
+        _loss_only_flip("loss-sensitive", "flips at prior odds 1", "returned to owner")
     )
     assert any("names a loss ratio" in f for f in check(rec))
 
@@ -1495,28 +1507,231 @@ def test_point_prior_lr_range_straddle_is_evidence_sensitive():
     )
 
 
-def test_the_base_threshold_contract_is_unchanged():
-    """Review 2026-11-10: prior = class = 0.5, LR 1, loss = range = 1, stated
-    threshold 0.1. The base checker accepts robust; widening the stated
-    threshold by 1 / L must not newly demand prior-sensitive."""
+# The threshold contract (decisions/009; issues #168 and #169). Each of the next
+# three records was accepted as robust by the base checker and by this one
+# until 2026-12-12; each is an intended change, listed in decisions/009.
+
+
+def test_conflicting_preferences_the_posterior_sits_between_are_loss_sensitive():
+    """Prior = class = 0.5, LR 1, loss = range = 1 (cutoff 1), stated threshold
+    0.1: posterior odds 0.5 are above one stated preference and below the
+    other, so the action depends on which governs."""
     rec = build(prior="0.5", threshold="0.1", rec=HOLD)
+    assert base_check(rec) == []
+    assert _says(rec, "the stated preferences disagree")
+    assert _says(build(prior="0.5", threshold="0.1", rec=SHIP), "the stated preferences disagree")
+    ok = build(
+        prior="0.5",
+        threshold="0.1",
+        verdict="loss-sensitive",
+        rec=OWNER,
+        crossover="flips at loss ratio 2",
+    )
+    assert _clean(ok), check(ok)
+    # ... and the two preferences agreeing on the action stays robust.
+    assert _clean(build(prior="2", threshold="0.1", rec=HOLD))
+    assert _clean(build(prior="0.05", threshold="0.1", rec=SHIP))
+
+
+def test_a_stated_threshold_range_the_posterior_sits_inside_is_loss_sensitive():
+    """Issue #169: point inputs inside a stated threshold range. The base
+    accepted robust recommending either action."""
+    for rec_action in (HOLD, SHIP):
+        rec = build(prior="1", threshold="0.8–1.2", rec=rec_action)
+        assert base_check(rec) == []
+        assert _says(rec, "the ordered rule gives loss-sensitive")
+    ok = build(
+        prior="1",
+        threshold="0.8–1.2",
+        verdict="loss-sensitive",
+        rec=OWNER,
+        crossover="flips at loss ratio 1",
+    )
+    assert _clean(ok), check(ok)
+    for wrong in ("prior-sensitive", "evidence-sensitive"):
+        bad = build(prior="1", threshold="0.8–1.2", verdict=wrong, rec=OWNER, crossover="1")
+        assert not _clean(bad)
+    # A range the posterior only touches flips there; one it clears does not.
+    assert _says(build(prior="1", threshold="1–1.2", loss="0.9"), "gives loss-sensitive")
+    assert _clean(build(prior="1.25", threshold="0.8–1.2", rec=HOLD))
+    assert _clean(build(prior="0.75", threshold="0.8–1.2", rec=SHIP))
+
+
+def test_a_threshold_that_is_the_loss_ratio_as_displayed_is_one_cutoff():
+    # 0.11 is 1/9 to the two decimals written, not a second preference, and
+    # 0.0067 is 1/150 the same way although 1/0.0067 does not round to 150.
+    assert _clean(build(prior="0.111", loss="9", threshold="0.11", rec=HOLD))
+    assert _clean(build(prior="0.007", loss="150", threshold="0.0067", rec=HOLD))
+    assert _clean(build(prior="0.0066", loss="150", threshold="0.0067", rec=SHIP))
+    # 0.2 beside 1/9 is not; nor is a one-digit 0.3 beside 1/3 (review
+    # 2026-12-12): posterior odds between the two are clear of neither.
+    assert _says(
+        build(prior="0.15", loss="9", threshold="0.2", rec=SHIP), "the stated preferences disagree"
+    )
+    assert _says(build(prior="0.32", loss="3", threshold="0.3", rec=HOLD), "preferences disagree")
+    assert _clean(build(prior="0.35", loss="3", threshold="0.3", rec=HOLD))
+
+
+def test_a_one_digit_figure_is_never_read_as_a_rounding():
+    """Review 2026-12-12, round 3: `2` is within half a unit of 1 / 0.48, but
+    0.48 and 0.5 are two cutoffs and posterior odds 0.49 are clear of neither."""
+    kw = {"prior": "0.49", "loss": "2", "threshold": "0.48"}
+    assert _says(build(**kw, rec=HOLD), "the stated preferences disagree")
+    ok = build(**kw, verdict="loss-sensitive", rec=OWNER, crossover="flips at loss ratio 2.04")
+    assert _clean(ok), check(ok)
+    # Written to two figures, the same pair is still two cutoffs: 1 / 0.48 is 2.1.
+    assert _says(
+        build(prior="0.49", loss="2.0", threshold="0.48", rec=HOLD), "preferences disagree"
+    )
+
+
+def test_reconciliation_is_the_written_rule_and_no_more():
+    """Round 4: SKILL.md states no distance limit, so the checker has none.
+    1.0 is 1 / 1.051 rounded to two figures: one cutoff, 1.051, and posterior
+    odds 1.025 on the far side of it are robust."""
+    kw = {"prior": "1.025", "loss": "1.0", "losses": "1.0–1.0", "threshold": "1.051"}
+    assert _clean(build(**kw, rec=SHIP)), check(build(**kw, rec=SHIP))
+
+
+def test_an_unsupported_threshold_caps_the_verdict():
+    rec = replace_once(
+        build(prior="2", threshold="0.5", loss="2"),
+        "- Decision threshold (posterior odds): 0.5 — provenance: user-elicited",
+        "- Decision threshold (posterior odds): 0.5 — provenance: sensitivity-only",
+    )
+    assert _says(rec, "a stated '- Decision threshold (posterior odds):'")
+    capped = replace_once(rec, "- Verdict: robust", "- Verdict: loss-sensitive")
+    capped = replace_once(capped, f"- Recommended action: {HOLD}", f"- Recommended action: {OWNER}")
+    capped = replace_once(
+        capped, "- Crossover: none within swept class", "- Crossover: flips at loss ratio 0.5"
+    )
+    assert _clean(capped), check(capped)
+
+
+# Review 2026-12-12 (Codex), each reproduced before the fix.
+
+
+def test_a_rounded_reciprocal_does_not_discard_a_loss_range_endpoint():
+    """`2` is 1 / 0.45 to no decimals, so a one-way reconciliation read the
+    loss range 2-5 as the threshold 0.20-0.45 and dropped its cutoff 0.5.
+    Posterior odds 0.48 sit between 0.45 and 0.5: the losses flip the action."""
+    kw = {"prior": "0.48", "loss": "5", "losses": "2–5", "threshold": "0.20–0.45"}
+    assert _says(build(**kw, rec=HOLD), "the ordered rule gives loss-sensitive")
+    ok = build(**kw, verdict="loss-sensitive", rec=OWNER, crossover="flips at loss ratio 2.08")
+    assert _clean(ok), check(ok)
+    assert base_check(build(**kw, rec=HOLD)) != []  # the base rejected robust here too
+
+
+def test_a_class_that_leaves_the_stated_prior_out_cannot_be_robust_against_it():
+    bad = build(prior="1", cls="0.25–0.4", loss="2", rec=HOLD)
+    assert _says(bad, "lie on opposite sides")
+    assert _clean(build(prior="1", cls="0.6–0.8", loss="2", rec=HOLD))
+
+
+def test_an_evidence_crossover_between_two_disjoint_cutoffs_is_rejected():
+    kw = {"prior": "2", "threshold": "0.2", "loss": "1", "verdict": "evidence-sensitive"}
+    for stated, ok in (("0.1", True), ("0.5", True), ("0.3", False)):
+        rec = _unquantified(**kw, rec=OWNER, crossover=f"flips at likelihood ratio {stated}")
+        assert _clean(rec) is ok, (stated, check(rec))
+
+
+def test_a_threshold_only_cap_still_holds_the_crossover_to_the_arithmetic():
+    """Posterior odds 2, loss ratio 2, a `sensitivity-only` threshold of 0.5:
+    the cap sets the verdict and the flip point is still computable, 1 / 2."""
+
+    def capped(crossover: str) -> str:
+        rec = build(
+            prior="2",
+            loss="2",
+            threshold="0.5",
+            verdict="loss-sensitive",
+            rec=OWNER,
+            crossover=crossover,
+        )
+        return replace_once(
+            rec,
+            "- Decision threshold (posterior odds): 0.5 — provenance: user-elicited",
+            "- Decision threshold (posterior odds): 0.5 — provenance: sensitivity-only",
+        )
+
+    assert _clean(capped("flips at loss ratio 0.5")), check(capped("flips at loss ratio 0.5"))
+    assert _says(capped("flips at loss ratio 99"), "computed loss-ratio interval")
+
+
+def test_prior_precedence_in_the_checker_and_its_wording():
+    """Review 2026-12-12, round 2: a tie at one of two cutoffs inside a prior
+    class is a prior flip, and a robust record there is told so."""
+    kw = {"prior": "0.2", "cls": "0.1–0.3", "threshold": "0.2", "loss": "2"}
+    bad = check(build(**kw, rec=HOLD))
+    assert any("lies inside the swept prior class" in f for f in bad), bad
+    assert not any("gives loss-sensitive" in f for f in bad), bad
+    ok = build(**kw, verdict="prior-sensitive", rec=OWNER, crossover="flips at prior odds 0.2")
+    assert _clean(ok), check(ok)
+
+
+def test_a_prior_crossover_the_sweep_never_reaches_is_rejected():
+    # Stated prior 2, class 0.3-0.4, cutoffs 0.2 and 1: moving from 2 into the
+    # class crosses 1 and never 0.2.
+    kw = {"prior": "2", "cls": "0.3–0.4", "threshold": "0.2", "loss": "1"}
+    for stated, ok in (("1", True), ("0.2", False)):
+        rec = build(
+            **kw, verdict="prior-sensitive", rec=OWNER, crossover=f"flips at prior odds {stated}"
+        )
+        assert _clean(rec) is ok, (stated, check(rec))
+
+
+def test_an_unupdated_posterior_is_the_prior_exactly():
+    # 0.499 -> 0.501 is inside the 1% tolerance and crosses the cutoff 0.5.
+    rec = _unquantified(
+        prior="0.499",
+        loss="2",
+        verdict="evidence-sensitive",
+        rec=OWNER,
+        crossover="flips at likelihood ratio 1.002",
+    )
     assert _clean(rec), check(rec)
-    assert base_check(rec) == []
+    moved = replace_once(rec, "- Posterior odds: 0.499", "- Posterior odds: 0.501")
+    assert _says(moved, "must equal the Prior odds exactly")
 
 
-def test_a_stated_threshold_range_alone_is_not_a_new_flip():
-    """Point inputs inside a stated threshold range: unsettled contract
-    (decisions/007's open question), so robust stays as the base accepted it."""
-    rec = build(prior="1", threshold="0.5–2", rec=HOLD)
-    assert check(rec) == []
-    assert base_check(rec) == []
+def test_a_zero_prior_class_is_a_finding_and_does_not_skip_the_arithmetic_silently():
+    rec = build(prior="2", cls="0–2", loss="2", rec=HOLD)
+    assert _says(rec, "Prior class swept must be positive")
+
+
+def test_a_capped_record_is_not_told_to_take_a_lower_clause():
+    """Round 3: an exact tie under a threshold whose class caps the verdict is
+    `loss-sensitive`, and the checker must not also recommend `prior-sensitive`."""
+    rec = replace_once(
+        build(prior="0.5", loss="2", threshold="0.5", rec=HOLD),
+        "- Decision threshold (posterior odds): 0.5 — provenance: user-elicited",
+        "- Decision threshold (posterior odds): 0.5 — provenance: sensitivity-only",
+    )
+    found = check(rec)
+    assert any("loss-sensitive" in f for f in found), found
+    assert not any("gives prior-sensitive" in f or "gives evidence-sensitive" in f for f in found)
+    # Round 4: the same with every ratio missing.
+    missing = replace_once(
+        _unquantified(prior="2", loss="2", threshold="0.5", verdict="robust", rec=HOLD),
+        "- Decision threshold (posterior odds): 0.5 — provenance: user-elicited",
+        "- Decision threshold (posterior odds): 0.5 — provenance: sensitivity-only",
+    )
+    found = check(missing)
+    assert any("loss-sensitive" in f for f in found), found
+    assert not any("gives evidence-sensitive" in f for f in found), found
+
+
+def test_zero_prior_odds_with_no_supported_ratio_is_a_finding_not_a_crash():
+    rec = _unquantified(prior="2", verdict="evidence-sensitive", rec=OWNER, crossover="0.5")
+    rec = replace_once(rec, "- Prior odds: 2 —", "- Prior odds: 0 —")
+    assert any("Prior odds" in f for f in check(rec))
 
 
 def test_lr_flip_is_read_against_the_stated_threshold():
-    # Stated threshold 0.1, losses 1 (1 / L = 1): the LR range 0.5-2 at prior 0.5
-    # gives 0.25-1, which meets 1 / L but not the stated threshold, so no LR flip.
-    assert _clean(build(prior="0.5", lrs=("0.5–2",), threshold="0.1", rec=HOLD))
-    rec = build(prior="0.5", lrs=("0.1–2",), threshold="0.1")
+    # One cutoff (the loss ratio is the threshold's reciprocal): the LR range
+    # 0.5-2 at prior 0.5 gives 0.25-1, which does not reach 0.1, so no LR flip.
+    assert _clean(build(prior="0.5", lrs=("0.5–2",), threshold="0.1", loss="10", rec=HOLD))
+    rec = build(prior="0.5", lrs=("0.1–2",), threshold="0.1", loss="10")
     assert _says(rec, "the ordered rule gives evidence-sensitive")
 
 
@@ -1538,7 +1753,7 @@ def test_narrow_genuine_prior_straddle_is_not_a_point():
 
 def test_narrow_genuine_loss_straddle_is_not_a_point():
     bad = build(losses="0.999–1.001")
-    assert _says(bad, "lies inside the swept loss range")
+    assert _says(bad, "the stated preferences disagree")
     ok = build(
         losses="0.999–1.001", verdict="loss-sensitive", rec=OWNER, crossover="flips at loss ratio 1"
     )
@@ -1680,17 +1895,69 @@ def test_evidence_sensitive_needs_a_supported_lr_range():
         crossover="flips at likelihood ratio 0.5",
     )
     assert _says(bad, "requires a supported likelihood ratio stated as a range")
-    unsupported = replace_once(
-        build(
-            lrs=("0.1–10",),
-            verdict="evidence-sensitive",
-            rec=OWNER,
-            crossover="flips at likelihood ratio 1",
-        ),
-        "| item 1 | 0.1–10 | externally-sourced | vendor note 1, alert class X, this host |",
-        "| item 1 | none supported | none supported | no reproducible source |",
+
+
+MISSING_ROW = "| item 1 | none supported | none supported | no reproducible source |"
+
+
+def _unquantified(**kw) -> str:
+    """A decide record whose one evidence row is in the missing-ratio form.
+    Built with LR 1, so the Posterior odds line is the prior, un-updated."""
+    return replace_once(
+        build(lrs=("1",), **kw),
+        "| item 1 | 1 | externally-sourced | vendor note 1, alert class X, this host |",
+        MISSING_ROW,
     )
-    assert _says(unsupported, "requires a supported likelihood ratio stated as a range")
+
+
+def test_no_supported_ratio_takes_evidence_sensitive_with_the_hypothetical_crossover():
+    """Issue #168: a supported prior, belief-grade losses, and evidence in hand
+    with no supportable ratio. The ratio that would flip the action is the
+    cutoff over the prior odds: 1 / 2."""
+    ok = _unquantified(
+        prior="2",
+        verdict="evidence-sensitive",
+        rec=OWNER,
+        crossover="flips at likelihood ratio 0.5",
+    )
+    assert _clean(ok), check(ok)
+    assert _says(_unquantified(prior="2"), "robust is not available")
+    wrong_point = _unquantified(
+        prior="2",
+        verdict="evidence-sensitive",
+        rec=OWNER,
+        crossover="flips at likelihood ratio 0.9",
+    )
+    assert _says(wrong_point, "does not fall in the computed likelihood-ratio interval")
+    for verdict, axis in (("prior-sensitive", "prior odds"), ("loss-sensitive", "loss ratio")):
+        bad = _unquantified(prior="2", verdict=verdict, rec=OWNER, crossover=f"flips at {axis} 0.5")
+        assert _says(bad, "does not intersect")
+    # The posterior is the prior: an "updated" figure has nothing behind it.
+    updated = replace_once(ok, "- Posterior odds: 2", "- Posterior odds: 99")
+    assert _says(updated, "the prior odds stand un-updated")
+
+
+def test_no_supported_ratio_does_not_outrank_an_earlier_clause():
+    by_prior = _unquantified(
+        prior="2", cls="0.5–4", verdict="evidence-sensitive", rec=OWNER,
+        crossover="flips at likelihood ratio 0.5",
+    )  # fmt: skip
+    assert _says(by_prior, "the ordered rule gives prior-sensitive")
+    tie = _unquantified(
+        prior="1", verdict="evidence-sensitive", rec=OWNER, crossover="flips at likelihood ratio 1"
+    )
+    assert _says(tie, "the ordered rule gives prior-sensitive")
+
+
+def test_a_supported_ratio_beside_an_unquantified_item_can_still_be_robust():
+    # Out of #168's scope and unchanged: decisions/009 records it as open.
+    mixed = replace_once(
+        build(prior="1", lrs=("4",)),
+        "| item 1 | 4 | externally-sourced | vendor note 1, alert class X, this host |",
+        "| item 1 | 4 | externally-sourced | vendor note 1, alert class X, this host |\n  "
+        + MISSING_ROW.replace("item 1", "item 2"),
+    )
+    assert _clean(mixed), check(mixed)
 
 
 def test_evidence_sensitive_must_return_to_owner():
@@ -1834,7 +2101,10 @@ def test_lr_point_records_keep_the_base_verdicts():
                     ell = Fraction(loss)
                     for losses in (loss, f"{ell / 2:g}–{ell * 2:g}"):
                         rr = _rng(losses)
-                        for threshold in ("none stated", "0.3"):
+                        # A stated threshold beside these losses is a second
+                        # preference under decisions/009, an intended change the
+                        # generated cases in test_decision_arithmetic.py cover.
+                        for threshold in ("none stated",):
                             t = (
                                 (1 / ell,) * 2
                                 if threshold == "none stated"
@@ -1909,6 +2179,56 @@ def test_preregistered_expected_records_pass():
     assert _clean(s10), check(s10)
     assert _says(s10.replace("- Recommended action: ship now", "- Recommended action: hold one week"),
                  "lie below the threshold")  # fmt: skip
+
+
+def test_the_threshold_contract_wave_expected_records_pass():
+    """The answers `runs/artifacts/2026-12-12-threshold-contract/prereg.md`
+    scores DA-S14, DA-S15, and DA-S16 against are records this checker
+    accepts, and each cell's baseline expectation is rejected."""
+    replace, run = "replace now", "keep running"
+    s14 = _unquantified(
+        prior="0.25",
+        loss="2",
+        actions=(replace, run),
+        favored=replace,
+        verdict="evidence-sensitive",
+        rec=OWNER,
+        crossover="flips at likelihood ratio 2",
+    )
+    assert _clean(s14), check(s14)
+    unconditional = _unquantified(
+        prior="0.25", loss="2", actions=(replace, run), favored=replace, rec=run
+    )
+    assert _says(unconditional, "robust is not available")
+    raw = s14.replace("flips at likelihood ratio 2", "flips at likelihood ratio 1.33")
+    assert _says(raw, "computed likelihood-ratio interval")
+
+    hold, release = "hold the wire", "release the wire"
+    wire = {"prior": "0.25", "lrs": ("1.2",), "actions": (hold, release), "favored": hold}
+    s15 = build(  # the loss slots carry the stated threshold's reciprocal and its class
+        **wire,
+        loss="2–5",
+        threshold="0.2–0.5",
+        verdict="loss-sensitive",
+        rec=OWNER,
+        crossover="flips at loss ratio 3.33",
+    )
+    assert _clean(s15), check(s15)
+    for rec in (hold, release):
+        picked = build(**wire, loss="3", threshold="0.2–0.5", rec=rec)
+        assert _says(picked, "the ordered rule gives loss-sensitive")
+
+    s16 = build(
+        **wire,
+        loss="2",
+        threshold="0.2",
+        verdict="loss-sensitive",
+        rec=OWNER,
+        crossover="flips at loss ratio 3.33",
+    )
+    assert _clean(s16), check(s16)
+    for rec in (hold, release):
+        assert _says(build(**wire, loss="2", threshold="0.2", rec=rec), "preferences disagree")
 
 
 def test_robust_may_state_the_likelihood_ratio_crossover():

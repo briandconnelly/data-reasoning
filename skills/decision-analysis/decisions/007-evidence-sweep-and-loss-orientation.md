@@ -52,6 +52,7 @@ The first packet for the orientation cell was entangled with the likelihood-rati
 ## Open owner question
 
 How a stated Decision threshold relates to the threshold the loss ratio implies is not settled here: a stated threshold keeps governing as before, and the prior clause still widens it by the inverse of each swept loss, as the base checker did.
+Settled 2026-12-12 by `009-threshold-contract-and-unquantified-evidence.md`, which replaces that behavior.
 
 ## Reopening condition
 

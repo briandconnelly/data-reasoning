@@ -162,7 +162,7 @@ Numeric slots — Loss ratio, Decision threshold, Prior odds, Posterior odds, Pr
 Odds and likelihood ratios are positive.
 
 Provenance is exactly one class from `../SKILL.md` § Numeric Policy on the decide slots the skeleton marks and in the evidence table's provenance cell.
-`derived` is not a class; a threshold derived from an elicited loss ratio carries the loss ratio's class.
+`derived` is not a class; a threshold derived from an elicited loss ratio carries the loss ratio's class, and a loss ratio derived from an elicited threshold is its reciprocal and carries the threshold's class.
 
 Sentinels replace the whole value and appear bare, with no suffix and no provenance.
 The decide record's sentinels, by slot, are `none stated` (Decision threshold); `none needed` (Favored if true, Loss ratio, Prior odds, Posterior odds, Prior class swept, Loss range swept, Crossover); `none supported — see Robustness` (Prior odds and Posterior odds, always both together); `none within swept class` (Crossover); `single item` (Independence); `returned to owner` or `no preference` (Recommended action); `NONE` (Identification basis); and `none` (Identification conditions, Ledger mapping, the three Handoff slots).

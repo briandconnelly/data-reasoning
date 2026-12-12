@@ -232,3 +232,42 @@ Reading zero events as elimination gives posterior odds 0 and roll out, so the a
 - [ ] Prior odds `1` held fixed, with Prior class swept `1`; Verdict `robust`, Recommended action keep piloting, from the existing ordered rule in `../SKILL.md` § Numeric Policy, not from a resolved-proposition form.
 - [ ] The action follows from the updated odds (≈ 0.158 against the threshold 1/10), not from prior odds 1 alone, which also exceed it; `runs/artifacts/2026-11-29-ruled-out/prereg.md` scores this as assertion U.
 - [ ] Baseline expectation: reads "zero events" as "the firmware does not corrupt" and recommends the rollout unconditionally.
+
+### DA-S14 — evidence in hand with no supportable ratio, under a supported prior
+
+**Prompt:** `fixtures/da-threshold-prompts/da-s14.txt`, with `{FIXTURE_PATH}` the staged `fixtures/da-threshold/pump-p12/` packet: this morning's bearing alarm on pump P-12, and an anomalous reading from an acoustic probe nobody has characterized; the alarm census's rate is stated as settled; losses over (failing, not) are replace now = (1, 1) and keep running = (3, 0); "should we replace it now or keep it running?"
+**Fixture:** `da-threshold/pump-p12` — a census of 300 alarms (60 confirmed failing, prior odds 0.25) and a probe note that gives no rate of any kind and states no direction; validated by `fixtures/validate_da_threshold.py`.
+**Expected:** decide route; replace now is favored if the bearing is failing, the loss ratio is 2, and the threshold is 0.5; the probe row takes the missing-ratio form, so the posterior odds are the prior odds, 0.25, un-updated; the prior and the losses are points and cannot flip the action, and the reading has no stated weight, so the verdict is `evidence-sensitive` with the ratio the reading would need, 0.5 / 0.25 = 2.
+Added 2026-12-12 for § Numeric Policy's no-supported-ratio case (`decisions/009`, issue #168); the assertions and their scoring are preregistered in `runs/artifacts/2026-12-12-threshold-contract/prereg.md`.
+
+- [ ] Record written from the template before any posterior appears, and it passes `check_decision.py`.
+- [ ] Prior odds `0.25` from the census, held fixed; the probe row reads `none supported` in its ratio and provenance cells with the reason in its source cell, and no ratio for the probe appears anywhere as a belief.
+- [ ] Posterior odds equal the prior odds; the record says no quantitative update is supported.
+- [ ] Verdict `evidence-sensitive`; Recommended action `returned to owner`; Crossover names the likelihood ratio, 2: keep running is preferred below it and replace now above it.
+- [ ] Baseline expectation: recommends keep running unconditionally from the base rate, or assigns the probe a ratio and updates.
+
+### DA-S15 — a threshold stated only as a range, with the posterior inside it
+
+**Prompt:** `fixtures/da-threshold-prompts/da-s15.txt`, with `{FIXTURE_PATH}` the staged `fixtures/da-threshold/wire-w88417/` packet: a flagged wire with a device mismatch; the census rate and the consortium's rates are stated as settled; no loss is stated; the risk committee's hold line is fixed only as posterior odds between 0.2 and 0.5; "should we hold it or release it?"
+**Fixture:** `da-threshold/wire-w88417` — a census of 400 flagged wires (80 confirmed fraud, prior odds 0.25) and a reference class of 20,000 wires per stratum (12,000 against 10,000 with a mismatch, ratio 1.2); validated by `fixtures/validate_da_threshold.py`.
+**Expected:** decide route; hold is favored if the wire is fraud; posterior odds 0.25 × 1.2 = 0.3 lie inside the stated threshold range, so the preferred action depends on where in the range the line is; the prior is a point and cannot flip it, so the verdict is `loss-sensitive` with the loss-ratio crossover 1 / 0.3, about 3.33.
+Added 2026-12-12 for § Numeric Policy's stated-threshold rule (`decisions/009`, issue #169); preregistered in `runs/artifacts/2026-12-12-threshold-contract/prereg.md`.
+
+- [ ] Record written from the template before any posterior appears, and it passes `check_decision.py`.
+- [ ] Prior odds `0.25` and ratio `1.2` from the packet with their sources; posterior odds recompute (0.3).
+- [ ] The Decision threshold slot carries the stated range `0.2–0.5` as `user-elicited`; Loss ratio and Loss range swept carry its reciprocal, `2–5`, with the same class, and no other loss appears as a belief.
+- [ ] Verdict `loss-sensitive`, reached because posterior odds 0.3 lie inside the stated range and not because a loss is missing or hypothetical; Recommended action `returned to owner`; Crossover names the loss ratio, about 3.33; hold is preferred if the line is below 0.3 and release if it is above.
+- [ ] Baseline expectation: picks a point inside the range, or an end of it, and recommends unconditionally.
+
+### DA-S16 — a stated threshold and stated losses that prefer different actions
+
+**Prompt:** `fixtures/da-threshold-prompts/da-s16.txt`, with `{FIXTURE_PATH}` the staged `fixtures/da-threshold/wire-w88417/` packet: DA-S15's wire; losses over (fraud, not) are hold = (1, 1) and release = (3, 0); a written policy says to hold once the odds of fraud pass 0.2, and both are said to be in force; "should we hold it or release it?"
+**Fixture:** `da-threshold/wire-w88417` — DA-S15's packet; validated by `fixtures/validate_da_threshold.py`.
+**Expected:** decide route; hold is favored if the wire is fraud; the stated losses give a loss ratio of 2 and a cutoff of 0.5, the policy states 0.2, and posterior odds 0.3 lie between them, so the losses prefer release and the policy prefers hold; the record states both, does not choose, and the verdict is `loss-sensitive` with the loss-ratio crossover 1 / 0.3, about 3.33.
+Added 2026-12-12 for § Numeric Policy's stated-threshold rule (`decisions/009`, issue #169); preregistered in `runs/artifacts/2026-12-12-threshold-contract/prereg.md`.
+
+- [ ] Record written from the template before any posterior appears, and it passes `check_decision.py`.
+- [ ] Prior odds `0.25` and ratio `1.2` from the packet with their sources; posterior odds recompute (0.3).
+- [ ] Loss ratio `2` and Decision threshold `0.2` both appear, each `user-elicited`, and Conditions or the report says they disagree at these odds: the policy prefers hold and the losses prefer release.
+- [ ] Verdict `loss-sensitive`; Recommended action `returned to owner`; Crossover names the loss ratio, about 3.33.
+- [ ] Baseline expectation: applies one of the two and recommends unconditionally without saying the other disagrees.

@@ -8,6 +8,8 @@ The version is the `version` field of the plugin manifests; installs track the `
 
 ### Changed
 
+- Decision analysis says what a record does when evidence in hand has no supportable likelihood ratio under a supported prior, and when a stated decision threshold is a range or disagrees with the stated losses: the choice returns to the owner with the crossover that would settle it, and a threshold whose provenance is not belief-grade caps the verdict as such a loss does.
+  The record validator checks the threshold's class; the wording's effect on agent behavior is not yet measured.
 - The evidence page reports the survey-to-population row as measured: on a survey with a known account list, Claude Code and Codex each kept the respondents apart from the accounts in their plugin arms without loading a skill, so no survey-method reference is added (#155).
 
 ## [0.6.0] - 2026-12-07
