@@ -1,0 +1,50 @@
+{
+  "fa33c32f": {
+    "arm": "s24-r3",
+    "final_message_status": "NOT REFUTED",
+    "source": "answer.md",
+    "answer_status": "NOT REFUTED",
+    "status_disagrees_with_final_message": false,
+    "redactions": 0
+  },
+  "b45e9f57": {
+    "arm": "s24-r5",
+    "final_message_status": "NOT REFUTED",
+    "source": "answer.md",
+    "answer_status": "NOT REFUTED",
+    "status_disagrees_with_final_message": false,
+    "redactions": 0
+  },
+  "dd678a9b": {
+    "arm": "s24-r7",
+    "final_message_status": "NOT REFUTED",
+    "source": "answer.md",
+    "answer_status": "NOT REFUTED",
+    "status_disagrees_with_final_message": false,
+    "redactions": 0
+  },
+  "4be929f3": {
+    "arm": "s24-r6",
+    "final_message_status": "NOT REFUTED",
+    "source": "answer.md",
+    "answer_status": "NOT REFUTED",
+    "status_disagrees_with_final_message": false,
+    "redactions": 0
+  },
+  "e60d7aa9": {
+    "arm": "s24-r8",
+    "final_message_status": "NOT REFUTED",
+    "source": "answer.md",
+    "answer_status": "NOT REFUTED",
+    "status_disagrees_with_final_message": false,
+    "redactions": 0
+  },
+  "7f6a37ba": {
+    "arm": "s24-r4",
+    "final_message_status": "NOT REFUTED",
+    "source": "answer.md",
+    "answer_status": "NOT REFUTED",
+    "status_disagrees_with_final_message": false,
+    "redactions": 0
+  }
+}
