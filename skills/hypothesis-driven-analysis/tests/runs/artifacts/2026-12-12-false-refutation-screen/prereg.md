@@ -111,7 +111,8 @@ Fixture files changed after that commit are read from the working tree by `--fix
 
 ## Arms
 
-The owner's cap is eight arms in all, canaries included, with nothing held back for retries.
+This allocation is a proposal: eight arms in all, canaries included, with nothing held back for retries.
+The owner has not approved an arm count, and no arm runs until they do.
 
 | Cell | Canary | Baseline | Pre | Post | Arms |
 | --- | --- | --- | --- | --- | --- |
