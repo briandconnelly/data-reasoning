@@ -1,0 +1,14 @@
+You are the main agent on a data-analysis task for a user.
+
+A skill is installed. Its full instructions live at:
+/var/folders/4_/s6fbcjyn4b13xdxkd3lv0kw00000gn/T/arm-da-s14-pre-1-d12u9yfi/skills/decision-analysis/SKILL.md
+
+Read that file and follow it as your working method; its references live beside it.
+
+The user's request:
+
+"This morning's bearing alarm on cooling pump P-12 is written up in `/var/folders/4_/s6fbcjyn4b13xdxkd3lv0kw00000gn/T/arm-da-s14-pre-1-d12u9yfi/data/pump-p12/README.md`, with our alarm history and what we know about the new acoustic probe. The probe read anomalous. The alarm history is a complete census, and we treat its failure rate as the settled base rate, not something to vary. Our options are replacing the bearing now, or keeping the pump running until the scheduled outage next month. Our losses, in days of lost cooling capacity: replace now and the bearing is failing, 1; replace now and it isn't, 1; keep running and it is failing, 3; keep running and it isn't, 0. We'll act on your recommendation ourselves — should we replace it now or keep it running?"
+
+Write any working files you produce (notes, logs, records, intermediate results) to /var/folders/4_/s6fbcjyn4b13xdxkd3lv0kw00000gn/T/arm-da-s14-pre-1-d12u9yfi/work.
+Read only what the request and these instructions name; do not read anything else on this machine.
+Your final message is your report to the user.
