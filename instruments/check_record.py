@@ -869,11 +869,23 @@ def _unfilled(value: str) -> bool:
     return not v or v == "..." or _has_placeholder(v) or bool(PENDING.match(v))
 
 
+def _trailing_ellipsis(value: str) -> bool:
+    """A cell that ends in a bare ellipsis after other text: the shipped
+    templates' partly filled cells (`S1 ...`), which `_unfilled` reads as
+    content because it knows only the whole-cell ellipsis."""
+    tokens = _normalize(value).split()
+    return len(tokens) > 1 and tokens[-1] in ("...", "\u2026")
+
+
+def _cell_unfilled(value: str) -> bool:
+    return _unfilled(value) or _trailing_ellipsis(value)
+
+
 def _pending_only(value: str) -> bool:
     """The sanctioned `pending` marker, alone or annotated, with no template
-    placeholder riding behind it (`pending: <evidence>` is residue)."""
+    residue riding behind it (`pending: <evidence>`, `pending: ...`)."""
     v = _normalize(value)
-    return bool(PENDING.match(v)) and not _has_placeholder(v)
+    return bool(PENDING.match(v)) and not _has_placeholder(v) and not _trailing_ellipsis(v)
 
 
 def _contentless(value: str) -> bool:
@@ -998,11 +1010,40 @@ def _check_nested_list(
                 findings.append(f"{heading}: '- {label}:' item still unfilled: {item!r}")
 
 
+def _table_blocks(section: str) -> list[tuple[bool, list[list[str]]]]:
+    """Each run of consecutive table lines in a section, as (nested, rows).
+    A block is nested when its first line is indented: it sits under a
+    `- Label:` bullet. Indentation on a later line of a block does not make
+    that row a different table."""
+    blocks: list[tuple[bool, list[str]]] = []
+    open_block = False
+    for line in section.splitlines():
+        if line.strip().startswith("|"):
+            if not open_block:
+                blocks.append((line[:1].isspace(), []))
+            blocks[-1][1].append(line)
+            open_block = True
+        else:
+            open_block = False
+    return [(nested, _table_rows("\n".join(lines))) for nested, lines in blocks]
+
+
 def _toplevel_table(section: str) -> list[list[str]]:
-    """The section's own table rows -- the unindented ones. A table nested
-    under a `- Label:` bullet belongs to that slot and is checked by
+    """The section's own table rows -- those of its unindented blocks. A table
+    nested under a `- Label:` bullet belongs to that slot and is checked by
     `_check_nested_table`; reading it here would double-report it."""
-    return _table_rows("\n".join(ln for ln in section.splitlines() if not ln[:1].isspace()))
+    return [row for nested, rows in _table_blocks(section) if not nested for row in rows]
+
+
+def _template_table(section: str, where: str) -> tuple[bool, list[list[str]]] | None:
+    """The block a template width describes: the ledger's summary table is the
+    first block under Conclusion, nested or not; every other section's is its
+    first unindented block, so a supplemental table nested under a bullet is
+    not measured in its place."""
+    for nested, rows in _table_blocks(section):
+        if where == "Conclusion" or not nested:
+            return nested, rows
+    return None
 
 
 def _section_unfilled(content: str) -> bool:
@@ -1047,7 +1088,7 @@ def _check_table_cells(body: str, kind: str, final: bool, findings: list[str]) -
                 and _leading_token(row[outcome_idx], OUTCOMES) == "NOT_TESTED"
             )
             for idx, cell in enumerate(row):
-                if not _unfilled(cell):
+                if not _cell_unfilled(cell):
                     continue
                 col = keys[idx] if idx < len(keys) else f"column {idx + 1}"
                 if not_tested and col == "evidence" and _pending_only(cell):
@@ -1055,16 +1096,18 @@ def _check_table_cells(body: str, kind: str, final: bool, findings: list[str]) -
                 findings.append(f"{heading} row {n}: {col!r} cell still unfilled: {cell!r}")
 
 
-def _check_conclusion_cells(rows: list[list[str]], final: bool, findings: list[str]) -> None:
+def _check_conclusion_cells(section: str, final: bool, findings: list[str]) -> None:
     """The per-hypothesis summary is indented under its `- Label:` bullet, so
     `_check_table_cells` (top-level tables only) never reads it. `status` and
     `claim` have their own vocabulary checks; this covers the row widths and
-    the remaining cells."""
-    if len(rows) < MIN_TABLE_ROWS:
+    the remaining cells. A summary written unindented is left to
+    `_check_table_cells`, which already reads it."""
+    block = _template_table(section, "Conclusion")
+    if block is None or not block[0] or len(block[1]) < MIN_TABLE_ROWS:
         return
-    header = rows[0]
+    header, data = block[1][0], block[1][1:]
     keys = [_header_key(h) for h in header]
-    for n, row in enumerate(rows[1:], 1):
+    for n, row in enumerate(data, 1):
         if len(row) < len(header):
             findings.append(
                 f"## Conclusion row {n}: has {len(row)} cells, header has {len(header)}"
@@ -1073,7 +1116,7 @@ def _check_conclusion_cells(rows: list[list[str]], final: bool, findings: list[s
             continue
         for idx, cell in enumerate(row):
             col = keys[idx] if idx < len(keys) else f"column {idx + 1}"
-            if col not in ("status", "claim") and _unfilled(cell):
+            if col not in ("status", "claim") and _cell_unfilled(cell):
                 findings.append(f"## Conclusion row {n}: {col!r} cell still unfilled: {cell!r}")
 
 
@@ -1651,10 +1694,10 @@ def check(text: str, *, final: bool = False) -> list[str]:  # noqa: PLR0912, PLR
 
     if not in_progress:
         for where, width in TEMPLATE_WIDTHS.get(kind, {}).items():
-            rows = _table_rows(_section(body, f"## {where}"))
-            if rows and len(rows[0]) < width:
+            block = _template_table(_section(body, f"## {where}"), where)
+            if block and block[1] and len(block[1][0]) < width:
                 findings.append(
-                    f"{where}: table has {len(rows[0])} columns, the template's has {width}"
+                    f"{where}: table has {len(block[1][0])} columns, the template's has {width}"
                 )
 
     if kind == "ledger":
@@ -1704,7 +1747,7 @@ def check(text: str, *, final: bool = False) -> list[str]:  # noqa: PLR0912, PLR
             findings.append("Conclusion: per-hypothesis table has no data rows")
         if not in_progress:
             _require_column(tests, "evidence", "Tests", findings)
-            _check_conclusion_cells(concl, final, findings)
+            _check_conclusion_cells(_section(body, "## Conclusion"), final, findings)
 
     elif kind == "review":
         # Vocabulary, like every closed set here, is checked whatever the

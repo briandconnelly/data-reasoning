@@ -13,8 +13,7 @@ The version is the `version` field of the plugin manifests; installs track the `
 ### Fixed
 
 - The record validator no longer accepts a completed ledger whose tests carry no evidence (#167).
-  A ledger or exploration-log table with fewer columns than its template is reported, as is a Tests table with no Evidence column.
-  In `--final` mode a `NOT_TESTED` row's evidence may read `pending` and nothing else, and an empty or placeholder cell in the per-hypothesis summary table is a finding.
+  It now reports a ledger table, or an exploration log's orientation table, that has lost a column, a Tests table with no Evidence column, and in `--final` mode an untested row whose evidence is empty or still the template's placeholder; [Record validation](docs/record-validation.md) states the rule.
 
 ## [0.6.0] - 2026-12-07
 

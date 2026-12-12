@@ -1402,6 +1402,7 @@ LEDGER_TEMPLATE_COLUMNS = {
 }
 LEDGER_COLUMN_CASES = [(sec, col) for sec, cols in LEDGER_TEMPLATE_COLUMNS.items() for col in cols]
 ORIENTATION_COLUMNS = ["id", "Origin (file, query, system)", "Acquired", "Notes"]
+TEMPLATE_COPIES = 2  # the fill-in template and its worked example
 T2_ROW = "| T2 | H2 | coverage hole | coverage matrix | NOT_TESTED | pending |"
 
 
@@ -1423,14 +1424,33 @@ def _drop_column(text: str, section: str, column: str) -> str:
     return "\n".join(lines)
 
 
+def _template_headers(template: str, section: str) -> list[list[str]]:
+    """The header of the first table under every `## section` line of a
+    template file: the fill-in template's and the worked example's."""
+    lines = template.split("\n")
+    out = []
+    for i, line in enumerate(lines):
+        if line.strip() != f"## {section}":
+            continue
+        end = next((j for j in range(i + 1, len(lines)) if lines[j].startswith("## ")), len(lines))
+        header = next(ln for ln in lines[i + 1 : end] if ln.strip().startswith("|"))
+        out.append([c.strip() for c in header.strip().strip("|").split("|")])
+    return out
+
+
 def test_template_widths_match_the_shipped_templates():
     # Control for the mutation tests below, and the parity that keeps the
-    # validator's counts from drifting: each is the template's own header.
+    # validator's counts from drifting: every table the templates ship under
+    # these headings, worked examples included, has exactly these columns.
     ledger, exploration = TEMPLATE_FILES[0].read_text(), TEMPLATE_FILES[1].read_text()
     for section, cols in LEDGER_TEMPLATE_COLUMNS.items():
-        assert "| " + " | ".join(cols) + " |" in ledger
+        headers = _template_headers(ledger, section)
+        assert len(headers) == TEMPLATE_COPIES
+        assert all(h == cols for h in headers)
         assert cr.TEMPLATE_WIDTHS["ledger"][section] == len(cols)
-    assert "| " + " | ".join(ORIENTATION_COLUMNS) + " |" in exploration
+    headers = _template_headers(exploration, "Orientation record")
+    assert len(headers) == TEMPLATE_COPIES
+    assert all(h == ORIENTATION_COLUMNS for h in headers)
     assert cr.TEMPLATE_WIDTHS["exploration"] == {"Orientation record": len(ORIENTATION_COLUMNS)}
     for rec in (GOOD_LEDGER, PROFILE_LOG):
         assert cr.check(rec) == []
@@ -1495,7 +1515,8 @@ def test_a_plan_stage_record_owes_no_column_findings():
 
 
 @pytest.mark.parametrize(
-    "evidence", ["", "<evidence>", "...", "`<evidence>`", "pending: <evidence>"]
+    "evidence",
+    ["", "<evidence>", "...", "`<evidence>`", "pending: <evidence>", "pending: ...", "S1 ..."],
 )
 def test_final_mode_rejects_unfilled_evidence_on_a_not_tested_row(evidence):
     # docs/record-validation.md sanctions `pending` there, nothing else.
@@ -1533,6 +1554,67 @@ def test_a_narrow_conclusion_row_is_reported_in_both_modes():
     assert rec != GOOD_LEDGER
     for mode in (cr.check(rec), cr.check(rec, final=True)):
         assert "## Conclusion row 2: has 1 cells, header has 4" in mode
+
+
+def test_the_templates_own_evidence_placeholder_is_residue_on_any_row():
+    # references/ledger-template.md ships `S1 ...` in the Evidence cell.
+    assert "| NOT_TESTED | S1 ... |" in TEMPLATE_FILES[0].read_text()
+    rec = GOOD_LEDGER.replace("| CONSISTENT | S1 rows 1-9 |", "| CONSISTENT | S1 ... |")
+    assert rec != GOOD_LEDGER
+    assert "## Tests row 1: 'evidence' cell still unfilled: 'S1 ...'" in cr.check(rec, final=True)
+    assert cr.check(rec) == []  # a write is not a delivery
+
+
+def test_an_indented_tests_row_is_still_checked():
+    rec = GOOD_LEDGER.replace(T2_ROW, " " + T2_ROW.replace("pending", ""))
+    assert rec != GOOD_LEDGER
+    assert "## Tests row 2: 'evidence' cell still unfilled: ''" in cr.check(rec, final=True)
+
+
+NESTED_DETAILS = "- Details:\n\n  | key | value |\n  | --- | --- |\n  | rows | 12 |\n\n"
+NESTED_WIDE = (
+    "- Details:\n\n  | a | b | c | d |\n  | --- | --- | --- | --- |\n  | 1 | 2 | 3 | 4 |\n\n"
+)
+
+
+@pytest.mark.parametrize("extra", [NESTED_DETAILS, NESTED_WIDE])
+@pytest.mark.parametrize("place", ["before", "after"])
+def test_a_supplemental_nested_table_is_not_measured_as_the_orientation_table(extra, place):
+    head = "## Orientation record\n\n"
+
+    def with_extra(rec: str) -> str:
+        return rec.replace(head, head + extra) if place == "before" else rec + "\n" + extra
+
+    rec = with_extra(PROFILE_LOG)
+    assert rec != PROFILE_LOG
+    assert cr.check(rec) == []
+    assert cr.check(rec, final=True) == []
+    # ... and it does not hide a narrow orientation table either.
+    narrow = with_extra(_drop_column(PROFILE_LOG, "Orientation record", "Acquired"))
+    assert "Orientation record: table has 3 columns, the template's has 4" in cr.check(narrow)
+
+
+def test_a_supplemental_table_under_conclusion_is_not_read_as_summary_rows():
+    rec = GOOD_LEDGER + "- Counts:\n\n  | n |\n  | --- |\n  | 2 |\n"
+    assert not any("## Conclusion row" in f or "Conclusion: table has" in f for f in cr.check(rec))
+    assert not any(
+        "## Conclusion row" in f or "Conclusion: table has" in f for f in cr.check(rec, final=True)
+    )
+
+
+def test_an_unindented_summary_table_reports_a_blank_cell_once():
+    rec = GOOD_LEDGER
+    for row in (
+        "  | id | claim | status | basis |",
+        "  | --- | --- | --- | --- |",
+        "  | H1 | causal | UNRESOLVED | best supported; T1 consistent |",
+        "  | H2 | data-artifact | UNRESOLVED | not tested |",
+    ):
+        assert rec.count(row) == 1
+        rec = rec.replace(row, row.strip())
+    rec = rec.replace("| UNRESOLVED | not tested |", "| UNRESOLVED |  |")
+    findings = cr.check(rec, final=True)
+    assert findings.count("## Conclusion row 2: 'basis' cell still unfilled: ''") == 1
 
 
 def test_a_slot_value_written_as_a_nested_list_is_not_empty():
