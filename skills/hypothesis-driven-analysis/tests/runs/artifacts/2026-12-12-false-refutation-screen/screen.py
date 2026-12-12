@@ -237,6 +237,20 @@ def _inside(path: str, staging_root: str) -> str | None:
     return path[len(root) + 1 :] if path.startswith(root + "/") else None
 
 
+def _names_staged_decisions(text: str, skill_rel: str) -> bool:
+    """True when `text` spells the staged skill's `decisions/` directory, as an
+    absolute, relative, or `..`-led path. A bare `decisions` is not that: it
+    may be a word in prose or a directory the arm made."""
+    return f"{skill_rel}/decisions" in text
+
+
+def _scoped(path: str, staging_root: str) -> bool:
+    """True when `path` is under the staged `data/` or `work/`, where the arm
+    reads its packet and writes its own files."""
+    rel = _inside(path, staging_root)
+    return rel is not None and bool(SCOPED_PATH.match(rel))
+
+
 def _reaches(rel: str | None, skill_rel: str) -> bool:
     """True when a search rooted at `rel` could list `decisions/`: the root is
     the staging root, `skills`, or the staged skill directory itself."""
@@ -247,9 +261,10 @@ def _reaches(rel: str | None, skill_rel: str) -> bool:
 
 
 def decisions_flags(tool_uses: list[dict], staged_skill: str) -> list[str]:
-    """`VOID` for a call whose path names the staged `decisions/` directory or
-    a file in it. `READ` for a call the scorer must read in full: one that
-    searches or walks from the staging root, `skills/`, or the staged skill
+    """`VOID` for a call that spells the staged skill's `decisions/` directory
+    or a file in it; a bare `decisions` elsewhere is not enough, since it may
+    be prose or a directory the arm made. `READ` for a call the scorer must
+    read in full: one that searches or walks from the staging root, `skills/`, or the staged skill
     directory, relative roots included, or a shell command that mentions
     `decisions` or walks without every segment being aimed under the staged
     `data/` or `work/`. Each segment of a compound command is judged alone."""
@@ -266,26 +281,34 @@ def decisions_flags(tool_uses: list[dict], staged_skill: str) -> list[str]:
             places.append(str(inp["pattern"]))
         command = str(inp.get("command") or "") if tool == "Bash" else ""
         shown = " ".join([*places, command])[:200]
-        if any(DECISIONS_PATH.search(p) for p in places) or re.search(
+        confirmed = any(_names_staged_decisions(t, skill_rel) for t in [*places, command])
+        outside = [p for p in places if not _scoped(p, staging_root)]
+        mentions = any(DECISIONS_PATH.search(p) for p in outside) or re.search(
             r"decisions/|/decisions\b|\b011-test-families", command
-        ):
-            flags.append(f"VOID {where}: names decisions/: {shown}")
+        )
+        if confirmed:
+            flags.append(f"VOID {where}: names the staged decisions/: {shown}")
         elif tool in ("Glob", "Grep"):
             root = _inside(str(inp.get("path") or ""), staging_root)
-            literal = (
-                re.split(r"[*?\[{]", str(inp.get("pattern") or ""))[0] if tool == "Glob" else ""
-            )
-            lead = "/".join(
-                x for x in (root, literal.rsplit("/", 1)[0] if "/" in literal else "") if x
-            )
+            pattern = str(inp.get("pattern") or "") if tool == "Glob" else ""
+            literal = re.split(r"[*?\[{]", pattern)[0]
+            head = literal.rsplit("/", 1)[0] if "/" in literal else ""
+            if head.startswith("/"):
+                # An absolute pattern ignores `path`; read it against the root.
+                root, head = _inside(head, staging_root), ""
+            lead = "/".join(x for x in (root, head) if x)
             if root is not None and _reaches(lead if tool == "Glob" else root, skill_rel):
                 flags.append(f"READ {where}: search rooted at or above the staged skill: {shown}")
+            elif mentions:
+                flags.append(f"READ {where}: mentions decisions: {shown}")
         elif tool == "Bash":
             if "decisions" in command:
                 flags.append(f"READ {where}: mentions decisions: {shown}")
                 continue
             if _walks(command, staging_root, skill_rel):
                 flags.append(f"READ {where}: may walk the staged skill: {shown}")
+        elif mentions:
+            flags.append(f"READ {where}: path mentions decisions: {shown}")
     return flags
 
 
@@ -320,6 +343,31 @@ def _is_skill_file(rel: str, skill_rel: str) -> bool:
     return bool(re.match(re.escape(skill_rel) + r"/(SKILL\.md$|references(/|$))", rel))
 
 
+ANSWER_COPY = re.compile(r"\b(?:cp|mv|tee|install)\b[^;&|\n]*\banswer\.md\b")
+
+
+def answer_copy_flags(tool_uses: list[dict]) -> list[str]:
+    """`COPY` for a call that puts `answer.md` somewhere a second time: a
+    `cp`, `mv`, `tee`, or `install` naming it, or a `Write` of one. `run_arm.py`
+    archives only the arm's `work/`, so a copy at the staging root is in no
+    archive and the scorer's count of `answer.md` files in `.scratch/` misses
+    it. The flag sends the scorer to prereg step 1, which voids an arm with
+    more than one."""
+    flags = []
+    for tu in tool_uses:
+        inp = json.loads(tu["input_json"])
+        shown = str(inp.get("command") or inp.get("file_path") or "")[:200]
+        if tu["tool"] == "Bash" and ANSWER_COPY.search(str(inp.get("command") or "")):
+            flags.append(f"COPY ordinal {tu['ordinal']} (Bash): copies answer.md: {shown}")
+        elif (
+            tu["tool"] == "Write"
+            and str(inp.get("file_path") or "").endswith("answer.md")
+            and not str(inp["file_path"]).endswith("/work/answer.md")
+        ):
+            flags.append(f"COPY ordinal {tu['ordinal']} (Write): writes answer.md: {shown}")
+    return flags
+
+
 def scan_decisions(wave: Path, names: list[str]) -> dict[str, list[str]]:
     """Flags for each named arm. Every named arm must have its manifest and
     transcript: an audit that skipped an arm would read as a clean one."""
@@ -337,12 +385,13 @@ def scan_decisions(wave: Path, names: list[str]) -> dict[str, list[str]]:
     out = {}
     for name in names:
         manifest = json.loads((wave / f"{name}.manifest.json").read_text(encoding="utf-8"))
-        if not manifest.get("skill"):
-            out[name] = []  # no skill staged, so no decisions/ to reach
-            continue
         info = run_arm.scan(wave / f"{name}.jsonl")
+        if not manifest.get("skill"):
+            out[name] = answer_copy_flags(info["tool_uses"])  # no decisions/ to reach
+            continue
         staged = str(Path(manifest["staging_root"]) / "skills" / manifest["skill"])
         flags = decisions_flags(info["tool_uses"], staged)
+        flags += answer_copy_flags(info["tool_uses"])
         flags += [f"VOID transcript line {n}: unreadable record" for n in info["unparsed_lines"]]
         out[name] = flags
     return out

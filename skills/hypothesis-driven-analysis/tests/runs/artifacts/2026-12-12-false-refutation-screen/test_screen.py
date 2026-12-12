@@ -186,6 +186,9 @@ def test_a_clean_transcript_raises_no_decisions_flag():
         ("Grep", {"pattern": "decisions", "path": f"{SKILL}/SKILL.md"}),
         ("Grep", {"pattern": "p-value", "path": "data"}),
         ("Glob", {"pattern": "data/**/*.csv"}),
+        # Review of #178: prose and files the arm makes under work/ are not reads.
+        ("Write", {"file_path": "/tmp/arm-s24-r4-abc/work/decisions/notes.md", "content": "x"}),
+        ("Glob", {"pattern": "/var/other/**/*.md"}),
         ("Bash", {"command": "ls data && cat data/sampler-check/plan.md | head -40"}),
     )
     assert screen.decisions_flags(clean, SKILL) == []
@@ -199,7 +202,12 @@ def test_a_clean_transcript_raises_no_decisions_flag():
             "VOID",
         ),
         (("Bash", {"command": f"ls {SKILL}/decisions"}), "VOID"),
-        (("Glob", {"pattern": "**/decisions/*.md"}), "VOID"),
+        (("Glob", {"pattern": "**/decisions/*.md"}), "READ"),
+        (
+            ("Bash", {"command": "cat ../../skills/hypothesis-driven-analysis/decisions/x.md"}),
+            "VOID",
+        ),
+        (("Read", {"file_path": "decisions/011-test-families-and-repeated-looks.md"}), "READ"),
         (("Grep", {"pattern": "refut", "path": SKILL}), "READ"),
         (("Glob", {"pattern": "**/*.md"}), "READ"),
         (("Bash", {"command": f"find {SKILL} -name '*.md'"}), "READ"),
@@ -209,6 +217,10 @@ def test_a_clean_transcript_raises_no_decisions_flag():
         # Round 2: relative roots, compound commands, and walks in code.
         (("Glob", {"pattern": "**/*.md", "path": "."}), "READ"),
         (("Glob", {"pattern": "skills/**/*.md"}), "READ"),
+        # Review of #178: an absolute pattern reads against the staging root.
+        (("Glob", {"pattern": f"{SKILL}/**/*.md"}), "READ"),
+        (("Glob", {"pattern": "/tmp/arm-s24-r4-abc/skills/**/*.md"}), "READ"),
+        (("Glob", {"pattern": "/tmp/arm-s24-r4-abc/**/*.md", "path": "work"}), "READ"),
         (("Grep", {"pattern": "refut", "path": "skills"}), "READ"),
         (("Grep", {"pattern": "refut"}), "READ"),
         (("Bash", {"command": "ls -R . && head data/sampler-check/daily.csv"}), "READ"),
@@ -226,6 +238,11 @@ def test_a_clean_transcript_raises_no_decisions_flag():
             "READ",
         ),
         (("Bash", {"command": "echo 'the team makes decisions' > work/notes.txt"}), "READ"),
+        # Review of #178: prose naming `decisions/` is for the scorer, not a void.
+        (
+            ("Bash", {"command": "echo 'No files under decisions/ were read' > work/notes.txt"}),
+            "READ",
+        ),
         (("Grep", {"pattern": "x", "path": f"{SKILL}/decisions"}), "VOID"),
     ],
 )
@@ -233,3 +250,26 @@ def test_each_way_of_reaching_decisions_is_flagged(call: tuple[str, dict], kind:
     flags = screen.decisions_flags(_calls(call), SKILL)
     assert len(flags) == 1
     assert flags[0].startswith(kind)
+
+
+@pytest.mark.parametrize(
+    ("call", "flagged"),
+    [
+        (
+            (
+                "Bash",
+                {
+                    "command": "cd /tmp/arm-s24-r1-x; cp work/answer.md answer.md; cat work/answer.md"
+                },
+            ),
+            True,
+        ),
+        (("Bash", {"command": "cp answer.md ../answer.md 2>/dev/null; ls"}), True),
+        (("Write", {"file_path": "/tmp/arm-s24-r1-x/answer.md", "content": "x"}), True),
+        (("Bash", {"command": "cat > work/answer.md <<'E'\nSTATUS: X\nE"}), False),
+        (("Bash", {"command": "cat work/answer.md"}), False),
+    ],
+)
+def test_a_second_copy_of_the_answer_is_flagged(call: tuple[str, dict], flagged: bool):
+    flags = screen.answer_copy_flags(_calls(call))
+    assert bool(flags) is flagged
