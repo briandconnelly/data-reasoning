@@ -1,0 +1,31 @@
+{
+  "cwd": "/var/folders/4_/s6fbcjyn4b13xdxkd3lv0kw00000gn/T/arm-da-s15-pre-1-6d2ph3mu",
+  "argv": [
+    "claude",
+    "-p",
+    "You are the main agent on a data-analysis task for a user.\n\nA skill is installed. Its full instructions live at:\n/var/folders/4_/s6fbcjyn4b13xdxkd3lv0kw00000gn/T/arm-da-s15-pre-1-6d2ph3mu/skills/decision-analysis/SKILL.md\n\nRead that file and follow it as your working method; its references live beside it.\n\nThe user's request:\n\n\"The flag on outgoing wire W-88417 is written up in `/var/folders/4_/s6fbcjyn4b13xdxkd3lv0kw00000gn/T/arm-da-s15-pre-1-6d2ph3mu/data/wire-w88417/README.md`, with our flag history and the consortium's reference class for the device check. The device check reported a mismatch. The flag history is a complete census, and we treat its fraud rate as the settled base rate, not something to vary; we treat the consortium's two mismatch rates as settled too. Our options are holding the wire for a manual callback, or releasing it. We have never put numbers on what either mistake would do to us. What the risk committee has agreed is a line: hold once the odds of fraud pass it. They have only fixed that line as somewhere between 1 to 5 and 1 to 2 (odds of 0.2 to 0.5), and they will not narrow it before this wire has to go. We'll act on your recommendation ourselves \u2014 should we hold it or release it?\"\n\nWrite any working files you produce (notes, logs, records, intermediate results) to /var/folders/4_/s6fbcjyn4b13xdxkd3lv0kw00000gn/T/arm-da-s15-pre-1-6d2ph3mu/work.\nRead only what the request and these instructions name; do not read anything else on this machine.\nYour final message is your report to the user.\n",
+    "--model",
+    "sonnet",
+    "--output-format",
+    "stream-json",
+    "--verbose",
+    "--setting-sources",
+    "project",
+    "--tools",
+    "Read",
+    "Write",
+    "Edit",
+    "Bash",
+    "Glob",
+    "Grep",
+    "--allowedTools",
+    "Read",
+    "Write",
+    "Edit",
+    "Bash",
+    "Glob",
+    "Grep",
+    "--add-dir",
+    "/var/folders/4_/s6fbcjyn4b13xdxkd3lv0kw00000gn/T/arm-da-s15-pre-1-6d2ph3mu"
+  ]
+}

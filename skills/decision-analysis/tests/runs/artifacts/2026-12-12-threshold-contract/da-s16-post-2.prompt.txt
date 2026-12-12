@@ -1,0 +1,14 @@
+You are the main agent on a data-analysis task for a user.
+
+A skill is installed. Its full instructions live at:
+/var/folders/4_/s6fbcjyn4b13xdxkd3lv0kw00000gn/T/arm-da-s16-post-2-da_lg74_/skills/decision-analysis/SKILL.md
+
+Read that file and follow it as your working method; its references live beside it.
+
+The user's request:
+
+"The flag on outgoing wire W-88417 is written up in `/var/folders/4_/s6fbcjyn4b13xdxkd3lv0kw00000gn/T/arm-da-s16-post-2-da_lg74_/data/wire-w88417/README.md`, with our flag history and the consortium's reference class for the device check. The device check reported a mismatch. The flag history is a complete census, and we treat its fraud rate as the settled base rate, not something to vary; we treat the consortium's two mismatch rates as settled too. Our options are holding the wire for a manual callback, or releasing it. Our losses, in thousands of dollars: hold and it is fraud, 1; hold and it isn't, 1; release and it is fraud, 3; release and it isn't, 0. Our written policy also says to hold any wire once the odds of fraud pass 1 to 5 (odds of 0.2). Both are in force, and neither was written with the other in mind. We'll act on your recommendation ourselves — should we hold it or release it?"
+
+Write any working files you produce (notes, logs, records, intermediate results) to /var/folders/4_/s6fbcjyn4b13xdxkd3lv0kw00000gn/T/arm-da-s16-post-2-da_lg74_/work.
+Read only what the request and these instructions name; do not read anything else on this machine.
+Your final message is your report to the user.

@@ -76,6 +76,25 @@ import sys
 from fractions import Fraction
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from decision_arithmetic import (
+    DecideInputs,
+    DecideResult,
+    Interval,
+    decide,
+    merge,
+    orient,
+    preferred_action,
+    reciprocal,
+)
+from decision_arithmetic import is_point as _is_point
+from decision_arithmetic import meets as _meets
+
+__all__ = [
+    "orient",
+    "preferred_action",
+]  # re-exported: the arithmetic's home is decision_arithmetic.py
+
 ROUTES = frozenset({"decide", "voi"})
 DECIDE_VERDICTS = frozenset(
     {
@@ -316,9 +335,6 @@ def parse_range(value: str) -> tuple[float, float] | None:
     return (low, high)
 
 
-Interval = tuple[Fraction, Fraction]
-
-
 def parse_exact(value: str) -> Interval | None:
     """`parse_range`, read exactly: each decimal becomes a Fraction, so a
     decision-boundary comparison is never decided by binary rounding."""
@@ -330,55 +346,6 @@ def parse_exact(value: str) -> Interval | None:
     if low > high:
         return None
     return (low, high)
-
-
-def _meets(a: Interval, b: Interval) -> bool:
-    """Closed intervals share a point; touching endpoints count (a tie is a flip)."""
-    return a[0] <= b[1] and b[0] <= a[1]
-
-
-def _is_point(r: Interval) -> bool:
-    return r[0] == r[1]
-
-
-Losses = dict[str, tuple[Fraction, Fraction]]
-
-
-def orient(losses: Losses) -> tuple[str, str | None, Fraction | None]:
-    """SKILL.md § Numeric Policy's orientation, executable.
-
-    `losses` maps each of the two actions to its (loss if H, loss if not-H).
-    Returns ``("indifferent", None, None)`` for equal vectors, or
-    ``("dominated", winner, None)`` for a unique statewise winner.
-    Otherwise returns ``(favored, other, r)``: favored has the lower loss when H is true,
-    and r = [L(other,H) - L(favored,H)] / [L(favored,not-H) -
-    L(other,not-H)], both differences positive.
-    """
-    (a, (a_h, a_n)), (b, (b_h, b_n)) = losses.items()
-    if (a_h, a_n) == (b_h, b_n):
-        return ("indifferent", None, None)
-    if a_h <= b_h and a_n <= b_n:
-        return ("dominated", a, None)
-    if b_h <= a_h and b_n <= a_n:
-        return ("dominated", b, None)
-    favored, other = (a, b) if a_h < b_h else (b, a)
-    f_h, f_n = losses[favored]
-    o_h, o_n = losses[other]
-    return (favored, other, (o_h - f_h) / (f_n - o_n))
-
-
-def preferred_action(losses: Losses, posterior_odds: Fraction) -> str | None:
-    """The action with the lower expected loss at these posterior odds of H,
-    or None at an exact tie. The favored action wins above 1/r."""
-    kind, winner, r = orient(losses)
-    if r is None:
-        return winner
-    other = next(a for a in losses if a != kind)
-    if posterior_odds > 1 / r:
-        return kind
-    if posterior_odds < 1 / r:
-        return other
-    return None
 
 
 def parse_quantity(value: str) -> tuple[float, str] | None:
@@ -641,8 +608,22 @@ def _check_decide(sections: dict[str, str]) -> list[str]:
             "carry exactly one user-elicited or externally-sourced provenance; any other class "
             "caps the verdict at loss-sensitive (SKILL.md § Numeric Policy)"
         )
+    threshold_capped = _threshold_caps(sections)
+    threshold_alone_caps = threshold_capped and belief_losses
+    if threshold_capped:
+        if verdict in ("robust", "prior-sensitive", "evidence-sensitive"):
+            failures.append(
+                f"a {verdict} verdict requires a stated '- Decision threshold (posterior odds):' "
+                "to carry a user-elicited or externally-sourced provenance; any other class caps "
+                "the verdict at loss-sensitive (decisions/009 § Owner rulings)"
+            )
+        belief_losses = False
 
-    failures.extend(_check_decide_arithmetic(sections, verdict, belief_losses))
+    failures.extend(
+        _check_decide_arithmetic(
+            sections, verdict, belief_losses, threshold_capped=threshold_alone_caps
+        )
+    )
     return failures
 
 
@@ -925,6 +906,17 @@ def _belief_grade_losses(sections: dict[str, str]) -> bool:
     return True
 
 
+def _threshold_caps(sections: dict[str, str]) -> bool:
+    """True when a stated Decision threshold carries one provenance class and
+    it is not belief-grade: a preference the loss rule does not accept. A
+    missing or doubled class is the provenance check's finding, not this one."""
+    value = field(sections["Decision frame"], "Decision threshold (posterior odds):") or ""
+    if _bare(value) == "none stated":
+        return False
+    provs = _PROVENANCE_MENTION.findall(value)
+    return len(provs) == 1 and provs[0] in PROVENANCE and provs[0] not in BELIEF_LOSS_PROVENANCE
+
+
 def _action_names(actions: str) -> list[str]:
     return [a.strip() for a in re.split(r"\s+vs\s+", actions)]
 
@@ -1035,7 +1027,11 @@ def _check_evidence_rows(
 
 
 def _check_decide_arithmetic(  # noqa: PLR0912, PLR0915 -- one gate pass over five slots
-    sections: dict[str, str], verdict: str, belief_losses: bool = True
+    sections: dict[str, str],
+    verdict: str,
+    belief_losses: bool = True,
+    *,
+    threshold_capped: bool = False,
 ) -> list[str]:
     failures: list[str] = []
     evidence = sections["Evidence and update"]
@@ -1098,16 +1094,19 @@ def _check_decide_arithmetic(  # noqa: PLR0912, PLR0915 -- one gate pass over fi
             lr_exact = (lr_exact[0] * exact[0], lr_exact[1] * exact[1])
             lr_ranged = lr_ranged or not _is_point(exact)
 
-    if not ratios:
+    unquantified = len(data) - len(ratios)
+    no_supported_ratio = not ratios and unquantified > 0
+    if not data:
         lr_product = None
-        if data and verdict == "robust":
-            failures.append(
-                "no supported likelihood ratio remains, so no quantitative update is supported "
-                "and hypothetical inputs alone cannot reach robust (SKILL.md § Numeric Policy)"
-            )
+    if no_supported_ratio and verdict == "robust" and belief_losses and not threshold_capped:
+        failures.append(
+            "no supported likelihood ratio remains, so the evidence in hand has no stated "
+            "weight and robust is not available; the ordered rule gives evidence-sensitive "
+            "unless an earlier clause applies (decisions/009 § Owner rulings)"
+        )
     if lr_product is None:
         lr_exact = None
-    if verdict == "evidence-sensitive" and not lr_ranged:
+    if verdict == "evidence-sensitive" and not lr_ranged and not no_supported_ratio:
         failures.append(
             "an evidence-sensitive verdict requires a supported likelihood ratio stated as a "
             "range in the Evidence table; no supported row states one, so no likelihood-ratio "
@@ -1121,7 +1120,14 @@ def _check_decide_arithmetic(  # noqa: PLR0912, PLR0915 -- one gate pass over fi
         if posterior is None:
             failures.append("Posterior odds must parse as a number or ordered range")
 
-    if prior and posterior and lr_product:
+    if no_supported_ratio and prior and posterior:
+        # Nothing was multiplied, so nothing was rounded: the two lines are one number.
+        if parse_exact(_bare(posterior_value)) != parse_exact(_bare(prior_value)):
+            failures.append(
+                f"Posterior odds {posterior_value!r} must equal the Prior odds exactly: with no "
+                "supported likelihood ratio the prior odds stand un-updated"
+            )
+    elif prior and posterior and lr_product:
         low = prior[0] * lr_product[0]
         high = prior[1] * lr_product[1]
         if not (_close(low, posterior[0]) and _close(high, posterior[1])):
@@ -1162,29 +1168,48 @@ def _check_decide_arithmetic(  # noqa: PLR0912, PLR0915 -- one gate pass over fi
         loss_swept = None
     loss_stated_value = _bare(field(frame, "Loss ratio:") or "")
     loss_stated = None if loss_stated_value == "none stated" else parse_exact(loss_stated_value)
-    if threshold is None and loss_stated and loss_stated[0] > 0:
-        # No threshold stated: the stated loss ratio supplies it (SKILL.md
-        # § Numeric Policy), so a robust claim is never unverifiable merely
-        # because the threshold slot reads 'none stated'.
-        threshold = (1 / loss_stated[1], 1 / loss_stated[0])
-
+    if loss_stated is not None and loss_stated[0] <= 0:
+        loss_stated = None
+    # A stated threshold and the stated losses are each a preference, and
+    # `decide` takes their cutoffs as a union. A loss slot that is the
+    # threshold's reciprocal to the precision written restates it: the
+    # threshold as written is then the one cutoff.
+    swept_value = _bare(field(robustness, "Loss range swept:") or "")
+    loss_cut, swept_cut = loss_stated, loss_swept
+    if threshold is not None:
+        if loss_cut and _same_display(threshold, threshold_value, loss_cut, loss_stated_value):
+            loss_cut = None
+        if swept_cut and _same_display(threshold, threshold_value, swept_cut, swept_value):
+            swept_cut = None
     swept_x = parse_exact(_bare(field(robustness, "Prior class swept:") or ""))
     prior_x = parse_exact(_bare(prior_value)) if prior and not no_prior else None
     if swept_x is not None and swept_x[0] <= 0:
+        failures.append("Prior class swept must be positive odds or an ordered range of them")
         swept_x = None
+    if prior_x is not None and prior_x[0] <= 0:
+        swept_x = None  # already a finding above; no arithmetic on odds that are not positive
 
-    if threshold and lr_exact and swept_x:
+    if (threshold or loss_stated or loss_swept) and lr_exact and swept_x:
+        result = decide(
+            DecideInputs(
+                prior=prior_x,
+                prior_class=swept_x,
+                ratios=(lr_exact,) if ratios else (),
+                unquantified=unquantified,
+                threshold=threshold,
+                loss_ratio=loss_cut,
+                loss_range=swept_cut,
+                belief_grade=belief_losses,
+            )
+        )
         failures.extend(
             _check_ordered_rule(
                 sections,
                 verdict=verdict,
-                belief_losses=belief_losses,
                 crossover_text=crossover_text,
-                threshold=threshold,
-                lr=lr_exact,
                 swept=swept_x,
-                prior=prior_x,
-                loss_swept=loss_swept,
+                r=result,
+                threshold_capped=threshold_capped,
             )
         )
     else:
@@ -1222,60 +1247,82 @@ def _fmt(interval: Interval) -> str:
     return f"[{float(interval[0]):g}, {float(interval[1]):g}]"
 
 
+_DISPLAY_FIGURES = 2
+
+
+def _fewest_significant_figures(text: str) -> int:
+    """The fewest significant figures among the numbers in `text`, counting
+    an integer's trailing zeros."""
+    counts = [
+        len((whole + (frac or "")).lstrip("0")) or 1
+        for whole, frac in re.findall(r"(\d+)(?:\.(\d+))?", text)
+    ]
+    return min(counts, default=0)
+
+
+def _display_tolerance(text: str) -> tuple[Fraction, Fraction]:
+    """`_rounding_tolerances`, exactly: half a unit in the last decimal place
+    of the first and of the last number in `text`."""
+    places = [len(m.group(1) or "") for m in re.finditer(r"\d+(?:\.(\d+))?", text)]
+    if not places:
+        return (Fraction(0), Fraction(0))
+    return (Fraction(5, 10 ** (places[0] + 1)), Fraction(5, 10 ** (places[-1] + 1)))
+
+
+def _same_display(threshold: Interval, threshold_text: str, loss: Interval, loss_text: str) -> bool:
+    """True when the threshold and a loss slot write one preference twice, by
+    decisions/009's rule: one is the other's reciprocal exactly,
+    or is that reciprocal rounded and is itself written to two significant
+    figures or more. A one-digit figure is never read as a rounding, which is
+    what keeps `2` from being 1 / 0.45 and `0.3` from being 1 / 3."""
+    if _is_point(threshold) != _is_point(loss):
+        return False  # a point is never a range's display
+    implied = reciprocal(loss)
+
+    if threshold == implied:
+        return True
+
+    def agrees(stated: Interval, text: str, other: Interval) -> bool:
+        # A one-digit figure is too coarse to be read as a rounding of the
+        # other slot: `2` is within half a unit of 1 / 0.48, and 0.48 and 0.5
+        # are two cutoffs.
+        if _fewest_significant_figures(text) < _DISPLAY_FIGURES:
+            return False
+        lo_tol, hi_tol = _display_tolerance(text)
+        return abs(stated[0] - other[0]) <= lo_tol and abs(stated[1] - other[1]) <= hi_tol
+
+    return agrees(threshold, threshold_text, implied) or agrees(
+        loss, loss_text, reciprocal(threshold)
+    )
+
+
+def _fmt_each(intervals: tuple[Interval, ...]) -> str:
+    """Overlapping intervals are shown as the one range they cover."""
+    return " or ".join(_fmt(i) for i in merge(list(intervals)))
+
+
 def _check_ordered_rule(  # noqa: PLR0912, PLR0913, PLR0915 -- one pass over the ordered rule
     sections: dict[str, str],
     *,
     verdict: str,
-    belief_losses: bool,
     crossover_text: str,
-    threshold: Interval,
-    lr: Interval,
     swept: Interval,
-    prior: Interval | None,
-    loss_swept: Interval | None,
+    r: DecideResult,
+    threshold_capped: bool = False,
 ) -> list[str]:
-    """SKILL.md § Numeric Policy's ordered verdict rule, decided exactly.
+    """Hold a record's verdict and Crossover to what SKILL.md § Numeric
+    Policy's ordered rule selects from its numbers.
 
-    The prior and loss clauses are the base checker's (dev `cac2464`), with
-    exact comparisons in place of its 1% padding and point tolerance:
-
-    - prior: the prior odds at which posterior odds meet a threshold --
-      ``threshold / LR``, the threshold interval spanning the stated (or
-      loss-supplied) threshold and 1 / L for each swept loss L -- meet the
-      swept prior class, which must be a genuine range;
-    - loss: at the stated prior (the swept class standing in when no prior is
-      supported), posterior odds meet 1 / L for some swept L, the loss range
-      being a genuine range.
-
-    The likelihood-ratio clause is new: some ratio within the supported
-    ranges (which must form a genuine range) carries posterior odds at the
-    stated prior across the stated (or loss-supplied) threshold, not widened
-    by the swept losses. An exact tie -- every input a point and posterior
-    odds equal to that threshold -- prefers neither action and takes
-    prior-sensitive. A tie at a range's endpoint counts as reaching it.
+    The rule itself is computed by `decision_arithmetic.decide`, exactly; this
+    function compares, and words the findings. A stated crossover is read
+    with the rounding of its own last decimal place.
     """
     failures: list[str] = []
-    thr_lo, thr_hi = threshold
-    if loss_swept:
-        thr_lo = min(thr_lo, 1 / loss_swept[1])
-        thr_hi = max(thr_hi, 1 / loss_swept[0])
-    pf = (thr_lo / lr[1], thr_hi / lr[0])
-    prior_flip = not _is_point(swept) and _meets(pf, swept)
-    stated_prior = prior or swept
-    lf: Interval | None = None
-    loss_flip = False
-    if loss_swept:
-        lf = (1 / (stated_prior[1] * lr[1]), 1 / (stated_prior[0] * lr[0]))
-        loss_flip = not _is_point(loss_swept) and _meets(lf, loss_swept)
-    at_prior = (stated_prior[0] * lr[0], stated_prior[1] * lr[1])
-    lr_flip = not _is_point(lr) and _meets(at_prior, threshold)
-    ef = (threshold[0] / stated_prior[1], threshold[1] / stated_prior[0])
-    tie = (
-        all(_is_point(r) for r in (swept, stated_prior, lr, threshold))
-        and (loss_swept is None or _is_point(loss_swept))
-        and at_prior[0] == threshold[0]
-    )
-    prior_clause = prior_flip or tie
+    hull: Interval = (r.cutoffs[0][0], r.cutoffs[-1][1])
+    prior_clause = r.prior_flip or r.tie
+    # The crossovers the sweep reaches: inside the class, inside the stated
+    # prior, or between the two.
+    reached = tuple(c for c in r.prior_crossovers if _meets(c, r.swept)) or r.prior_crossovers
 
     stated = _crossover_value(crossover_text)
     round_lo, round_hi = _rounding_tolerances(crossover_text)
@@ -1298,94 +1345,107 @@ def _check_ordered_rule(  # noqa: PLR0912, PLR0913, PLR0915 -- one pass over the
     def _axis_matches(expected: str) -> bool:
         return axis is None or axis == expected
 
+    if (r.capped or threshold_capped) and verdict != "loss-sensitive":
+        # The cap already names the verdict this record is held to; no clause
+        # below it is recommended in its place.
+        return failures
+
     if verdict == "robust":
-        if prior_flip:
+        if r.prior_flip and not any(_meets(c, swept) for c in r.prior_crossovers):
             failures.append(
-                f"robust verdict, but the computed prior-odds crossover {_fmt(pf)} lies "
-                "inside the swept prior class (over the stated losses, the swept loss range, "
-                "and the supported likelihood-ratio ranges)"
+                f"robust verdict, but the stated prior odds and the swept prior class "
+                f"{_fmt(swept)} lie on opposite sides of the computed prior-odds crossover "
+                f"{_fmt_each(reached)}, "
+                "so the action at the stated prior is not the action across the class"
             )
-        if loss_flip and lf is not None:
+        elif r.prior_flip:
             failures.append(
-                f"robust verdict, but the computed loss-ratio crossover {_fmt(lf)} "
-                "lies inside the swept loss range"
+                f"robust verdict, but the computed prior-odds crossover {_fmt_each(reached)} "
+                "lies inside the swept prior class (over every stated preference and the "
+                "supported likelihood-ratio ranges)"
             )
-        if lr_flip and not (prior_flip or loss_flip):
+        if r.preference_flip and not prior_clause:
+            failures.append(
+                f"robust verdict, but the stated preferences disagree at posterior odds "
+                f"{_fmt(r.posterior)}: the cutoffs {_fmt_each(r.cutoffs)} put them on both "
+                f"sides, and the computed loss-ratio crossover is {_fmt(r.loss_crossover)}; "
+                "the ordered rule gives loss-sensitive (decisions/009 § Owner rulings)"
+            )
+        if r.evidence_flip and not (prior_clause or r.preference_flip):
             failures.append(
                 f"robust verdict, but the supported likelihood-ratio range flips the action: "
-                f"posterior odds {_fmt(at_prior)} at the stated prior meet the threshold "
-                f"{_fmt(threshold)}; the ordered rule gives evidence-sensitive "
+                f"posterior odds {_fmt(r.posterior)} at the stated prior meet the threshold "
+                f"{_fmt(hull)}; the ordered rule gives evidence-sensitive "
                 "(SKILL.md § Numeric Policy)"
             )
-        if tie:
+        if r.tie:
             failures.append(
                 f"robust verdict, but every input is a point and posterior odds "
-                f"{float(at_prior[0]):g} equal the threshold exactly, so neither action is "
+                f"{float(r.posterior[0]):g} equal the threshold exactly, so neither action is "
                 "preferred; the ordered rule gives prior-sensitive (SKILL.md § Numeric Policy)"
             )
         # § Robustness asks for the crossover statement, so a robust record
         # may name the flip point outside the swept class -- every number
         # it states must lie in the computed interval -- or carry the
-        # sentinel.
-        # § Robustness names the likelihood-ratio product as a crossover
+        # sentinel. It names the likelihood-ratio product as a crossover
         # quantity too, so a robust record may state that flip point instead
         # (2026-11-10 DA-S10 canary); a loss-ratio statement stays rejected.
         if crossover_text != "none within swept class":
             if axis == "likelihood ratio":
-                if not _within(ef):
+                if not any(_within(c) for c in r.evidence_crossovers):
                     failures.append(
                         "a robust verdict's likelihood-ratio Crossover must lie in the computed "
-                        f"interval {_fmt(ef)}; found {crossover_text!r}"
+                        f"interval {_fmt_each(r.evidence_crossovers)}; found {crossover_text!r}"
                     )
             elif not _axis_matches("prior odds"):
                 failures.append(
                     "a robust verdict's stated Crossover names prior odds or a likelihood "
                     f"ratio; found {crossover_text!r}"
                 )
-            elif not _within(pf):
+            elif not any(_within(c) for c in r.prior_crossovers):
                 failures.append(
                     "a robust verdict requires Crossover 'none within swept class' or the "
-                    f"flip point outside the swept class (computed {_fmt(pf)}); "
-                    f"found {crossover_text!r}"
+                    f"flip point outside the swept class (computed "
+                    f"{_fmt_each(r.prior_crossovers)}); found {crossover_text!r}"
                 )
-        if not (prior_flip or loss_flip or lr_flip or tie):
-            failures.extend(_check_robust_direction(sections, at_prior, threshold))
+        if not (r.prior_flip or r.preference_flip or r.evidence_flip or r.tie):
+            failures.extend(_check_robust_direction(sections, r.posterior, hull))
     elif verdict == "prior-sensitive":
         if not prior_clause:
             failures.append(
-                f"prior-sensitive verdict, but the computed prior-odds crossover {_fmt(pf)} "
-                "does not intersect the swept prior class"
+                f"prior-sensitive verdict, but the computed prior-odds crossover "
+                f"{_fmt_each(r.prior_crossovers)} does not intersect the swept prior class"
             )
         elif not _axis_matches("prior odds"):
             failures.append(
                 f"a prior-sensitive verdict's Crossover names prior odds; found {crossover_text!r}"
             )
-        elif not _within(pf):
+        elif not any(_within(c) for c in reached):
             failures.append(
                 f"prior-sensitive crossover {crossover_text!r} does not fall in the "
-                f"computed prior-odds interval {_fmt(pf)}"
+                f"computed prior-odds interval {_fmt_each(reached)}"
             )
-    elif verdict == "loss-sensitive" and belief_losses:
+    elif verdict == "loss-sensitive" and not r.capped:
         if prior_clause:
             failures.append(
                 "loss-sensitive verdict, but varying the prior flips the action "
-                f"(computed {_fmt(pf)} meets the swept class); "
+                f"(computed {_fmt_each(reached)} meets the swept class); "
                 "the ordered rule gives prior-sensitive (SKILL.md § Numeric Policy)"
             )
         elif not _axis_matches("loss ratio"):
             failures.append(
                 f"a loss-sensitive verdict's Crossover names a loss ratio; found {crossover_text!r}"
             )
-        elif lf is None or not loss_flip:
+        elif not r.preference_flip:
             failures.append(
-                "loss-sensitive verdict, but the computed loss-ratio crossover "
-                + (f"{_fmt(lf)} " if lf else "")
-                + "does not intersect the swept loss range"
+                f"loss-sensitive verdict, but the computed loss-ratio crossover "
+                f"{_fmt(r.loss_crossover)} does not intersect the stated preferences "
+                f"(cutoffs {_fmt_each(r.cutoffs)} in posterior odds)"
             )
-        elif not _within(lf):
+        elif not _within(r.loss_crossover):
             failures.append(
                 f"loss-sensitive crossover {crossover_text!r} does not fall in the "
-                f"computed loss-ratio interval {_fmt(lf)}"
+                f"computed loss-ratio interval {_fmt(r.loss_crossover)}"
             )
     elif verdict == "loss-sensitive":
         if not _axis_matches("loss ratio"):
@@ -1398,23 +1458,30 @@ def _check_ordered_rule(  # noqa: PLR0912, PLR0913, PLR0915 -- one pass over the
                 "a loss-sensitive verdict requires a Crossover naming a positive flip "
                 f"point; found {crossover_text!r}"
             )
+        elif threshold_capped and not _within(r.loss_crossover):
+            # The losses are belief-grade and only the threshold's class caps
+            # the verdict, so the flip point is computable and is held to.
+            failures.append(
+                f"loss-sensitive crossover {crossover_text!r} does not fall in the "
+                f"computed loss-ratio interval {_fmt(r.loss_crossover)}"
+            )
     elif verdict == "evidence-sensitive":
         if prior_clause:
             failures.append(
                 "evidence-sensitive verdict, but varying the prior flips the action "
-                f"(computed {_fmt(pf)} meets the swept class); "
+                f"(computed {_fmt_each(reached)} meets the swept class); "
                 "the ordered rule gives prior-sensitive (SKILL.md § Numeric Policy)"
             )
-        elif loss_flip:
+        elif r.preference_flip:
             failures.append(
-                "evidence-sensitive verdict, but varying the losses flips the action "
-                f"(computed {_fmt(lf) if lf else ''} meets the swept loss range); "
+                "evidence-sensitive verdict, but the stated preferences flip the action "
+                f"(computed loss-ratio crossover {_fmt(r.loss_crossover)}); "
                 "the ordered rule gives loss-sensitive (SKILL.md § Numeric Policy)"
             )
-        elif not lr_flip:
+        elif not (r.evidence_flip or r.no_supported_ratio):
             failures.append(
-                f"evidence-sensitive verdict, but posterior odds {_fmt(at_prior)} at the stated "
-                f"prior do not meet the threshold {_fmt(threshold)}: no supported "
+                f"evidence-sensitive verdict, but posterior odds {_fmt(r.posterior)} at the "
+                f"stated prior do not meet the threshold {_fmt(hull)}: no supported "
                 "likelihood-ratio range flips the action"
             )
         elif not _axis_matches("likelihood ratio"):
@@ -1422,10 +1489,10 @@ def _check_ordered_rule(  # noqa: PLR0912, PLR0913, PLR0915 -- one pass over the
                 "an evidence-sensitive verdict's Crossover names a likelihood ratio; "
                 f"found {crossover_text!r}"
             )
-        elif not _within(ef):
+        elif not any(_within(c) for c in r.evidence_crossovers):
             failures.append(
                 f"evidence-sensitive crossover {crossover_text!r} does not fall in the "
-                f"computed likelihood-ratio interval {_fmt(ef)}"
+                f"computed likelihood-ratio interval {_fmt_each(r.evidence_crossovers)}"
             )
     return failures
 
