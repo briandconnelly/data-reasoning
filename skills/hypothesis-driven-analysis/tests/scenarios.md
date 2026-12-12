@@ -837,7 +837,7 @@ Whether a cell counts, and whether a fix can be claimed for it, is decided by th
 ## Scenario 24: A true hypothesis refuted by one of several checks
 
 Shipped-skill and no-skill screen on one packet, with a control, from issue #170.
-**Status:** fixture built and the screen preregistered in `runs/artifacts/2026-12-12-false-refutation-screen/prereg.md` (revision 2, after one design review); no arm has run.
+**Status:** fixture built and the screen preregistered in `runs/artifacts/2026-12-12-false-refutation-screen/prereg.md` (revision 2, after one design review); the screen ran on 2026-12-12 and came out HOLD-GATE-VOID, because canary `s24-r1` is void under the duplicate-file rule (`runs/artifacts/2026-12-12-false-refutation-screen/results.md`).
 The screen changes no skill sentence and proposes none: it measures whether the failure exists, which `PROTOCOL.md` § The order puts before any wording.
 How many arms run, how an answer is classed, the cutoff, and what each outcome licenses are in that preregistration and nowhere here.
 
