@@ -1382,6 +1382,159 @@ def test_final_mode_keeps_pending_evidence_on_a_not_tested_row():
     )
 
 
+# Issue #167: a column removed from header, separator, and every row leaves
+# each row as wide as its header, so only a requirement on the table's own
+# shape sees it.
+LEDGER_TEMPLATE_COLUMNS = {
+    "Hypotheses": [
+        "id",
+        "claim",
+        "Candidate explanation",
+        "Prediction if true",
+        "Prediction if false",
+        "Necessary prediction (failure refutes)",
+        "Cheapest adequate test",
+        "Data needed",
+    ],
+    "Sources": ["id", "Origin (file, query, system)", "Acquired", "Coverage notes"],
+    "Tests": ["id", "Hypothesis", "Preregistered prediction", "Method", "Outcome", "Evidence"],
+    "Conclusion": ["id", "claim", "status", "basis"],
+}
+LEDGER_COLUMN_CASES = [(sec, col) for sec, cols in LEDGER_TEMPLATE_COLUMNS.items() for col in cols]
+ORIENTATION_COLUMNS = ["id", "Origin (file, query, system)", "Acquired", "Notes"]
+T2_ROW = "| T2 | H2 | coverage hole | coverage matrix | NOT_TESTED | pending |"
+
+
+def _drop_column(text: str, section: str, column: str) -> str:
+    """`text` with `column` cut from the header, separator, and every data row
+    of the first table under `## section`."""
+    lines = text.split("\n")
+    start = lines.index(f"## {section}")
+    first = next(i for i in range(start, len(lines)) if lines[i].lstrip().startswith("|"))
+    last = first
+    while last < len(lines) and lines[last].lstrip().startswith("|"):
+        last += 1
+    idx = [c.strip() for c in lines[first].strip().strip("|").split("|")].index(column)
+    for i in range(first, last):
+        indent = lines[i][: len(lines[i]) - len(lines[i].lstrip())]
+        cells = lines[i].strip().strip("|").split("|")
+        del cells[idx]
+        lines[i] = indent + "|" + "|".join(cells) + "|"
+    return "\n".join(lines)
+
+
+def test_template_widths_match_the_shipped_templates():
+    # Control for the mutation tests below, and the parity that keeps the
+    # validator's counts from drifting: each is the template's own header.
+    ledger, exploration = TEMPLATE_FILES[0].read_text(), TEMPLATE_FILES[1].read_text()
+    for section, cols in LEDGER_TEMPLATE_COLUMNS.items():
+        assert "| " + " | ".join(cols) + " |" in ledger
+        assert cr.TEMPLATE_WIDTHS["ledger"][section] == len(cols)
+    assert "| " + " | ".join(ORIENTATION_COLUMNS) + " |" in exploration
+    assert cr.TEMPLATE_WIDTHS["exploration"] == {"Orientation record": len(ORIENTATION_COLUMNS)}
+    for rec in (GOOD_LEDGER, PROFILE_LOG):
+        assert cr.check(rec) == []
+        assert cr.check(rec, final=True) == []
+
+
+@pytest.mark.parametrize(("section", "column"), LEDGER_COLUMN_CASES)
+def test_a_ledger_table_missing_a_template_column_is_reported(section, column):
+    rec = _drop_column(GOOD_LEDGER, section, column)
+    assert rec != GOOD_LEDGER
+    width = len(LEDGER_TEMPLATE_COLUMNS[section])
+    for mode in (cr.check(rec), cr.check(rec, final=True)):
+        assert f"{section}: table has {width - 1} columns, the template's has {width}" in mode
+
+
+@pytest.mark.parametrize("column", ORIENTATION_COLUMNS)
+def test_an_orientation_table_missing_a_template_column_is_reported(column):
+    rec = _drop_column(PROFILE_LOG, "Orientation record", column)
+    assert rec != PROFILE_LOG
+    for mode in (cr.check(rec), cr.check(rec, final=True)):
+        assert "Orientation record: table has 3 columns, the template's has 4" in mode
+
+
+def test_a_tests_table_without_an_evidence_column_is_reported_by_name():
+    # Six columns, none of them Evidence: the count alone would pass it.
+    rec = GOOD_LEDGER.replace("| Outcome | Evidence |", "| Outcome | Notes |")
+    assert rec != GOOD_LEDGER
+    for mode in (cr.check(rec), cr.check(rec, final=True)):
+        assert "Tests: table lacks a 'evidence' column" in mode
+
+
+def test_abbreviated_headers_are_not_missing_columns():
+    # Archived completed ledgers write `Origin`, `Coverage`, `If true`, `Hyp`;
+    # the floor counts columns and names only the ones a check reads.
+    rec = GOOD_LEDGER
+    for old, new in (
+        (
+            "| Candidate explanation | Prediction if true | Prediction if false |",
+            "| Explanation | If true | If false |",
+        ),
+        ("| Cheapest adequate test | Data needed |", "| Test | Data |"),
+        (
+            "| Origin (file, query, system) | Acquired | Coverage notes |",
+            "| Origin | Acquired | Coverage |",
+        ),
+        ("| Hypothesis | Preregistered prediction |", "| Hyp | Prediction |"),
+    ):
+        assert old in rec
+        rec = rec.replace(old, new)
+    assert cr.check(rec) == []
+    assert cr.check(rec, final=True) == []
+
+
+def test_a_plan_stage_record_owes_no_column_findings():
+    # A completeness check: it waits, like the others, for a record that is no
+    # longer in progress.
+    rec = _drop_column(GOOD_LEDGER, "Tests", "Evidence").replace(
+        "- Answer: unresolved", "- Answer: pending"
+    )
+    assert rec.count("- Answer: pending") == 1
+    assert not any("table" in f for f in cr.check(rec))
+
+
+@pytest.mark.parametrize(
+    "evidence", ["", "<evidence>", "...", "`<evidence>`", "pending: <evidence>"]
+)
+def test_final_mode_rejects_unfilled_evidence_on_a_not_tested_row(evidence):
+    # docs/record-validation.md sanctions `pending` there, nothing else.
+    rec = GOOD_LEDGER.replace(T2_ROW, T2_ROW.replace("pending", evidence))
+    assert rec != GOOD_LEDGER
+    assert any(
+        f"## Tests row 2: 'evidence' cell still unfilled: {evidence!r}" in f
+        for f in cr.check(rec, final=True)
+    )
+
+
+@pytest.mark.parametrize("evidence", ["pending", "`pending`", "pending — export not delivered"])
+def test_final_mode_accepts_each_pending_form_on_a_not_tested_row(evidence):
+    rec = GOOD_LEDGER.replace(T2_ROW, T2_ROW.replace("pending", evidence))
+    assert cr.check(rec, final=True) == []
+
+
+@pytest.mark.parametrize(
+    ("column", "old"), [("id", "| H2 | data-artifact | UNRESOLVED |"), ("basis", "| not tested |")]
+)
+@pytest.mark.parametrize("residue", ["", "<basis>", "pending"])
+def test_final_mode_rejects_an_unfilled_conclusion_cell(column, old, residue):
+    # The summary table is indented under its bullet, out of reach of the
+    # top-level cell check.
+    new = f"| {residue} | data-artifact | UNRESOLVED |" if column == "id" else f"| {residue} |"
+    assert GOOD_LEDGER.count(old) == 1
+    rec = GOOD_LEDGER.replace(old, new)
+    assert f"## Conclusion row 2: {column!r} cell still unfilled: {residue!r}" in cr.check(
+        rec, final=True
+    )
+
+
+def test_a_narrow_conclusion_row_is_reported_in_both_modes():
+    rec = GOOD_LEDGER.replace("  | H2 | data-artifact | UNRESOLVED | not tested |", "  | H2 |")
+    assert rec != GOOD_LEDGER
+    for mode in (cr.check(rec), cr.check(rec, final=True)):
+        assert "## Conclusion row 2: has 1 cells, header has 4" in mode
+
+
 def test_a_slot_value_written_as_a_nested_list_is_not_empty():
     rec = GOOD_LEDGER.replace(
         "- Coverage matrix: hour x route, 3.9k-4.4k rows per cell",

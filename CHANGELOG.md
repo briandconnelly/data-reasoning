@@ -10,6 +10,12 @@ The version is the `version` field of the plugin manifests; installs track the `
 
 - The evidence page reports the survey-to-population row as measured: on a survey with a known account list, Claude Code and Codex each kept the respondents apart from the accounts in their plugin arms without loading a skill, so no survey-method reference is added (#155).
 
+### Fixed
+
+- The record validator no longer accepts a completed ledger whose tests carry no evidence (#167).
+  A ledger or exploration-log table with fewer columns than its template is reported, as is a Tests table with no Evidence column.
+  In `--final` mode a `NOT_TESTED` row's evidence may read `pending` and nothing else, and an empty or placeholder cell in the per-hypothesis summary table is a finding.
+
 ## [0.6.0] - 2026-12-07
 
 ### Added

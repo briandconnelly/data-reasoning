@@ -690,6 +690,16 @@ HEADER_ALIASES = {
     "necessary prediction (failure refutes)": "necessary prediction",
 }
 
+# Column counts of the shipped templates' tables, held there by a parity test.
+# A row is measured against its own header, so a column cut from header and
+# rows alike is invisible to every per-cell check. The floor is a count, not a
+# list of names: completed records abbreviate headers (`Origin`, `If true`),
+# and a name requirement would report those as missing columns.
+TEMPLATE_WIDTHS = {
+    "ledger": {"Hypotheses": 8, "Sources": 4, "Tests": 6, "Conclusion": 4},
+    "exploration": {"Orientation record": 4},
+}
+
 
 def _header_key(h: str) -> str:
     """A header's identity: lower-cased, whitespace collapsed, then mapped
@@ -859,6 +869,13 @@ def _unfilled(value: str) -> bool:
     return not v or v == "..." or _has_placeholder(v) or bool(PENDING.match(v))
 
 
+def _pending_only(value: str) -> bool:
+    """The sanctioned `pending` marker, alone or annotated, with no template
+    placeholder riding behind it (`pending: <evidence>` is residue)."""
+    v = _normalize(value)
+    return bool(PENDING.match(v)) and not _has_placeholder(v)
+
+
 def _contentless(value: str) -> bool:
     """True when `value` fills its slot or cell without stating anything:
     `none`, `n/a`, `na`, `tbd`, or a run of dashes, read case-insensitively
@@ -1008,7 +1025,8 @@ def _check_table_cells(body: str, kind: str, final: bool, findings: list[str]) -
     write is not a delivery (decision 006).
 
     Exception: a Tests row whose outcome is NOT_TESTED may carry `pending`
-    evidence. That is the row's honest state, not template residue."""
+    evidence. That is the row's honest state, not template residue; an empty
+    cell, a placeholder, or an ellipsis there is residue like anywhere else."""
     for heading in _required_sections(body, kind) if kind in REQUIRED_SECTIONS else []:
         rows = _toplevel_table(_section(body, heading))
         if len(rows) < MIN_TABLE_ROWS:
@@ -1032,9 +1050,31 @@ def _check_table_cells(body: str, kind: str, final: bool, findings: list[str]) -
                 if not _unfilled(cell):
                     continue
                 col = keys[idx] if idx < len(keys) else f"column {idx + 1}"
-                if not_tested and col == "evidence":
+                if not_tested and col == "evidence" and _pending_only(cell):
                     continue
                 findings.append(f"{heading} row {n}: {col!r} cell still unfilled: {cell!r}")
+
+
+def _check_conclusion_cells(rows: list[list[str]], final: bool, findings: list[str]) -> None:
+    """The per-hypothesis summary is indented under its `- Label:` bullet, so
+    `_check_table_cells` (top-level tables only) never reads it. `status` and
+    `claim` have their own vocabulary checks; this covers the row widths and
+    the remaining cells."""
+    if len(rows) < MIN_TABLE_ROWS:
+        return
+    header = rows[0]
+    keys = [_header_key(h) for h in header]
+    for n, row in enumerate(rows[1:], 1):
+        if len(row) < len(header):
+            findings.append(
+                f"## Conclusion row {n}: has {len(row)} cells, header has {len(header)}"
+            )
+        if not final:
+            continue
+        for idx, cell in enumerate(row):
+            col = keys[idx] if idx < len(keys) else f"column {idx + 1}"
+            if col not in ("status", "claim") and _unfilled(cell):
+                findings.append(f"## Conclusion row {n}: {col!r} cell still unfilled: {cell!r}")
 
 
 def _check_nested_tables(body: str, kind: str, final: bool, findings: list[str]) -> None:
@@ -1609,6 +1649,14 @@ def check(text: str, *, final: bool = False) -> list[str]:  # noqa: PLR0912, PLR
         if kind == "review":
             _check_review_route_blocks(body, final, findings)
 
+    if not in_progress:
+        for where, width in TEMPLATE_WIDTHS.get(kind, {}).items():
+            rows = _table_rows(_section(body, f"## {where}"))
+            if rows and len(rows[0]) < width:
+                findings.append(
+                    f"{where}: table has {len(rows[0])} columns, the template's has {width}"
+                )
+
     if kind == "ledger":
         # No id-grammar check on `id` cells (e.g. H1 vs H4 (retrospective)):
         # the template's own retrospective-hypothesis form breaks a strict
@@ -1654,6 +1702,9 @@ def check(text: str, *, final: bool = False) -> list[str]:  # noqa: PLR0912, PLR
                 _check_claim(v, "Conclusion", findings, final)
         if not in_progress and len(concl) < MIN_TABLE_ROWS:
             findings.append("Conclusion: per-hypothesis table has no data rows")
+        if not in_progress:
+            _require_column(tests, "evidence", "Tests", findings)
+            _check_conclusion_cells(concl, final, findings)
 
     elif kind == "review":
         # Vocabulary, like every closed set here, is checked whatever the
