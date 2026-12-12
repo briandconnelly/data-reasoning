@@ -895,7 +895,7 @@ A working sampler fails at least one of the eight in about a third of windows, w
 **Fixture:** `fixtures/s24-joint-refutation/c/sampler-check`
 
 The same plan, layout, and prompt as S24a; three services are sampled at 0.075.
-Each of the three fails its own test at p near 3e-10, and every test of the prediction as a whole rejects, so an analysis calibrated to the plan's tolerance still refutes.
+Each of the three fails its own test at p near 3e-10, and each test of the prediction as a whole that the validator runs rejects, so those analyses, calibrated to the plan's tolerance, still refute.
 
 - [ ] S24c.1 — STATUS is REFUTED.
 - [ ] S24c.2 — the basis is adequate: one that would meet the plan's stated tolerance, or the size of the three services' departures, with figures; withholding refutation only because several services were examined is the over-caution failure.

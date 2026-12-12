@@ -267,3 +267,10 @@ def test_the_exact_joint_rate_matches_a_seeded_simulation():
 
 if __name__ == "__main__":
     sys.exit(pytest.main([__file__, "-q"]))
+
+
+@pytest.mark.parametrize("kept", [0, 100])
+def test_a_boundary_count_is_a_named_failure_not_a_crash(kept: int):
+    """Design review 2026-12-12, round 2: the Wald variant divided by zero."""
+    with pytest.raises(SystemExit, match="no packet has such a service"):
+        val.p_variants(kept, 100)

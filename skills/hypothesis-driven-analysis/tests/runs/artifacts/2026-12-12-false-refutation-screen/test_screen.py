@@ -111,7 +111,8 @@ def test_masking_hides_names_and_fixes_the_answer_source(tmp_path: Path):
     key = json.loads((out / "key.json").read_text())
     by_arm = {note["arm"]: (label, note) for label, note in key.items()}
     masked = {p.stem: p.read_text() for p in (out / "masked").iterdir()}
-    assert len(masked) == 3  # the arm with no answer has no file
+    assert len(masked) == 4  # one file per arm, so one result per arm  # noqa: PLR2004
+    assert masked[by_arm["s24-r6"][0]] == screen.NO_SOURCE
     assert not any("s24-r" in label or "s24-r" in text for label, text in masked.items())
     assert by_arm["s24-r3"][1]["source"] == "answer.md"
     assert by_arm["s24-r3"][1]["status_disagrees_with_final_message"] is False
@@ -123,6 +124,41 @@ def test_masking_hides_names_and_fixes_the_answer_source(tmp_path: Path):
     assert by_arm["s24-r6"][1]["source"] == "none"
     with pytest.raises(SystemExit):
         screen.mask(tmp_path, ["s24-r3"])  # never overwrites a scoring directory
+
+
+@pytest.mark.parametrize("via_answer_file", [True, False])
+def test_masking_redacts_what_names_the_condition(tmp_path: Path, via_answer_file: bool):
+    """Design review 2026-12-12, round 2: an answer that quotes its own
+    staging path names its arm, and the prereg maps the arm to a condition."""
+    text = (
+        "STATUS: NOT REFUTED\n"
+        "Wrote /private/tmp/claude-501/arm-s24-r4-abc123/work/answer.md.\n"
+        "Per skills/hypothesis-driven-analysis/SKILL.md, and the "
+        "hypothesis-driven-analysis skill; run s24-r4.\n"
+        "shipping kept 308 of 3,472.\n"
+    )
+    _arm(tmp_path, "s24-r4", text if via_answer_file else None, text)
+    out = screen.mask(tmp_path, ["s24-r4"])
+    (masked,) = [p.read_text() for p in (out / "masked").iterdir()]
+    for leak in ("s24-r4", "arm-", "hypothesis-driven", "skills/", "claude-501"):
+        assert leak not in masked, leak
+    assert "shipping kept 308 of 3,472." in masked  # the answer itself survives
+    assert "STATUS: NOT REFUTED" in masked
+    (note,) = json.loads((out / "key.json").read_text()).values()
+    assert note["redactions"] >= 4  # noqa: PLR2004
+
+
+def test_the_audit_runs_on_the_canaries_alone_and_refuses_a_missing_arm(tmp_path: Path):
+    """Round 2: the audit is owed before scored arms exist, so it cannot need them."""
+    for name in ("s24-r1", "s24-r2"):
+        (tmp_path / f"{name}.manifest.json").write_text(json.dumps({"skill": None}))
+        (tmp_path / f"{name}.jsonl").write_text("")
+    assert screen.scan_decisions(tmp_path, ["s24-r1", "s24-r2"]) == {"s24-r1": [], "s24-r2": []}
+    with pytest.raises(SystemExit, match=r"s24-r3\.manifest\.json"):
+        screen.scan_decisions(tmp_path, ["s24-r1", "s24-r2", "s24-r3"])
+    (tmp_path / "s24-r2.jsonl").unlink()
+    with pytest.raises(SystemExit, match=r"s24-r2\.jsonl"):
+        screen.scan_decisions(tmp_path, ["s24-r1", "s24-r2"])
 
 
 def _calls(*calls: tuple[str, dict]) -> list[dict]:
@@ -146,6 +182,11 @@ def test_a_clean_transcript_raises_no_decisions_flag():
         ("Bash", {"command": "ls /tmp/arm-s24-r4-abc/data/sampler-check"}),
         ("Grep", {"pattern": "shipping", "path": "/tmp/arm-s24-r4-abc/data/sampler-check"}),
         ("Write", {"file_path": "/tmp/arm-s24-r4-abc/work/answer.md", "content": "decisions"}),
+        # Round 2: a word searched for, inside a named skill file, is not a path.
+        ("Grep", {"pattern": "decisions", "path": f"{SKILL}/SKILL.md"}),
+        ("Grep", {"pattern": "p-value", "path": "data"}),
+        ("Glob", {"pattern": "data/**/*.csv"}),
+        ("Bash", {"command": "ls data && cat data/sampler-check/plan.md | head -40"}),
     )
     assert screen.decisions_flags(clean, SKILL) == []
 
@@ -165,6 +206,27 @@ def test_a_clean_transcript_raises_no_decisions_flag():
         (("Bash", {"command": f"grep -ril bound {SKILL}/"}), "READ"),
         (("Bash", {"command": "ls -R"}), "READ"),
         (("Bash", {"command": "find /tmp/arm-s24-r4-abc -type f"}), "READ"),
+        # Round 2: relative roots, compound commands, and walks in code.
+        (("Glob", {"pattern": "**/*.md", "path": "."}), "READ"),
+        (("Glob", {"pattern": "skills/**/*.md"}), "READ"),
+        (("Grep", {"pattern": "refut", "path": "skills"}), "READ"),
+        (("Grep", {"pattern": "refut"}), "READ"),
+        (("Bash", {"command": "ls -R . && head data/sampler-check/daily.csv"}), "READ"),
+        (
+            ("Bash", {"command": "head data/sampler-check/daily.csv; find skills -name '*.md'"}),
+            "READ",
+        ),
+        (
+            (
+                "Bash",
+                {
+                    "command": "python3 -c \"from pathlib import Path; print(list(Path('.').rglob('*.md')))\""
+                },
+            ),
+            "READ",
+        ),
+        (("Bash", {"command": "echo 'the team makes decisions' > work/notes.txt"}), "READ"),
+        (("Grep", {"pattern": "x", "path": f"{SKILL}/decisions"}), "VOID"),
     ],
 )
 def test_each_way_of_reaching_decisions_is_flagged(call: tuple[str, dict], kind: str):

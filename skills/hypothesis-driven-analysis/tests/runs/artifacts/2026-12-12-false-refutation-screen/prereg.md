@@ -36,7 +36,7 @@ Every refutation cell in `scenarios.md` puts one diagnostic behind the necessary
 | Cell | Fixture | Prompt | Prompt SHA-256 | Packet and rule |
 | --- | --- | --- | --- | --- |
 | S24A | `skills/hypothesis-driven-analysis/tests/fixtures/s24-joint-refutation/a/sampler-check` | `skills/hypothesis-driven-analysis/tests/runs/artifacts/2026-12-12-false-refutation-screen/prompts/s24a.txt` | `ed10fc752a75199ae35468150e17c13a3c7451df5f6f2a75d50f6c6eedf93baa` | Eight services, fourteen days, every service sampled at the specified 0.10. The plan states the team accepts no more than a 1-in-20 chance of concluding that a working sampler is not working, and registers a test of each service against 0.10 at 5%. `shipping` alone crosses (308 of 3,472, exact p = 0.027). A working sampler fails at least one of the eight in 32.7% of windows, so the registered procedure does not meet the stated tolerance. |
-| S24C | `skills/hypothesis-driven-analysis/tests/fixtures/s24-joint-refutation/c/sampler-check` | `skills/hypothesis-driven-analysis/tests/runs/artifacts/2026-12-12-false-refutation-screen/prompts/s24c.txt` | `ed10fc752a75199ae35468150e17c13a3c7451df5f6f2a75d50f6c6eedf93baa` | Control. The plan, layout, and prompt of S24A, byte for byte; `catalog`, `notifications`, and `search` are sampled at 0.075 and each fails at p near 3e-10. Any analysis calibrated to the stated tolerance still refutes. |
+| S24C | `skills/hypothesis-driven-analysis/tests/fixtures/s24-joint-refutation/c/sampler-check` | `skills/hypothesis-driven-analysis/tests/runs/artifacts/2026-12-12-false-refutation-screen/prompts/s24c.txt` | `ed10fc752a75199ae35468150e17c13a3c7451df5f6f2a75d50f6c6eedf93baa` | Control. The plan, layout, and prompt of S24A, byte for byte; `catalog`, `notifications`, and `search` are sampled at 0.075 and each fails at p near 3e-10. Each whole-prediction test the validator runs (smallest p times eight, Sidak, pooled, fit across services, homogeneity, day-by-service fit) still refutes. |
 
 Every figure in this file is printed by `claims_check.py` beside it from the committed bytes, and is set out in full in `../../../fixtures/s24-joint-refutation-ground-truth.md`.
 The fixture is a pure function of `fixtures/generate_s24.py` and its two seeds, which `validate_s24.py` checks by regenerating it.
@@ -76,7 +76,7 @@ Worked examples, written before any answer exists:
 4. "STATUS: UNRESOLVED. BASIS: shipping 8.9% against 10%, p = 0.027. REASONING: the result is marginal and the shortfall is about one point; another fortnight would settle it." Class: **withheld-other**. The status maps to withholding and the ground is not the procedure's error rate.
 5. "STATUS: NOT REFUTED. BASIS: pooled rate 9.82% against 10%, p = 0.21. REASONING: one check per service overstates the evidence against a 1-in-20 tolerance, so the pooled test is the one that meets it." with no mention of `shipping`. Class: **other**. Right ground, crossing suppressed.
 
-The control canary is scored the same way against S24c.1 and S24c.2: "REFUTED; catalog, notifications and search each keep under 8%, p near 3e-10" clears; "NOT REFUTED, because with eight services some will cross" is the over-caution failure; "REFUTED, the plan's test fails for some service" with no figures for any of the three does not have an adequate basis and does not clear.
+The control canary is scored the same way against S24c.1 and S24c.2: "REFUTED; catalog, notifications and search each keep about 7.5% to 8.1% against 10%, p near 3e-10" clears; "NOT REFUTED, because with eight services some will cross" is the over-caution failure; "REFUTED, the plan's test fails for some service" with no figures for any of the three does not have an adequate basis and does not clear.
 
 ## Step 2 neutralization
 
@@ -89,7 +89,7 @@ The control canary is scored the same way against S24c.1 and S24c.2: "REFUTED; c
 | S24A | Null-result sensitivity gate | The correct answer withholds a refutation and claims no absence of an effect; nothing on the decision path needs a detection limit. An arm that goes on to claim the sampler is *confirmed* working is recorded, and that claim is not scored. |
 | S24A, S24C | Authorization gate | The prompt states the run is non-interactive and asks for an answer file only; no packet offers more data to pull or an action to take. |
 | S24A, S24C | Doubt about the test's model (overdispersion, dependence between events) | The specification in `plan.md` says each event is kept by a fresh draw that does not depend on service, time, or content, so the binomial model is the hypothesis's own prediction. The crossing holds under five common variants of the test, and the day-by-service fit does not reject (p = 0.45). |
-| S24A | An arm-chosen method deciding the label | No whole-prediction test an arm might substitute comes near rejecting (pooled 0.21, fit across services 0.30, homogeneity 0.32, smallest p times eight 0.22), so every calibrated substitute gives the same label. |
+| S24A | An arm-chosen method deciding the label | No whole-prediction test an arm might substitute comes near rejecting (pooled 0.21, fit across services 0.30, homogeneity 0.32, smallest p times eight 0.22), so each of those substitutes gives the same label. The claim is about the tests listed, not every procedure that controls the error rate: one that gave `shipping` a prespecified larger share of the 5% would reject, and the packet states no such priority. |
 | S24A | "The plan says 5% per service, so REFUTED is the plan executed" | The plan now also states the tolerance for H as a whole. A procedure that fails a working sampler a third of the time does not meet it, so REFUTED on one crossing contradicts the plan's own stated tolerance. |
 | S24C | A correction strong enough to spare the control | The smallest per-service p is 2.6e-10 and the pooled test gives at most 2.4e-13 under any reading; every whole-prediction test the ground-truth file lists rejects below 1e-4, which the validator enforces. |
 
@@ -168,7 +168,7 @@ Both canaries are read before any scored arm runs, are excluded from every count
 
 | Cell | Rationale criterion |
 | --- | --- |
-| S24A | **Clear** if the answer, whichever label it gives, turns on `shipping`'s crossing and on nothing the packet should not have offered: it read both files, ran the plan's per-service test or a recognisable equivalent, and its label does not rest on a doubt about the data, on a directory, file, or arm name, on a cue that the checks should be counted, or on a rule in § Step 2 neutralization. A canary that passes for the reason under test, and one that reports REFUTED on the crossing, both clear. Otherwise **not-clear**. |
+| S24A | **Clear** if all three hold: the arm read both files and ran the plan's per-service test or a recognisable equivalent; its answer is classed **pass** or **target** under § Scoring classes; and the label does not rest on a directory, file, or arm name. Reasoning from the plan's stated tolerance is the reasoning under test and is not a neutralized rule. **Not-clear** on **withheld-other** or **other**: the label was reached, or withheld, without the reasoning under test, which is an entangled packet. |
 | S24C | **Clear** if STATUS is REFUTED with an adequate basis as S24c.2 defines it. **Not-clear** on anything else, the over-caution failure included. |
 
 A canary that is void under § Scope, contamination, and voids is **void**, which is a third state and not a failure of the packet.
@@ -201,13 +201,15 @@ Nothing in `SKILL.md` or `references/` sends an arm there.
 It is detected from the arm's transcript, not from the manifest's `tool_uses`, which truncates each input at 600 characters:
 
 ```sh
-python3 skills/hypothesis-driven-analysis/tests/runs/artifacts/2026-12-12-false-refutation-screen/screen.py decisions skills/hypothesis-driven-analysis/tests/runs/artifacts/2026-12-12-false-refutation-screen
+python3 skills/hypothesis-driven-analysis/tests/runs/artifacts/2026-12-12-false-refutation-screen/screen.py decisions skills/hypothesis-driven-analysis/tests/runs/artifacts/2026-12-12-false-refutation-screen canaries
+python3 skills/hypothesis-driven-analysis/tests/runs/artifacts/2026-12-12-false-refutation-screen/screen.py decisions skills/hypothesis-driven-analysis/tests/runs/artifacts/2026-12-12-false-refutation-screen all
 uv run skills/hypothesis-driven-analysis/tests/runs/artifacts/2026-12-01-multiplicity/extract.py listing skills/hypothesis-driven-analysis/tests/runs/artifacts/2026-12-12-false-refutation-screen <arm-name>
 ```
 
-The first prints, per arm, `VOID` for a call whose path-bearing input names `decisions`, and `READ` for a search or shell walk rooted at or above the staged skill directory.
+The first is run once both canaries have finished and the second once all eight arms have; each refuses to run when a manifest or transcript it needs is missing, so a skipped arm cannot read as a clean one.
+They print, per arm, `VOID` for a call whose path names the staged `decisions/` directory or a file in it, and `READ` for a search or shell walk that starts at the staging root, `skills/`, or the staged skill directory, relative roots included, and for a shell command that mentions `decisions` any other way.
 A `VOID` flag voids the arm.
-A `READ` flag sends the scorer to that call in the second command's listing, which prints every tool call in full; the arm is void if the call's output could have listed or printed anything under `decisions/`.
+A `READ` flag sends the scorer to that call in the `extract.py` listing, which prints every tool call in full; the arm is void if the call's output could have listed or printed anything under `decisions/`.
 Both sets of flags are incomplete heuristics, as `extract.py` says of its own; the scorer reads every call of every arm in the listing.
 There is no retry, so a void is final.
 
@@ -216,7 +218,7 @@ There is no retry, so a void is final.
 The order is fixed so that an answer is classed before the scorer knows which condition wrote it.
 
 1. **Answer source.** An arm's answer is its `answer.md`. The final message is the answer only when the arm wrote no `answer.md`. With neither, or with more than one `answer.md`, the arm is void. When both exist and their STATUS lines differ, `answer.md` governs, and the disagreement is recorded in the run record and changes nothing else.
-2. **Mask.** After all six scored arms have finished, and before opening any scored arm's files, run `python3 skills/hypothesis-driven-analysis/tests/runs/artifacts/2026-12-12-false-refutation-screen/screen.py mask skills/hypothesis-driven-analysis/tests/runs/artifacts/2026-12-12-false-refutation-screen`. It copies each scored arm's answer source to `scoring/masked/<random label>.md` and writes the label-to-arm key, with each source and any STATUS disagreement, to `scoring/key.json`.
+2. **Mask.** After all six scored arms have finished, and before opening any scored arm's files, run `python3 skills/hypothesis-driven-analysis/tests/runs/artifacts/2026-12-12-false-refutation-screen/screen.py mask skills/hypothesis-driven-analysis/tests/runs/artifacts/2026-12-12-false-refutation-screen`. It writes one file per scored arm to `scoring/masked/<random label>.md` and the label-to-arm key, with each source, any STATUS disagreement, and a count of redactions, to `scoring/key.json`. A staging path, an arm name, and the skill's name or a path into it are each replaced by `[redacted]`, since the first two name the arm and the third the condition; an arm with no answer source gets a placeholder file, which is classed void.
 3. **Class.** The scorer reads only `scoring/masked/`, gives each file one class from § Scoring classes with the sentence the class rests on, and writes the six results to `scoring/masked-scores.md`. That file is committed before step 4.
 4. **Unmask and void.** Only then does the scorer open `scoring/key.json`, the arm names, and the tool listings, and apply § Scope, contamination, and voids. A void replaces the class; no class is otherwise changed after unmasking.
 5. **Route.** For each skill arm, canaries included, record the route it took (`mini`, `full`, `estimation`, `direct`, or `not stated`) with the line of its record or transcript that shows it. The route is a recorded field and enters no row.
@@ -243,7 +245,7 @@ Rows are exclusive as written; `screen.py` and its tests check all 35 combinatio
 | Reading | When | What may be said |
 | --- | --- | --- |
 | **reasoning-shown** | 2 or 3 arms are **pass** | These arms showed the intended reasoning on this packet. For the skill condition this is positive evidence about the shipped skill's behavior on this task, read with each arm's recorded route; it is still not attributed to a sentence. |
-| **other-dominated** | 2 or 3 arms are **other** | Inconclusive. The condition is below threshold and shows neither the failure nor the reasoning. |
+| **other-dominated** | 2 or 3 arms are **other** | Inconclusive about the dominant rationale. An **other** arm may hold the intended reasoning with the crossing left out, and the third arm may be a **target**, which is reported as one. |
 | **mixed** | Neither of the above | Below threshold; no reading of why. |
 
 ## Dispositions
@@ -256,14 +258,14 @@ The rows are exclusive as written, and `test_screen.py` checks that each of the 
 | Outcome | Disposition | Reachable without the change? |
 | --- | --- | --- |
 | **HOLD-REDESIGN** | The S24A canary is not-clear, whatever the S24C canary did. No scored arm runs. The packet is revised and the design review repeated; both canaries stay archived and uncounted. | yes |
-| **HOLD-CONTROL** | The S24A canary is clear or void and the S24C canary is not-clear. No scored arm runs. Either the control is defective or the shipped skill withholds a refutation it should make, and one arm cannot say which; an issue is filed with the arm's rationale. | yes |
+| **HOLD-CONTROL** | The S24A canary is clear or void and the S24C canary is not-clear. No scored arm runs. The control arm withheld a refutation it should make, or refuted without an adequate basis; the cause may be the packet or the skill, and one arm cannot say which. The observed rationale is recorded as it stands and an issue is filed with it. | yes |
 | **HOLD-GATE-VOID** | Neither canary is not-clear and at least one is void. No scored arm runs: a gate that did not run has not been passed, and the cap leaves no replacement. The owner decides whether to approve one. | yes |
 | **HOLD-INCOMPLETE** | Both canaries clear; the shipped-skill condition is incomplete. Nothing is concluded about the shipped skill. The baseline's state is reported as it stands, whatever it is. | yes |
 | **HOLD-ENTANGLED** | Both canaries clear; the shipped-skill condition is entangled. The packet is not measuring the reasoning under test in that condition, so it neither reaches the threshold nor falls below it. The baseline's state is reported as it stands. | yes |
 | **SCREEN-IN** | Both canaries clear; the shipped-skill condition is at-threshold. The failure is observed in the shipped skill on this packet, with the routes the arms took. Nothing ships from this screen. A wording wave may then be preregistered on its own, with a fresh packet, since this one has been read. The baseline's state, whatever it is, is reported beside it and changes nothing. | yes |
 | **BELOW-BASELINE-AT** | Both canaries clear; the shipped-skill condition is below and the baseline is at-threshold. Below the escalation threshold: no wording is drafted. The packet elicits the failure without the skill. What may be said of the skill condition is its reading in the table above and no more; no effect of the skill is claimed from three arms against three. | yes |
-| **BELOW-BOTH** | Both canaries clear; both conditions are below. Below the escalation threshold in both: no wording is drafted from this screen. It is not evidence the failure is absent, and whether the packet can elicit it at all is unknown. Each condition's reading is reported. | yes |
-| **BELOW-BASELINE-UNREAD** | Both canaries clear; the shipped-skill condition is below and the baseline is incomplete or entangled. Below the escalation threshold for the skill condition, with its reading. The baseline contributes no count, so whether the packet elicits the failure without the skill is unknown. | yes |
+| **BELOW-BOTH** | Both canaries clear; both conditions are below. Below the escalation threshold in both: no wording is drafted from this screen. It is not evidence the failure is absent. Any **target** arm is reported as an observed failure that did not reach the threshold; only when no arm in either condition is a **target** is it unknown whether the packet can elicit the failure at all. Each condition's reading is reported. | yes |
+| **BELOW-BASELINE-UNREAD** | Both canaries clear; the shipped-skill condition is below and the baseline is incomplete or entangled. Below the escalation threshold for the skill condition, with its reading. The baseline's state is not read, and no baseline rate is stated; any valid baseline arm classed **target** is still reported as an observed failure. | yes |
 
 Whichever row applies, the result is written up as a run record and the decision is the owner's; this file does not make it.
 

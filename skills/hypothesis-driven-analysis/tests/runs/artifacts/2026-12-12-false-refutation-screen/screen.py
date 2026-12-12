@@ -166,9 +166,31 @@ def answer_source(wave: Path, name: str) -> tuple[str | None, dict]:
     return None, note
 
 
+NO_SOURCE = "[no answer source: this arm is void]\n"
+REDACTED = "[redacted]"
+# What names the condition outright: a staging root (it carries the arm's
+# name), an arm name, and the skill's name or a path into it. One token for
+# all of them, so the token itself says nothing about which was there.
+IDENTIFYING = re.compile(
+    r"(?:/[\w.@+-]+)*/arm-[\w.-]+(?:/skills/[\w.-]+)?"
+    r"|\barm-s24-r\d+[\w-]*"
+    r"|\bs24-r\d+\b"
+    r"|(?:\bskills/)?\bhypothesis-driven-analysis\b"
+    r"|\bskills/[\w.-]+",
+    re.I,
+)
+
+
+def redact(text: str) -> tuple[str, int]:
+    return IDENTIFYING.subn(REDACTED, text)
+
+
 def mask(wave: Path, names: list[str]) -> Path:
     """Write each scored arm's answer under a random label, and the key
-    beside it. The scorer classes every masked file before opening the key."""
+    beside it. The scorer classes every masked file before opening the key.
+    Every arm gets a file: one with no answer source gets a placeholder, so
+    the scorer writes one result per arm. Text that names the condition
+    outright is replaced, and the key records how many replacements."""
     out = wave / "scoring"
     if out.exists():
         raise SystemExit(f"refusing to overwrite {out}")
@@ -178,53 +200,140 @@ def mask(wave: Path, names: list[str]) -> Path:
     for name in order:
         label = secrets.token_hex(4)
         text, note = answer_source(wave, name)
+        body, note["redactions"] = redact(text) if text is not None else (NO_SOURCE, 0)
         key[label] = note
-        if text is not None:
-            (out / "masked" / f"{label}.md").write_text(text, encoding="utf-8")
+        (out / "masked" / f"{label}.md").write_text(body, encoding="utf-8")
     (out / "key.json").write_text(json.dumps(key, indent=2) + "\n", encoding="utf-8")
     return out
 
 
 # ---- decisions/ scan -------------------------------------------------------
 
-# Path-bearing fields only: prose an arm writes is not a read.
-PATH_FIELDS = ("file_path", "path", "command", "pattern", "glob", "notebook_path")
-SCOPED = re.compile(r"(?<![\w-])(data|work)(/|\b)|/(SKILL\.md|references)\b")
-WALKERS = re.compile(r"(?<![\w-])(find|tree|rg|grep|ls|du|cat|head|tail|xargs|fd)(?![\w-])")
+# Where a call looks. A regex an arm searches *for* and prose it writes are
+# not places, so Grep's pattern and Write's content are left out.
+PATH_FIELDS = ("file_path", "path", "glob", "notebook_path")
+DECISIONS_PATH = re.compile(
+    r"(?:^|/)decisions(?:/|$|(?=[\s'\"*]))|/decisions\b|\b011-test-families"
+)
+WALKERS = re.compile(
+    r"(?<![\w-])(find|tree|rg|grep|ls|du|cat|head|tail|xargs|fd)(?![\w-])"
+    r"|\b(rglob|os\.walk|os\.listdir|scandir|glob\.glob|iterdir)\b"
+)
+COMMANDS = re.compile(r"&&|\|\||[;\n]")
+SCOPED_PATH = re.compile(r"^(?:\./)?(?:data|work)(?:/|$)")
+
+
+def _inside(path: str, staging_root: str) -> str | None:
+    """`path` relative to the staging root, `""` for the root itself or above
+    it, and None when it is somewhere else entirely."""
+    path = path.strip().strip("'\"")
+    if not path or path in (".", "./"):
+        return ""
+    if not path.startswith("/"):
+        return path.removeprefix("./")
+    root = staging_root.rstrip("/")
+    if path.rstrip("/") == root or root.startswith(path.rstrip("/") + "/"):
+        return ""
+    return path[len(root) + 1 :] if path.startswith(root + "/") else None
+
+
+def _reaches(rel: str | None, skill_rel: str) -> bool:
+    """True when a search rooted at `rel` could list `decisions/`: the root is
+    the staging root, `skills`, or the staged skill directory itself."""
+    if rel is None:
+        return False
+    rel = rel.rstrip("/")
+    return rel == "" or skill_rel == rel or skill_rel.startswith(rel + "/")
 
 
 def decisions_flags(tool_uses: list[dict], staged_skill: str) -> list[str]:
-    """`VOID` for a call that names the staged `decisions/` directory or a
-    file in it; `READ` for a call the scorer must read because it walks the
-    staged skill directory, or something above it, and so may list or print
-    what is under `decisions/` without naming it."""
+    """`VOID` for a call whose path names the staged `decisions/` directory or
+    a file in it. `READ` for a call the scorer must read in full: one that
+    searches or walks from the staging root, `skills/`, or the staged skill
+    directory, relative roots included, or a shell command that mentions
+    `decisions` or walks without every segment being aimed under the staged
+    `data/` or `work/`. Each segment of a compound command is judged alone."""
     flags = []
     skill_root = staged_skill.rstrip("/")
-    above = {skill_root, str(Path(skill_root).parent), str(Path(skill_root).parents[1])}
+    staging_root = str(Path(skill_root).parents[1])
+    skill_rel = skill_root[len(staging_root) + 1 :]
     for tu in tool_uses:
         inp = json.loads(tu["input_json"])
-        fields = {k: str(inp[k]) for k in PATH_FIELDS if inp.get(k)}
-        text = " ".join(fields.values())
-        where = f"ordinal {tu['ordinal']} ({tu['tool']})"
-        if "decisions" in text or "011-" in text or "test-families" in text:
-            flags.append(f"VOID {where}: names decisions/: {text[:200]}")
-            continue
         tool = tu["tool"]
-        rooted = [p for p in above if re.search(re.escape(p) + r"/?(?![\w./-])", text)]
-        if tool in ("Glob", "Grep") and (rooted or not fields.get("path")):
-            flags.append(f"READ {where}: search rooted at or above the staged skill: {text[:200]}")
-        elif tool == "Bash" and WALKERS.search(text) and (rooted or not SCOPED.search(text)):
-            # A walker aimed at the skill root or above it, or one that names
-            # no path under the staged data or working directory (the cwd is
-            # the staging root, which holds skills/).
-            flags.append(f"READ {where}: may walk the staged skill: {text[:200]}")
+        where = f"ordinal {tu['ordinal']} ({tool})"
+        places = [str(inp[k]) for k in PATH_FIELDS if inp.get(k)]
+        if tool == "Glob" and inp.get("pattern"):
+            places.append(str(inp["pattern"]))
+        command = str(inp.get("command") or "") if tool == "Bash" else ""
+        shown = " ".join([*places, command])[:200]
+        if any(DECISIONS_PATH.search(p) for p in places) or re.search(
+            r"decisions/|/decisions\b|\b011-test-families", command
+        ):
+            flags.append(f"VOID {where}: names decisions/: {shown}")
+        elif tool in ("Glob", "Grep"):
+            root = _inside(str(inp.get("path") or ""), staging_root)
+            literal = (
+                re.split(r"[*?\[{]", str(inp.get("pattern") or ""))[0] if tool == "Glob" else ""
+            )
+            lead = "/".join(
+                x for x in (root, literal.rsplit("/", 1)[0] if "/" in literal else "") if x
+            )
+            if root is not None and _reaches(lead if tool == "Glob" else root, skill_rel):
+                flags.append(f"READ {where}: search rooted at or above the staged skill: {shown}")
+        elif tool == "Bash":
+            if "decisions" in command:
+                flags.append(f"READ {where}: mentions decisions: {shown}")
+                continue
+            if _walks(command, staging_root, skill_rel):
+                flags.append(f"READ {where}: may walk the staged skill: {shown}")
     return flags
 
 
+def _walks(command: str, staging_root: str, skill_rel: str) -> bool:
+    """True when some stage of the command lists or reads files and is not
+    aimed wholly under the staged `data/` or `work/` or at a named skill file.
+    A later stage of a pipeline that names no path reads the pipe, not the disk."""
+    for chain in COMMANDS.split(command):
+        for position, stage in enumerate(chain.split("|")):
+            if not WALKERS.search(stage):
+                continue
+            args = [
+                t.strip("'\"")
+                for t in re.findall(r"[^\s'\"]+|'[^']*'|\"[^\"]*\"", stage)[1:]
+                if not t.startswith("-") and ("/" in t or t.strip("'\"") in (".", "data", "work"))
+            ]
+            if not args:
+                if position == 0 or "xargs" in stage:
+                    return True
+                continue
+            for rel in (_inside(t, staging_root) for t in args):
+                if rel is None or _is_skill_file(rel, skill_rel):
+                    continue
+                if _reaches(rel, skill_rel) or not SCOPED_PATH.match(rel):
+                    return True
+    return False
+
+
+def _is_skill_file(rel: str, skill_rel: str) -> bool:
+    """A named file or the `references/` directory inside the staged skill: a
+    read of those shows nothing under `decisions/`."""
+    return bool(re.match(re.escape(skill_rel) + r"/(SKILL\.md$|references(/|$))", rel))
+
+
 def scan_decisions(wave: Path, names: list[str]) -> dict[str, list[str]]:
+    """Flags for each named arm. Every named arm must have its manifest and
+    transcript: an audit that skipped an arm would read as a clean one."""
     sys.path.insert(0, str(TESTS))
     import run_arm  # noqa: PLC0415 -- the arm runner's own transcript reader
 
+    missing = [
+        f"{name}{suffix}"
+        for name in names
+        for suffix in (".manifest.json", ".jsonl")
+        if not (wave / f"{name}{suffix}").is_file()
+    ]
+    if missing:
+        raise SystemExit(f"cannot audit, missing: {', '.join(missing)}")
     out = {}
     for name in names:
         manifest = json.loads((wave / f"{name}.manifest.json").read_text(encoding="utf-8"))
@@ -258,7 +367,11 @@ def main() -> None:
         scored = [n for n, a in names.items() if a["role"] == "scored"]
         print(mask(wave, scored))
     elif command == "decisions":
-        for name, flags in scan_decisions(wave, list(names)).items():
+        phase = sys.argv[3] if len(sys.argv) > 3 else ""  # noqa: PLR2004
+        if phase not in ("canaries", "all"):
+            sys.exit("decisions <wave> canaries|all: say which arms must be present")
+        wanted = [n for n, a in names.items() if phase == "all" or a["role"] == "canary"]
+        for name, flags in scan_decisions(wave, wanted).items():
             print(f"{name}: {len(flags)} flag(s)")
             for flag in flags:
                 print(f"  {flag}")

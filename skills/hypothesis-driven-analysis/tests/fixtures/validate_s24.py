@@ -192,6 +192,9 @@ def normal_p(z: float) -> float:
 
 def p_variants(kept: int, sent: int, p: float = RATE) -> dict[str, float]:
     """The per-check p-value under each test an arm might reasonably run."""
+    if not 0 < kept < sent:
+        # The Wald variant divides by the observed variance, which is zero here.
+        raise SystemExit(f"FAIL: a service kept {kept} of {sent}; no packet has such a service")
     pmf = binom_pmf(sent, p)
     lower, upper = sum(pmf[: kept + 1]), sum(pmf[kept:])
     sd = math.sqrt(sent * p * (1 - p))
