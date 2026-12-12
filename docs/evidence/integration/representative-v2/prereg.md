@@ -250,3 +250,8 @@ If putting the blind scorer's C, E(a), and E(b) in their place would move a host
 - Two statements in the first note above are narrower than they read.
   Codex reasoning effort was left unset; that the model then ran at the host's default is inferred and not recorded.
   The `codex debug prompt-input` render that showed `rex` is not archived, since it reproduces the host's own prompt text, so the listing rests on the operator's statement.
+
+2026-12-12, measures added for arms run from here on (#115):
+
+- The measures in v1's note of this date apply to every arm run under this file after it, on v1's terms: descriptive, outside § Verdicts and § What would change a maintenance decision, and with no arm already run rescored.
+  That note is their home; this one adds nothing to it.

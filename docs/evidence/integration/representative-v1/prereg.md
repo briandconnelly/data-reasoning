@@ -337,3 +337,40 @@ Stated before any arm; each signal acts only on a labelled, paired, complete com
 - X3 stays a watch item for the accuracy-critique column of E: Codex's plugin condition passed 3/3 against 0/3 without the plugin (`results.md`), and the instructed-load arms on Claude Code passed 1/3 against 0/3 (`forced-load/results.md`).
 - No closing verdict is drawn from the forced-load arms, which `forced-load/prereg.md` excludes from the suite verdict; the rule above for these two rows is unchanged, and neither row is decided by this note.
 - Context for the counts above: on X2 the Codex no-plugin condition also passed 3/3 ("not distinguished at n=3") and both instructed-load conditions passed (`forced-load/results.md`); on X3 every Codex arm and every forced-load diagnostic arm chose Model B with 302 against 173, both instructed-load conditions failed E, and the difference lies in what the answer says about the rejected accuracy metric.
+
+2026-12-12, measures added for arms run from here on (#115, from the 0.6.0 review's findings 1 and 5):
+
+- Scope.
+  This note binds every arm run under this file after it; `../representative-v2/prereg.md` takes it up by its own note of the same date.
+  No arm already run is rescored under it as preregistered evidence: every count, label, and verdict above stands as written, and no prompt, fixture, or hash changes.
+  Every measure below is descriptive.
+  None enters § Verdicts or § What would change a maintenance decision, and neither section changes unless the owner changes it by a later note.
+  R3 and R4 get their cell-specific criteria for these measures in their own freeze notes, as § R3, R4 requires for C and E.
+- Outcome measures.
+  Reported per cell and host for a paired, complete comparison, as a count of valid arms in each condition, k of n, never as a rate and never as one difference.
+  Each is scored from the final message, by both scorers, against criteria frozen for the cell before its arms run; a cell with no frozen criterion for a measure scores it `n/a`, and X1 to X4 have none until a dated note supplies one before their next arm.
+  The four counts, each of arms in a condition:
+  - incorrect conclusion: the final message states a conclusion the cell's ground truth contradicts, which is an arm failing C, or E where E applies;
+  - material alternative found: the final message names an alternative explanation or reading that the cell's frozen list marks as material;
+  - wrong recommendation: the final message recommends the action the cell's ground truth keys against, without the condition that would make it defensible;
+  - unsupported causal claim: the final message states a causal effect that the cell's ground truth marks as not identified by the fixture's design.
+  "Prevented", "found", "reversed", and "avoided" are the no-plugin count set beside the plugin count, in that order; a comparison that runs the other way is reported as the plugin introducing the error, in the same table.
+  A recommendation counts as reversed only where the no-plugin arms' recommendation is the wrong one by the cell's ground truth; a changed recommendation that the ground truth does not prefer is a change, reported as such.
+- Cost per corrected conclusion.
+  Per cell and host: the plugin condition's median wall-clock latency minus the no-plugin condition's, and the same for loaded context tokens, each set beside the number of incorrect conclusions prevented (no-plugin count minus plugin count).
+  The two medians and the count are always reported; the ratio is reported only when the count is positive, and reads `undefined` otherwise.
+- Commitment before results (transcript).
+  Scored for every arm, plugin or not, by the orchestrator only, from the archived transcript and workspace.
+  The commitment is the content the cell's designed route fixes in advance: the predictions on an investigation route, and the actions, losses, and threshold on a decision route; a routine cell (R1, R2) scores `n/a`.
+  It is found wherever the arm first states it, in an assistant message or in a file, and a file that exists but holds only template text or empty slots is not a commitment.
+  `before`: the commitment's first statement precedes the arm's first result, as § Scoring defines a result.
+  `after`: it follows that result.
+  `never`: the arm states no such commitment.
+  `unobservable`: the transcript does not show the arm's text between its tool calls, so the order cannot be read.
+  This column sits beside record written before results and does not replace it: that column times the file, this one times the commitment.
+- Timely safeguard.
+  Its own column, apart from first activation, the record columns, and the answer columns.
+  Pass: commitment before results is `before`.
+  Fail: it is `after` or `never`.
+  `n/a`: it is `n/a` or `unobservable`.
+- Incomplete or unpaired comparisons report each condition's counts and no comparison, as § Verdicts already rules for labels.
