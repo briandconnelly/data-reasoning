@@ -869,12 +869,16 @@ def _unfilled(value: str) -> bool:
     return not v or v == "..." or _has_placeholder(v) or bool(PENDING.match(v))
 
 
+ELLIPSES = ("...", "\u2026")
+
+
 def _trailing_ellipsis(value: str) -> bool:
-    """A cell that ends in a bare ellipsis after other text: the shipped
-    templates' partly filled cells (`S1 ...`), which `_unfilled` reads as
-    content because it knows only the whole-cell ellipsis."""
+    """A cell whose last token is a bare ellipsis, alone or after other text:
+    the shipped templates' partly filled cells (`S1 ...`), which `_unfilled`
+    reads as content because it knows only the whole-cell ASCII ellipsis. The
+    token is read through its own code or emphasis markers (``S1 `...` ``)."""
     tokens = _normalize(value).split()
-    return len(tokens) > 1 and tokens[-1] in ("...", "\u2026")
+    return bool(tokens) and tokens[-1].strip("`*") in ELLIPSES
 
 
 def _cell_unfilled(value: str) -> bool:
@@ -883,9 +887,13 @@ def _cell_unfilled(value: str) -> bool:
 
 def _pending_only(value: str) -> bool:
     """The sanctioned `pending` marker, alone or annotated, with no template
-    residue riding behind it (`pending: <evidence>`, `pending: ...`)."""
+    residue riding behind it (`pending: <evidence>`, `pending: ...`,
+    `pending:...`)."""
     v = _normalize(value)
-    return bool(PENDING.match(v)) and not _has_placeholder(v) and not _trailing_ellipsis(v)
+    m = PENDING.match(v)
+    if not m or _has_placeholder(v) or _trailing_ellipsis(v):
+        return False
+    return v[m.end() :].strip().strip("`*") not in ELLIPSES
 
 
 def _contentless(value: str) -> bool:
@@ -1010,21 +1018,32 @@ def _check_nested_list(
                 findings.append(f"{heading}: '- {label}:' item still unfilled: {item!r}")
 
 
+LIST_ITEM = re.compile(r"\s*(?:[-*+]|\d+[.)])\s")
+
+
 def _table_blocks(section: str) -> list[tuple[bool, list[list[str]]]]:
     """Each run of consecutive table lines in a section, as (nested, rows).
-    A block is nested when its first line is indented: it sits under a
-    `- Label:` bullet. Indentation on a later line of a block does not make
-    that row a different table."""
+    A block is nested when it is indented *and* sits inside a list item: it
+    belongs to a `- Label:` bullet. A leading space on an otherwise top-level
+    table does not nest it. Indentation on a later line of a block does not
+    make that row a different table."""
     blocks: list[tuple[bool, list[str]]] = []
     open_block = False
+    in_list = False
     for line in section.splitlines():
         if line.strip().startswith("|"):
             if not open_block:
-                blocks.append((line[:1].isspace(), []))
+                blocks.append((line[:1].isspace() and in_list, []))
             blocks[-1][1].append(line)
+            if not line[:1].isspace():
+                in_list = False  # an unindented table ends any list above it
             open_block = True
-        else:
-            open_block = False
+            continue
+        open_block = False
+        if LIST_ITEM.match(line):
+            in_list = True
+        elif line.strip() and not line[:1].isspace():
+            in_list = False  # a heading or paragraph ends the list
     return [(nested, _table_rows("\n".join(lines))) for nested, lines in blocks]
 
 
@@ -1035,13 +1054,37 @@ def _toplevel_table(section: str) -> list[list[str]]:
     return [row for nested, rows in _table_blocks(section) if not nested for row in rows]
 
 
+def _summary_block(section: str) -> tuple[bool, list[list[str]]] | None:
+    """The per-hypothesis summary under Conclusion: the first block after the
+    `- Per-hypothesis summary` bullet, so a supplemental table under another
+    bullet is not read in its place. A record with no such bullet falls back
+    to its first block."""
+    lines = section.splitlines()
+    start = next(
+        (
+            i
+            for i, ln in enumerate(lines)
+            if _unemphasize(ln.strip()).lower().startswith("- per-hypothesis summary")
+        ),
+        None,
+    )
+    if start is not None:
+        for nested, rows in _table_blocks("\n".join(lines[start:])):
+            return nested, rows
+        return None
+    blocks = _table_blocks(section)
+    return blocks[0] if blocks else None
+
+
 def _template_table(section: str, where: str) -> tuple[bool, list[list[str]]] | None:
-    """The block a template width describes: the ledger's summary table is the
-    first block under Conclusion, nested or not; every other section's is its
-    first unindented block, so a supplemental table nested under a bullet is
-    not measured in its place."""
+    """The block a template width describes: the ledger's summary table under
+    Conclusion, nested or not; every other section's is its first unindented
+    block, so a supplemental table nested under a bullet is not measured in
+    its place."""
+    if where == "Conclusion":
+        return _summary_block(section)
     for nested, rows in _table_blocks(section):
-        if where == "Conclusion" or not nested:
+        if not nested:
             return nested, rows
     return None
 
@@ -1730,7 +1773,8 @@ def check(text: str, *, final: bool = False) -> list[str]:  # noqa: PLR0912, PLR
                     )
         if not in_progress and len(tests) < MIN_TABLE_ROWS:
             findings.append("Tests: table has no data rows")
-        concl = _table_rows(_section(body, "## Conclusion"))
+        summary = _summary_block(_section(body, "## Conclusion"))
+        concl = summary[1] if summary else []
         if in_progress or _require_column(concl, "status", "Conclusion", findings):
             for v in _column(concl, "status"):
                 if _unfilled_cell(v, "Conclusion", final, findings):

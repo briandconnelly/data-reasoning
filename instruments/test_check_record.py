@@ -1528,6 +1528,19 @@ def test_final_mode_rejects_unfilled_evidence_on_a_not_tested_row(evidence):
     )
 
 
+@pytest.mark.parametrize(
+    "evidence",
+    ["pending:...", "pending:\u2026", "pending: \u2026", "\u2026", "S1 `...`", "pending: `...`"],
+)
+def test_final_mode_rejects_every_ellipsis_spelling_on_a_not_tested_row(evidence):
+    rec = GOOD_LEDGER.replace(T2_ROW, T2_ROW.replace("pending", evidence))
+    assert rec != GOOD_LEDGER
+    assert any(
+        f"## Tests row 2: 'evidence' cell still unfilled: {evidence!r}" in f
+        for f in cr.check(rec, final=True)
+    )
+
+
 @pytest.mark.parametrize("evidence", ["pending", "`pending`", "pending — export not delivered"])
 def test_final_mode_accepts_each_pending_form_on_a_not_tested_row(evidence):
     rec = GOOD_LEDGER.replace(T2_ROW, T2_ROW.replace("pending", evidence))
@@ -2711,3 +2724,54 @@ def test_conditions_that_only_start_with_none_pass():
         RESOLVED_DECISION,
     )
     assert not any("Identification conditions" in f for f in cr.check(ok))
+
+
+def _indent_table(text: str, section: str) -> str:
+    """`text` with every line of the first table under `## section` indented
+    one space, and no bullet above it."""
+    lines = text.split("\n")
+    start = lines.index(f"## {section}")
+    first = next(i for i in range(start, len(lines)) if lines[i].lstrip().startswith("|"))
+    i = first
+    while i < len(lines) and lines[i].lstrip().startswith("|"):
+        lines[i] = " " + lines[i]
+        i += 1
+    return "\n".join(lines)
+
+
+@pytest.mark.parametrize(("section", "column"), LEDGER_COLUMN_CASES)
+def test_a_space_indented_table_without_a_bullet_is_still_measured(section, column):
+    # Nesting comes from a containing list item, not from the header's first
+    # character.
+    rec = _indent_table(_drop_column(GOOD_LEDGER, section, column), section)
+    width = len(LEDGER_TEMPLATE_COLUMNS[section])
+    assert f"{section}: table has {width - 1} columns, the template's has {width}" in cr.check(rec)
+
+
+def test_a_space_indented_tests_table_still_gets_the_fill_checks():
+    rec = _indent_table(GOOD_LEDGER, "Tests").replace(
+        "| CONSISTENT | S1 rows 1-9 |", "| CONSISTENT |  |"
+    )
+    assert "## Tests row 1: 'evidence' cell still unfilled: ''" in cr.check(rec, final=True)
+
+
+def test_a_space_indented_orientation_table_is_still_measured():
+    rec = _indent_table(
+        _drop_column(PROFILE_LOG, "Orientation record", "Acquired"), "Orientation record"
+    )
+    assert "Orientation record: table has 3 columns, the template's has 4" in cr.check(rec)
+
+
+def test_a_counts_table_before_the_summary_does_not_displace_it():
+    counts = "- Counts:\n\n  | n |\n  | --- |\n  | 2 |\n"
+    rec = GOOD_LEDGER.replace("- Per-hypothesis summary:", counts + "- Per-hypothesis summary:")
+    assert rec != GOOD_LEDGER
+    assert cr.check(rec) == []
+    assert cr.check(rec, final=True) == []
+    blank = rec.replace("| UNRESOLVED | not tested |", "| UNRESOLVED |  |")
+    assert blank != rec
+    findings = cr.check(blank, final=True)
+    assert "## Conclusion row 2: 'basis' cell still unfilled: ''" in findings
+    assert not any("Conclusion: table has" in f for f in findings)
+    narrow = rec.replace("  | H2 | data-artifact | UNRESOLVED | not tested |", "  | H2 |")
+    assert "## Conclusion row 2: has 1 cells, header has 4" in cr.check(narrow)
