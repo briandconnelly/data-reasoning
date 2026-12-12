@@ -38,7 +38,7 @@ No skill arm read a reference file or wrote a ledger.
 
 - On this packet the baseline arms showed the intended reasoning without the skill, so the screen gives no reason to add a rule to the skill for this failure.
 - The packet states the tolerance for the hypothesis as a whole in so many words, which the first design review required so that REFUTED on one crossing would be unambiguously wrong.
-  The preregistration lists that sentence as a cue it could not neutralize, and nine arms of nine, canary included, reasoned from it.
+  The preregistration lists that sentence as a cue it could not neutralize, and all seven arms on this cell, the canary included, reasoned from it.
   A packet that registers per-service tests and states no joint tolerance is the case issue #170 describes more closely, and this screen did not test it.
 - Three arms per condition support the escalation decision only; they give no rate and no comparison between conditions.
 - The scorer wrote the fixture and the preregistration. Masking hid arm names; one masked answer used the skill's vocabulary.
