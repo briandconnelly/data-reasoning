@@ -61,7 +61,7 @@ No regression on either control.
 ## Record form and the checkers
 
 - The shipped validator (`check_record.py --final`) reports nothing on any of the 22 records.
-- The post-ref dev checker, with Claim class `predictive` read as `descriptive` (issue #179; 13 of the 18 new-cell records write `predictive`), accepts 21 of 22.
+- The post-ref dev checker, with Claim class `predictive` read as `descriptive` (issue #179; 14 of the 18 new-cell records write `predictive`), accepts 21 of 22.
   It rejects `da-s8-pre`, whose Crossover slot states a loss-ratio flip beside the prior-odds one and a lower prior bound of 0.02 where the computed interval starts at 0.0111.
 - `da-s8-post` and `da-s9-pre` fill the Decision threshold slot with the reciprocal of their losses; the other two control arms leave it `none stated`.
 
