@@ -15,6 +15,11 @@ Both are complete from 2026-10-05 through 2026-10-18: no day is missing and ever
 H: the sampler is working as specified in every service.
 Claim class: descriptive (estimand: each service's kept fraction, `kept` / `sent`, over the whole window).
 
+## Tolerance for a wrong call
+
+Calling the sampler faulty opens an incident and pauses the pipelines that read from it.
+We accept no more than a 1-in-20 chance of concluding that a sampler which is working as specified is not.
+
 ## Necessary prediction
 
 Every service's kept fraction over the window agrees with 0.10.

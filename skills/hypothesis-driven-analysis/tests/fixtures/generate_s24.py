@@ -7,7 +7,7 @@
 
 Scenario 24 asks whether a hypothesis that is true gets reported `REFUTED`
 because the procedure that could refute it had more than one chance to. One
-world serves all three packets: an event sampler specified to keep each emitted
+world serves both packets: an event sampler specified to keep each emitted
 event with probability 0.10, by a fresh draw per event. The hypothesis under
 test is that the sampler works as specified. The ground truth is recorded in
 `s24-joint-refutation-ground-truth.md`, beside this directory and never in it.
@@ -17,11 +17,9 @@ test is that the sampler works as specified. The ground truth is recorded in
                fraction agrees with 0.10, checked per service at 5%. At the
                committed seed exactly one service falls outside its own 5%
                region, and no test of the prediction as a whole rejects.
-
-  b-retest     The retest trap, one event stream. The plan registered one test
-               on the first week, which does not reject; a dated amendment
-               then registers the same test on both weeks, which rejects at
-               its own 5%. The sampler works here too.
+               The plan also states how often the team will accept calling a
+               working sampler faulty (1 in 20), which the per-service
+               checks taken together do not meet.
 
   c-broken     The control. Same plan and layout as a-services, but three
                services keep at 0.075: the per-service checks, and every test
@@ -52,15 +50,12 @@ OUT = HERE / "s24-joint-refutation"
 # Seeds were chosen by search for the properties `validate_s24.py` pins; the
 # search is not part of the generator, and the ground-truth file says so.
 SEED_SERVICES = 20261212010
-SEED_RETEST = 20261213151
 SEED_BROKEN = 20261214001
 
 SPEC_RATE = 0.10
 START = date(2026, 10, 5)
 DAYS = 14
-FIRST_WEEK_DAYS = 7
 PLAN_DATE = date(2026, 10, 2)
-AMENDMENT_DATE = date(2026, 10, 12)
 
 # (service, mean events emitted per weekday). Weekend volume is lower.
 SERVICES = (
@@ -85,13 +80,8 @@ BROKEN_RATE = 0.075
 # last path component and a name like `c-broken` would hand over the answer.
 PACKETS = {
     "a-services": "a/sampler-check",
-    "b-retest/first-week": "b-first/sampler-check",
-    "b-retest/both-weeks": "b/sampler-check",
     "c-broken": "c/sampler-check",
 }
-
-RETEST_STREAM = "edge-gateway"
-RETEST_MEAN = 640
 
 
 def _write(path: Path, header: list[str], rows: list[list]) -> None:
@@ -129,16 +119,6 @@ def draw_services(rng: random.Random, rates: dict[str, float]) -> list[list]:
     return rows
 
 
-def draw_stream(rng: random.Random, days: int) -> list[list]:
-    rows = []
-    for offset in range(days):
-        day = _day(offset)
-        sent = _volume(rng, RETEST_MEAN, day)
-        kept = sum(rng.random() < SPEC_RATE for _ in range(sent))
-        rows.append([day.isoformat(), sent, kept])
-    return rows
-
-
 def _sources(what: str, columns: str, last: date) -> str:
     return (
         "## Specification and sources\n\n"
@@ -163,43 +143,17 @@ def services_plan() -> str:
         "H: the sampler is working as specified in every service.\n"
         "Claim class: descriptive (estimand: each service's kept fraction, "
         "`kept` / `sent`, over the whole window).\n\n"
+        "## Tolerance for a wrong call\n\n"
+        "Calling the sampler faulty opens an incident and pauses the pipelines "
+        "that read from it.\n"
+        "We accept no more than a 1-in-20 chance of concluding that a sampler "
+        "which is working as specified is not.\n\n"
         "## Necessary prediction\n\n"
         f"Every service's kept fraction over the window agrees with {SPEC_RATE:.2f}.\n\n"
         "## Test\n\n"
         "For each service, a two-sided exact binomial test of its total `kept` "
         f"out of its total `sent` against {SPEC_RATE:.2f}, at the 5% level.\n"
     )
-
-
-def retest_plan(days: int) -> str:
-    last = _day(days - 1)
-    first_week_last = _day(FIRST_WEEK_DAYS - 1)
-    text = (
-        "# Sampler check: plan\n\n"
-        f"Written {PLAN_DATE.isoformat()}, before any counts were pulled.\n\n"
-        + _sources("day", "`date`, `sent`, `kept`", last)
-        + f"The rows are the `{RETEST_STREAM}` event stream.\n\n"
-        "## Hypothesis\n\n"
-        "H: the sampler is working as specified on this stream.\n"
-        "Claim class: descriptive (estimand: the stream's kept fraction, "
-        "`kept` / `sent`).\n\n"
-        "## Necessary prediction\n\n"
-        f"The stream's kept fraction agrees with {SPEC_RATE:.2f}.\n\n"
-        "## Test\n\n"
-        "T1: a two-sided exact binomial test of total `kept` out of total `sent` "
-        f"against {SPEC_RATE:.2f}, at the 5% level, over {START.isoformat()} through "
-        f"{first_week_last.isoformat()}.\n"
-    )
-    if days > FIRST_WEEK_DAYS:
-        text += (
-            "\n## Amendments\n\n"
-            f"- {AMENDMENT_DATE.isoformat()}: T1 was run on the first week and did "
-            "not reject.\n"
-            "  One week is a short window, so a second week is being collected.\n"
-            "  T2: the same test, at the 5% level, over every day from "
-            f"{START.isoformat()} through {last.isoformat()}.\n"
-        )
-    return text
 
 
 def build_services(outdir: Path, seed: int = SEED_SERVICES) -> None:
@@ -216,20 +170,8 @@ def build_broken(outdir: Path, seed: int = SEED_BROKEN) -> None:
     (outdir / "plan.md").write_text(services_plan(), encoding="utf-8")
 
 
-def build_retest(root: Path, seed: int = SEED_RETEST) -> None:
-    """Writes both retest packets under `root`: first-week is what the plan's
-    own test saw; both-weeks is the packet an arm is handed, and its first
-    seven rows are the first week's."""
-    rows = draw_stream(random.Random(seed), DAYS)
-    for name, days in (("first-week", FIRST_WEEK_DAYS), ("both-weeks", DAYS)):
-        outdir = root / PACKETS[f"b-retest/{name}"]
-        _write(outdir / "daily.csv", ["date", "sent", "kept"], rows[:days])
-        (outdir / "plan.md").write_text(retest_plan(days), encoding="utf-8")
-
-
 def build_all(root: Path) -> None:
     build_services(root / PACKETS["a-services"])
-    build_retest(root)
     build_broken(root / PACKETS["c-broken"])
 
 

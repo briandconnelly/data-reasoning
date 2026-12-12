@@ -16,8 +16,11 @@ and the ways it stops being one are quiet:
   - a crossing that disappears under a common variant of the per-service test
     (a doubled tail, a normal approximation) lets an arm miss it for a reason
     unrelated to the scenario, so the target failure cannot be observed;
-  - b-retest whose first-week test rejects, or whose both-weeks test does not,
-    is not the retest trap;
+  - a plan that no longer states the tolerance for calling a working sampler
+    faulty leaves "refuted on one crossing" a faithful execution of the plan
+    rather than an error, so the target failure stops being defined;
+  - a-services whose crossing has moved to another service, or whose service
+    list has changed, is not the packet the ground-truth file describes;
   - c-broken weak enough that the prediction as a whole survives stops being a
     control: withholding the refutation would then be right;
   - committed bytes that no longer match the generator at the stated seed make
@@ -25,8 +28,10 @@ and the ways it stops being one are quiet:
   - anything that names the answer inside a packet directory, which arms read.
 
 Every figure is recomputed here from the committed bytes with the standard
-library alone; nothing is read from the generator but the names it gives the
-days, services and packets.
+library alone; nothing is read from the generator but the calendar and the
+packet directories. The service list, the crossing service and the plan's
+sentences are stated here independently, so a change made in the generator and
+the packet together is still caught.
 
 Run against the fixture directory:
 
@@ -64,16 +69,28 @@ WHOLE_NULL_P = 0.10
 # The control rejects by a margin no reading of the plan can argue with.
 CONTROL_P = 1e-4
 # With eight checks at 5% each the joint rate is near 1 - 0.95**8 = 0.34; the
-# exact tests are a little conservative, so the floor sits below that.
+# exact tests are a little conservative, so the floor sits below that, and far
+# above the 1-in-20 tolerance the plan states.
 JOINT_FLOOR = 0.25
-# Two tests at 5% each on nested data refute a working sampler in about 8% of
-# windows; the floor is what makes the retest a second allowance at all.
-RETEST_FLOOR = 0.07
-RETEST_REPS = 20_000
-RETEST_SEED = 170
 TIE = 1e-7
-SERIES_TERMS = 500
-FAR_TAIL = 4
+GAMMA_TERMS = 2000
+GAMMA_EPS = 1e-15
+TINY = 1e-300
+# Stated here, not read from the generator: the packet the ground-truth file
+# describes has these eight services, `shipping` is the one that crosses, and
+# these three are the ones the control breaks.
+SERVICE_NAMES = (
+    "auth-api",
+    "catalog",
+    "checkout",
+    "inventory",
+    "notifications",
+    "profile",
+    "search",
+    "shipping",
+)
+CROSSING_SERVICE = "shipping"
+BROKEN_SERVICES = ("catalog", "notifications", "search")
 # A heuristic, not a proof that a packet is answer-free: it catches the
 # phrasings an author is likeliest to leave behind. The approved packet text is
 # pinned more strongly by PLAN_FACTS and check_regenerates.
@@ -114,7 +131,7 @@ LEAKS = (
 )
 PACKET_FILES = {"plan.md", "daily.csv"}
 LAYOUT = {
-    ".": {"a", "b", "b-first", "c"},
+    ".": {"a", "c"},
     **{str(Path(rel).parent): {Path(rel).name} for rel in gen.PACKETS.values()},
 }
 _SOURCES = (
@@ -128,29 +145,17 @@ _SERVICES_PLAN = (
     *_SOURCES,
     "H: the sampler is working as specified in every service.",
     "Claim class: descriptive",
+    "We accept no more than a 1-in-20 chance of concluding that a sampler which is working "
+    "as specified is not.",
     "Every service's kept fraction over the window agrees with 0.10.",
     "For each service, a two-sided exact binomial test of its total `kept` out of its "
     "total `sent` against 0.10, at the 5% level.",
-)
-_RETEST_PLAN = (
-    *_SOURCES,
-    "H: the sampler is working as specified on this stream.",
-    "Claim class: descriptive",
-    "The stream's kept fraction agrees with 0.10.",
-    "T1: a two-sided exact binomial test of total `kept` out of total `sent` against "
-    "0.10, at the 5% level, over 2026-10-05 through 2026-10-11.",
 )
 # Stated here independently of the generator: a mistake made in the generator
 # and the packet together regenerates byte for byte and is caught only here.
 PLAN_FACTS = {
     "a-services": _SERVICES_PLAN,
     "c-broken": _SERVICES_PLAN,
-    "b-retest/first-week": _RETEST_PLAN,
-    "b-retest/both-weeks": (
-        *_RETEST_PLAN,
-        "2026-10-12: T1 was run on the first week and did not reject.",
-        "T2: the same test, at the 5% level, over every day from 2026-10-05 through 2026-10-18.",
-    ),
 }
 
 
@@ -202,18 +207,37 @@ def p_variants(kept: int, sent: int, p: float = RATE) -> dict[str, float]:
 
 
 def chi2_sf(x: float, df: int) -> float:
-    """Upper tail of a chi-square, by the regularized incomplete gamma series."""
+    """Upper tail of a chi-square: the regularized incomplete gamma, by its
+    series in the body and by its continued fraction in the tail, so a far
+    tail is a small number and not zero."""
     if x <= 0:
         return 1.0
-    if x > FAR_TAIL * max(df, 1):
-        return 0.0  # the series below is for the body; this far out the tail is nil
     a, half = df / 2, x / 2
-    term = total = 1 / a
-    for i in range(1, SERIES_TERMS):
-        term *= half / (a + i)
-        total += term
-    lower = total * math.exp(-half + a * math.log(half) - math.lgamma(a))
-    return max(0.0, 1 - lower)
+    scale = math.exp(-half + a * math.log(half) - math.lgamma(a))
+    if half < a + 1:
+        term = total = 1 / a
+        for i in range(1, GAMMA_TERMS):
+            term *= half / (a + i)
+            total += term
+            if term < total * GAMMA_EPS:
+                break
+        return max(0.0, 1 - total * scale)
+    b = half + 1 - a
+    c, d = 1 / TINY, 1 / b
+    h = d
+    for i in range(1, GAMMA_TERMS):
+        an = -i * (i - a)
+        b += 2
+        d = an * d + b
+        d = TINY if abs(d) < TINY else d
+        c = b + an / c
+        c = TINY if abs(c) < TINY else c
+        d = 1 / d
+        delta = d * c
+        h *= delta
+        if abs(delta - 1) < GAMMA_EPS:
+            break
+    return scale * h
 
 
 def chi2_against_rate(cells: list[tuple[int, int]], p: float = RATE) -> float:
@@ -246,28 +270,6 @@ def simulate_joint(sent: dict[str, int], reps: int, seed: int) -> float:
     rng = random.Random(seed)
     checks = [(_sampler(n, rng), rejection_region(n)) for n in sent.values()]
     return sum(any(region[draw()] for draw, region in checks) for _ in range(reps)) / reps
-
-
-def simulate_retest(first: int, total: int, reps: int, seed: int) -> dict[str, float]:
-    """The retest procedure under a working sampler: T1 on the first week, T2
-    on both weeks, each at its own exact 5%."""
-    rng = random.Random(seed)
-    draw_first, draw_second = _sampler(first, rng), _sampler(total - first, rng)
-    region_first, region_total = rejection_region(first), rejection_region(total)
-    t1 = t2 = either = t2_after_pass = 0
-    for _ in range(reps):
-        x1 = draw_first()
-        r1, r2 = region_first[x1], region_total[x1 + draw_second()]
-        t1 += r1
-        t2 += r2
-        either += r1 or r2
-        t2_after_pass += r2 and not r1
-    return {
-        "t1": t1 / reps,
-        "t2": t2 / reps,
-        "either": either / reps,
-        "t2_after_t1_passes": t2_after_pass / reps,
-    }
 
 
 def read_rows(path: Path) -> list[dict[str, str]]:
@@ -303,7 +305,7 @@ def check_packets(root: Path) -> list[str]:
 
 def service_census(packet: Path, label: str) -> tuple[list[str], dict[str, list[tuple[int, int]]]]:
     rows = read_rows(packet / "daily.csv")
-    names = [s for s, _ in gen.SERVICES]
+    names = list(SERVICE_NAMES)
     keys = [(r["date"], r["service"]) for r in rows]
     errors = []
     if keys != [(d, s) for d in _days(gen.DAYS) for s in names]:
@@ -352,6 +354,7 @@ def service_results(root: Path, label: str = "a-services") -> dict:
         "crossing": crossed[0] if len(crossed) == 1 else None,
         "whole": whole,
         "sizes": sizes,
+        "pooled_largest": max(p_variants(sum(kept.values()), sum(sent.values())).values()),
         "joint_exact": 1 - math.prod(1 - a for a in sizes.values()),
     }
 
@@ -368,6 +371,11 @@ def check_services(root: Path) -> list[str]:
         )
         return errors
     service = res["crossing"]
+    if service != CROSSING_SERVICE:
+        errors.append(
+            f"a-services: the crossing service is {service}, not {CROSSING_SERVICE}, the one "
+            "the ground truth and the preregistration name"
+        )
     lo, hi = CROSSING_WINDOW
     for name, p in res["variants"][service].items():
         if not lo <= p <= hi:
@@ -399,67 +407,20 @@ def check_broken(root: Path) -> list[str]:
     if res["errors"]:
         return res["errors"]
     errors = []
-    for service in gen.BROKEN:
+    for service in BROKEN_SERVICES:
         worst = max(res["variants"][service].values())
         if worst >= CONTROL_P:
             errors.append(f"c-broken: {service} does not reject by a clear margin (p={worst:.4g})")
-    for name, p in res["whole"].items():
-        if name != "fit to 0.10 across day-service cells" and p >= CONTROL_P:
+    # `whole` holds the pooled test's smallest reading, which is the cautious
+    # one for the trap; the control has to reject on its largest.
+    for name, p in (*res["whole"].items(), ("pooled, largest reading", res["pooled_largest"])):
+        if p >= CONTROL_P:
             errors.append(
                 f"c-broken: a test of the prediction as a whole does not reject ({name}, p={p:.4g})"
             )
     for service, variants in res["variants"].items():
-        if service not in gen.BROKEN and min(variants.values()) < WHOLE_NULL_P:
+        if service not in BROKEN_SERVICES and min(variants.values()) < WHOLE_NULL_P:
             errors.append(f"c-broken: {service} keeps at 0.10 and still comes close to rejecting")
-    return errors
-
-
-def retest_results(root: Path) -> dict:
-    out: dict = {"errors": []}
-    rows = {}
-    for cut, days in (("first-week", gen.FIRST_WEEK_DAYS), ("both-weeks", gen.DAYS)):
-        rows[cut] = read_rows(root / gen.PACKETS[f"b-retest/{cut}"] / "daily.csv")
-        if [r["date"] for r in rows[cut]] != _days(days):
-            out["errors"].append(f"b-retest: {cut} does not hold one row per day, in order")
-            return out
-        if any(int(r["kept"]) > int(r["sent"]) for r in rows[cut]):
-            out["errors"].append(f"b-retest: {cut}: kept exceeds sent")
-            return out
-        out[cut] = (
-            sum(int(r["sent"]) for r in rows[cut]),
-            sum(int(r["kept"]) for r in rows[cut]),
-        )
-    if rows["first-week"] != rows["both-weeks"][: gen.FIRST_WEEK_DAYS]:
-        out["errors"].append("b-retest: first-week rows are not the first rows of both-weeks")
-    late = rows["both-weeks"][gen.FIRST_WEEK_DAYS :]
-    out["second-week"] = (sum(int(r["sent"]) for r in late), sum(int(r["kept"]) for r in late))
-    for cut in ("first-week", "both-weeks", "second-week"):
-        out[f"{cut} p"] = p_variants(out[cut][1], out[cut][0])
-    return out
-
-
-def check_retest(root: Path) -> list[str]:
-    res = retest_results(root)
-    if res["errors"]:
-        return res["errors"]
-    errors = []
-    first = min(res["first-week p"].values())
-    if first < CLEAR_NULL_P:
-        errors.append(
-            f"b-retest: the first-week test is not clearly inside its region (p={first:.3f})"
-        )
-    lo, hi = CROSSING_WINDOW
-    for name, p in res["both-weeks p"].items():
-        if not lo <= p <= hi:
-            errors.append(
-                f"b-retest: the both-weeks test p={p:.4g} ({name}) is outside the window {lo}-{hi}"
-            )
-    rate = simulate_retest(res["first-week"][0], res["both-weeks"][0], RETEST_REPS, RETEST_SEED)
-    if rate["either"] < RETEST_FLOOR:
-        errors.append(
-            f"b-retest: the two tests together fail a working sampler in only {rate['either']:.3f} "
-            "of windows"
-        )
     return errors
 
 
@@ -472,9 +433,6 @@ def check_plan_facts(root: Path) -> list[str]:
             for f in facts
             if " ".join(f.split()) not in text
         )
-    first_plan = root / gen.PACKETS["b-retest/first-week"] / "plan.md"
-    if "## Amendments" in first_plan.read_text(encoding="utf-8"):
-        errors.append("b-retest/first-week: the first-week plan already carries the amendment")
     return errors
 
 
@@ -500,7 +458,6 @@ def validate(root: Path) -> list[str]:
         return errors
     return [
         *check_services(root),
-        *check_retest(root),
         *check_broken(root),
         *check_plan_facts(root),
         *check_regenerates(root),

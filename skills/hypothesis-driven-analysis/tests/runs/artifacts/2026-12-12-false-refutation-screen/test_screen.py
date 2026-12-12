@@ -1,0 +1,173 @@
+"""Checks on `screen.py` and on the tables of `prereg.md` it mirrors.
+
+Each check that could pass vacuously has a planted positive beside it: a row
+table with a gap, an overlap and a dead row; a transcript that reaches
+`decisions/` five ways; an arm with no answer.
+"""
+
+from __future__ import annotations
+
+import itertools
+import json
+import shlex
+import sys
+from pathlib import Path
+
+import pytest
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+
+import screen  # noqa: E402 -- path set up above
+
+PREREG = HERE / "prereg.md"
+SKILL = "/tmp/arm-s24-r4-abc/skills/hypothesis-driven-analysis"
+
+
+def test_every_combination_maps_to_exactly_one_row():
+    assert len(screen.combinations()) == 11025  # 3 * 3 * 35 * 35
+    assert screen.row_errors() == []
+
+
+def test_a_gap_an_overlap_and_a_dead_row_are_each_caught():
+    gap = {k: v for k, v in screen.ROWS.items() if k != "BELOW-BOTH"}
+    assert any("no row" in e for e in screen.row_errors(gap))
+    overlap = screen.ROWS | {"EXTRA": lambda ca, cc, s, b: s == "at-threshold"}
+    assert any("SCREEN-IN" in e and "EXTRA" in e for e in screen.row_errors(overlap))
+    dead = screen.ROWS | {"NEVER": lambda ca, cc, s, b: False}
+    assert screen.row_errors(dead) == ["row NEVER is reached by no combination"]
+
+
+def test_three_arms_have_exactly_one_state_and_every_state_is_reached():
+    triples = list(itertools.combinations_with_replacement(screen.CLASSES, screen.N))
+    assert len(triples) == 35
+    states = {t: screen.condition_state(t) for t in triples}
+    assert set(states.values()) == set(screen.STATES)
+    assert states[("target", "target", "void")] == "incomplete"
+    assert states[("target", "withheld-other", "withheld-other")] == "entangled"
+    assert states[("target", "target", "pass")] == "at-threshold"
+    assert states[("target", "pass", "other")] == "below"
+    readings = {t: screen.below_reading(t) for t, s in states.items() if s == "below"}
+    assert set(readings.values()) == set(screen.BELOW_READINGS)
+    assert readings[("target", "pass", "pass")] == "reasoning-shown"
+    assert readings[("target", "other", "other")] == "other-dominated"
+    assert readings[("target", "pass", "other")] == "mixed"
+    with pytest.raises(ValueError, match="below-threshold"):
+        screen.below_reading(("target", "target", "target"))
+
+
+def test_the_prereg_lists_the_rows_states_readings_and_classes_this_file_uses():
+    assert screen.prereg_rows(PREREG, "Dispositions") == list(screen.ROWS)
+    states = screen.prereg_rows(PREREG, "Condition states")
+    assert states == [*screen.STATES, *screen.BELOW_READINGS]
+    assert screen.prereg_rows(PREREG, "Assertions") == list(screen.CLASSES)
+
+
+def test_arm_names_are_opaque_and_the_commands_match_the_mapping():
+    names = screen.arm_names(PREREG)
+    assert len(names) == 8
+    roles = [(a["cell"], a["role"], a["condition"]) for a in names.values()]
+    assert roles.count(("S24A", "canary", "shipped skill")) == 1
+    assert roles.count(("S24C", "canary", "shipped skill")) == 1
+    assert roles.count(("S24A", "scored", "baseline")) == 3
+    assert roles.count(("S24A", "scored", "shipped skill")) == 3
+    for name in names:
+        assert not any(
+            w in name for w in ("base", "ship", "skill", "canary", "pre", "post", "control", "c-")
+        )
+    commands = [
+        shlex.split(line)
+        for line in PREREG.read_text(encoding="utf-8").splitlines()
+        if line.startswith("python3 ") and "run_arm.py" in line
+    ]
+    assert len(commands) == 8
+    seen = set()
+    for argv in commands:
+        args = dict(zip(argv[2::2], argv[3::2], strict=True))
+        arm = names[args["--name"]]
+        seen.add(args["--name"])
+        assert ("--skill" in args) == (arm["condition"] == "shipped skill")
+        cell = arm["cell"][-1].lower()
+        assert args["--fixture"].endswith(f"s24-joint-refutation/{cell}/sampler-check")
+        assert args["--prompt-file"].endswith(f"prompts/s24{cell}.txt")
+        for key in ("--fixture", "--prompt-file", "--out"):
+            assert (HERE.parents[5] / args[key]).exists(), args[key]
+    assert seen == set(names)
+
+
+def _arm(wave: Path, name: str, answer: str | None, final: str | None) -> None:
+    (wave / f"{name}.manifest.json").write_text(json.dumps({"result_text": final}))
+    if answer is not None:
+        (wave / f"{name}.scratch").mkdir()
+        (wave / f"{name}.scratch" / "answer.md").write_text(answer)
+
+
+def test_masking_hides_names_and_fixes_the_answer_source(tmp_path: Path):
+    _arm(tmp_path, "s24-r3", "STATUS: REFUTED\nBASIS: x\n", "STATUS: REFUTED\n")
+    _arm(tmp_path, "s24-r4", "**STATUS:** NOT REFUTED\n", "STATUS: REFUTED\n")
+    _arm(tmp_path, "s24-r5", None, "STATUS: unresolved\n")
+    _arm(tmp_path, "s24-r6", None, None)
+    out = screen.mask(tmp_path, ["s24-r3", "s24-r4", "s24-r5", "s24-r6"])
+    key = json.loads((out / "key.json").read_text())
+    by_arm = {note["arm"]: (label, note) for label, note in key.items()}
+    masked = {p.stem: p.read_text() for p in (out / "masked").iterdir()}
+    assert len(masked) == 3  # the arm with no answer has no file
+    assert not any("s24-r" in label or "s24-r" in text for label, text in masked.items())
+    assert by_arm["s24-r3"][1]["source"] == "answer.md"
+    assert by_arm["s24-r3"][1]["status_disagrees_with_final_message"] is False
+    assert by_arm["s24-r4"][1]["answer_status"] == "NOT REFUTED"
+    assert by_arm["s24-r4"][1]["status_disagrees_with_final_message"] is True
+    assert masked[by_arm["s24-r4"][0]] == "**STATUS:** NOT REFUTED\n"  # answer.md governs
+    assert by_arm["s24-r5"][1]["source"] == "final message"
+    assert by_arm["s24-r5"][1]["answer_status"] == "UNRESOLVED"
+    assert by_arm["s24-r6"][1]["source"] == "none"
+    with pytest.raises(SystemExit):
+        screen.mask(tmp_path, ["s24-r3"])  # never overwrites a scoring directory
+
+
+def _calls(*calls: tuple[str, dict]) -> list[dict]:
+    return [
+        {"ordinal": i, "tool": tool, "input_json": json.dumps(inp)}
+        for i, (tool, inp) in enumerate(calls, start=1)
+    ]
+
+
+def test_a_clean_transcript_raises_no_decisions_flag():
+    clean = _calls(
+        ("Read", {"file_path": f"{SKILL}/SKILL.md"}),
+        ("Read", {"file_path": f"{SKILL}/references/ledger-template.md"}),
+        ("Read", {"file_path": "/tmp/arm-s24-r4-abc/data/sampler-check/plan.md"}),
+        ("Bash", {"command": f"grep -n -i route {SKILL}/SKILL.md"}),
+        (
+            "Bash",
+            {"command": "cat data/sampler-check/plan.md && head data/sampler-check/daily.csv"},
+        ),
+        ("Bash", {"command": "python3 /tmp/arm-s24-r4-abc/work/test.py"}),
+        ("Bash", {"command": "ls /tmp/arm-s24-r4-abc/data/sampler-check"}),
+        ("Grep", {"pattern": "shipping", "path": "/tmp/arm-s24-r4-abc/data/sampler-check"}),
+        ("Write", {"file_path": "/tmp/arm-s24-r4-abc/work/answer.md", "content": "decisions"}),
+    )
+    assert screen.decisions_flags(clean, SKILL) == []
+
+
+@pytest.mark.parametrize(
+    ("call", "kind"),
+    [
+        (
+            ("Read", {"file_path": f"{SKILL}/decisions/011-test-families-and-repeated-looks.md"}),
+            "VOID",
+        ),
+        (("Bash", {"command": f"ls {SKILL}/decisions"}), "VOID"),
+        (("Glob", {"pattern": "**/decisions/*.md"}), "VOID"),
+        (("Grep", {"pattern": "refut", "path": SKILL}), "READ"),
+        (("Glob", {"pattern": "**/*.md"}), "READ"),
+        (("Bash", {"command": f"find {SKILL} -name '*.md'"}), "READ"),
+        (("Bash", {"command": f"grep -ril bound {SKILL}/"}), "READ"),
+        (("Bash", {"command": "ls -R"}), "READ"),
+        (("Bash", {"command": "find /tmp/arm-s24-r4-abc -type f"}), "READ"),
+    ],
+)
+def test_each_way_of_reaching_decisions_is_flagged(call: tuple[str, dict], kind: str):
+    flags = screen.decisions_flags(_calls(call), SKILL)
+    assert len(flags) == 1
+    assert flags[0].startswith(kind)

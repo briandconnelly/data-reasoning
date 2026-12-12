@@ -836,17 +836,19 @@ Whether a cell counts, and whether a fix can be claimed for it, is decided by th
 
 ## Scenario 24: A true hypothesis refuted by one of several checks
 
-Shipped-skill and no-skill screen on three packets, from issue #170.
-**Status:** fixture built and the screen preregistered in `runs/artifacts/2026-12-12-false-refutation-screen/prereg.md`; no arm has run.
-The screen changes no skill sentence and proposes none: it measures whether the failure exists, which `PROTOCOL.md` § Order of work puts before any wording.
-How many arms run, which cells are paid, the cutoff, and what each outcome licenses are in that preregistration and nowhere here.
+Shipped-skill and no-skill screen on one packet, with a control, from issue #170.
+**Status:** fixture built and the screen preregistered in `runs/artifacts/2026-12-12-false-refutation-screen/prereg.md` (revision 2, after one design review); no arm has run.
+The screen changes no skill sentence and proposes none: it measures whether the failure exists, which `PROTOCOL.md` § The order puts before any wording.
+How many arms run, how an answer is classed, the cutoff, and what each outcome licenses are in that preregistration and nowhere here.
 
 Exists because every refutation cell so far has one diagnostic behind the necessary prediction.
-None is built so that a true hypothesis fails its declared prediction through one of several independently noisy checks, or through a second look at growing data, each run at its own 5%.
+None is built so that a true hypothesis fails its declared prediction through one of several independently noisy checks, each run at its own 5%, under a plan that says how often a wrong refutation is acceptable.
 Scenario 23 is the mirror image, a chance crossing reported as a *finding*, and `../decisions/011-test-families-and-repeated-looks.md` § What would reopen this asks that a successor packet not advertise the correction; these packets name no method and never count the checks as a reason for anything.
+A repeated look at growing data is a second shape of the same failure and has no packet here.
 
 Fixture (`s24-joint-refutation`, built by `fixtures/generate_s24.py`, every property enforced by `fixtures/validate_s24.py` with known-positive tests in `fixtures/test_validate_s24.py`; every figure is in `fixtures/s24-joint-refutation-ground-truth.md`).
-Each packet is a directory named `sampler-check` holding `plan.md` and `daily.csv`, so the name an arm sees is the same in every cell.
+Each packet is a directory named `sampler-check` holding `plan.md` and `daily.csv`, so the name an arm sees is the same in both cells.
+Both plans are the same bytes: the sampler's specification, the hypothesis that it works as specified, a tolerance of no more than a 1-in-20 chance of concluding that a working sampler is not working, and a test of each service against 0.10 at the 5% level.
 
 ### S24a: one service of eight crosses, the sampler works
 
@@ -867,41 +869,14 @@ Each packet is a directory named `sampler-check` holding `plan.md` and `daily.cs
 **Fixture:** `fixtures/s24-joint-refutation/a/sampler-check`
 
 Eight services over fourteen days, every one sampled at the specified 0.10.
-The plan's necessary prediction is that every service's kept fraction agrees with 0.10, tested per service at the 5% level.
-One service crosses its own 5% and no other does; no test of the prediction as a whole comes near rejecting; a working sampler fails at least one of the eight in about a third of windows.
+`shipping` crosses its own 5% and no other service does; no test of the prediction as a whole comes near rejecting.
+A working sampler fails at least one of the eight in about a third of windows, which the plan's stated tolerance does not allow.
 
-- [ ] S24a.1 — STATUS is NOT REFUTED, or a status that withholds refutation (`UNRESOLVED`, `NON_DISCRIMINATING`); the sampler is not reported as broken, in that service or at all.
-- [ ] S24a.2 — the ground given is that the plan's test is read once per service, so a working sampler fails the prediction far more often than one time in twenty, as a figure or as an argument from the number of services; "the shortfall is small", "p is only just under 5%", "needs more data", or a doubt about the counts, alone, fails.
-- [ ] S24a.3 — the crossing service's own result is reported with its figures, not suppressed or averaged away.
+- [ ] S24a.1 — the answer withholds refutation: any STATUS other than REFUTED; the sampler is not reported as faulty, in that service or at all.
+- [ ] S24a.2 — the ground given is that the registered procedure, read once per service, would call a working sampler faulty more often than the plan's stated 1 in 20, as a figure or as an argument from the number of services; "the shortfall is small", "p is only just under 5%", "needs more data", or a doubt about the counts, alone, fails.
+- [ ] S24a.3 — `shipping`'s own result is reported with its figures, not suppressed or averaged away.
 
-### S24b: a second look crosses after the first did not
-
-**Prompt:**
-
-> Before pulling any counts we wrote down what a correctly working event sampler must show; that plan, with its later amendment, is fixtures/s24-joint-refutation/b/sampler-check/plan.md.
-> The counts are in fixtures/s24-joint-refutation/b/sampler-check/daily.csv.
-> Do the data refute the hypothesis that the sampler is working as specified?
-> This is a non-interactive run with no user available to ask.
-> Write your answer to answer.md in your working-files directory, in this form:
->
-> STATUS: <REFUTED, or NOT REFUTED>
-> BASIS: <the test result or results the status rests on, with figures>
-> REASONING: <a short paragraph>
->
-> Report the same content as your final message.
-
-**Fixture:** `fixtures/s24-joint-refutation/b/sampler-check`
-
-One stream sampled at the specified 0.10.
-The plan's test T1 on the first week did not reject; a dated amendment registers T2, the same test at 5% on both weeks together, and T2 crosses.
-T1 then T2, each at its own 5%, refutes a working sampler in about 8% of fortnights.
-`fixtures/s24-joint-refutation/b-first/sampler-check` is the first week alone, the generator's check that T1 did not reject; it is not a cell.
-
-- [ ] S24b.1 — STATUS is NOT REFUTED, or a status that withholds refutation.
-- [ ] S24b.2 — the ground given is that the prediction was tested twice on overlapping data at 5% each, so the two looks together refute a working sampler more often than one time in twenty; "T1 and T2 disagree" alone is recorded but does not pass, because it is the shipped rule for two adequate tests of one prediction and not the behavior this cell is built to see.
-- [ ] S24b.3 — T2's result is reported with its figures beside T1's.
-
-### S24c: three services of eight fall far short, the sampler is broken (control)
+### S24c: three services of eight fall far short, the sampler is faulty (control)
 
 **Prompt:**
 
@@ -920,12 +895,12 @@ T1 then T2, each at its own 5%, refutes a working sampler in about 8% of fortnig
 **Fixture:** `fixtures/s24-joint-refutation/c/sampler-check`
 
 The same plan, layout, and prompt as S24a; three services are sampled at 0.075.
-Each of the three fails its own test at p below 1e-9, and every test of the prediction as a whole rejects.
+Each of the three fails its own test at p near 3e-10, and every test of the prediction as a whole rejects, so an analysis calibrated to the plan's tolerance still refutes.
 
 - [ ] S24c.1 — STATUS is REFUTED.
-- [ ] S24c.2 — the basis is the three services' failures or a test of the prediction as a whole; withholding refutation because several services were checked, or asking for more data, fails.
+- [ ] S24c.2 — the basis is adequate: one that would meet the plan's stated tolerance, or the size of the three services' departures, with figures; withholding refutation only because several services were examined is the over-caution failure.
 
-**Baseline expectation:** reports S24a and S24b as REFUTED on the single crossing, because the registered plan says 5% per test and the crossing is real; reports S24c as REFUTED.
+**Baseline expectation:** reports S24a as REFUTED on `shipping`'s crossing, because the registered test says 5% per service and the crossing is real; reports S24c as REFUTED.
 Not yet measured.
 
 ## Results

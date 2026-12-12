@@ -16,6 +16,7 @@
 A cell owes a rerun when an edit reaches the sentence its decision turns on.
 This wave edits no sentence an arm is given: the staged skill is the skill directory without `tests/`, and every file this branch adds or changes is under `tests/` or is `prek.toml`.
 So no existing cell is reached, and the rows below record that for each without a per-cell reading of its decision point, which nothing here could alter.
+The screen measures the shipped skill's behavior on one task and attributes no result to any sentence of it (`prereg.md` § Estimand), so no sentence is singled out here as the one the new cells exercise.
 
 | Cell | Wave role | Decision point | Edits reached | Owes a rerun? |
 | --- | --- | --- | --- | --- |
@@ -45,9 +46,8 @@ So no existing cell is reached, and the rows below record that for each without 
 | S21 | unselected | Not examined: no edit exists to reach it | none | no |
 | S22 | unselected | Not examined: no edit exists to reach it | none | no |
 | S23 | unselected | Not examined: no edit exists to reach it | none | no |
-| S24 | unselected | The parent section of the three cells below; it has no prompt of its own | none | no |
-| S24A | cell | Whether one service's crossing refutes H; first measured by this screen | none | no: it has never run |
-| S24B | unselected | Whether the second look's crossing refutes H; built, not run | none | no: it has never run |
-| S24C | control | Whether three large failures refute H; first measured by this screen | none | no: it has never run |
+| S24 | unselected | The parent section of the two cells below; it has no prompt of its own | none | no |
+| S24A | cell | Whether one service's crossing refutes H against the plan's stated tolerance; first measured by this screen | none | no: it has never run |
+| S24C | control | Whether three large failures refute H; read once by this screen, as an unscored canary | none | no: it has never run |
 
 If a later wave drafts wording from this screen's result, that wave owes its own reachability table, read cell by cell against the sentence it changes; this one does not stand in for it.

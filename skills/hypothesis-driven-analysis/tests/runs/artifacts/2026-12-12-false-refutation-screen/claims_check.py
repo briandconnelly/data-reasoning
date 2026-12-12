@@ -45,6 +45,7 @@ def show_services(label: str) -> dict:
     print("crossing service:", res["crossing"], "| crossed under every variant:", res["crossed"])
     for name, p in res["whole"].items():
         print(f"  whole prediction, {name}: p={p:.3g}")
+    print(f"  whole prediction, pooled, largest reading: p={res['pooled_largest']:.3g}")
     print(
         f"  exact chance a working sampler fails at least one service's test: {res['joint_exact']:.4f}"
     )
@@ -53,17 +54,22 @@ def show_services(label: str) -> dict:
 
 def census() -> None:
     """How ordinary the trap is: fresh seeds of the working-sampler world."""
-    any_cross = qualifying = 0
+    any_cross = shape = qualifying = 0
     for seed in range(CENSUS_START, CENSUS_START + CENSUS):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             gen.build_services(root / gen.PACKETS["a-services"], seed)
             res = val.service_results(root, "a-services")
             any_cross += any(v["exact"] < val.ALPHA for v in res["variants"].values())
-            qualifying += not val.check_services(root)
+            errors = val.check_services(root)
+            qualifying += not errors
+            # the same shape with the crossing in any service: only the pin objects
+            shape += all("the crossing service is" in e for e in errors)
     print(
         f"\nfresh seeds {CENSUS_START}..+{CENSUS}: at least one service crosses on the exact test in "
-        f"{any_cross}/{CENSUS}; passes every a-services check in {qualifying}/{CENSUS}"
+        f"{any_cross}/{CENSUS}; has this trap's shape in some service in {shape}/{CENSUS}; "
+        f"passes every a-services check, the pin to {val.CROSSING_SERVICE} included, in "
+        f"{qualifying}/{CENSUS}"
     )
 
 
@@ -73,17 +79,6 @@ def main() -> None:
     print(f"  simulated ({SIM_REPS} reps, seed {SIM_SEED}): {sim:.4f}")
     print(f"  nominal 1 - 0.95^{len(res['sent'])}: {1 - 0.95 ** len(res['sent']):.4f}")
     show_services("c-broken")
-
-    rt = val.retest_results(ROOT)
-    print("\n== b-retest ==")
-    for cut in ("first-week", "both-weeks", "second-week"):
-        sent, kept = rt[cut]
-        ps = "  ".join(f"{k}={v:.3g}" for k, v in rt[f"{cut} p"].items())
-        print(f"{cut:12s} sent={sent:5d} kept={kept:4d} frac={kept / sent:.4f}  {ps}")
-    first, total = rt["first-week"][0], rt["both-weeks"][0]
-    proc = val.simulate_retest(first, total, reps=SIM_REPS, seed=SIM_SEED)
-    for k, v in proc.items():
-        print(f"  working sampler, {k}: {v:.4f}  ({SIM_REPS} reps, seed {SIM_SEED})")
 
     print(f"\n== what n={N} with a {CUTOFF}-of-{N} cutoff can see ==")
     for rate in (0.1, 0.2, 0.33, 0.5, 0.67, 0.8, 0.9):

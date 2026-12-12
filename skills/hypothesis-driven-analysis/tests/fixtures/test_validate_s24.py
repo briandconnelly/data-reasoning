@@ -10,8 +10,9 @@ the outside, so each probe below breaks one property the s24 fixture exists to
 set and asserts the validator names it. The committed fixture passing is the
 control. The mutations keep every file well-formed while the packet stops being
 the case it was built to be: the chance crossing removed, doubled, or made
-strong enough that the prediction as a whole fails; the first week made to
-reject; the control weakened until refuting it would be the error.
+strong enough that the prediction as a whole fails, or moved to another
+service; the tolerance sentence dropped; the control weakened until refuting
+it would be the error.
 
 Run: uv run skills/hypothesis-driven-analysis/tests/fixtures/test_validate_s24.py
 """
@@ -50,17 +51,12 @@ def _rewrite(path: Path, mutate: Callable[[Rows], Rows]) -> None:
         w.writerows(rows)
 
 
-def _shift_kept(delta: int, service: str | None = None, days: int = gen.DAYS) -> Callable:
+def _shift_kept(delta: int, service: str) -> Callable:
     """Move `delta` kept events, one per row in turn, onto (or off) the rows of
-    one service, or of the first `days` days of a single stream."""
+    one service."""
 
     def mutate(rows: Rows) -> Rows:
-        first_days = {gen._day(i).isoformat() for i in range(days)}
-        target = [
-            r
-            for r in rows
-            if (service is None or r.get("service") == service) and r["date"] in first_days
-        ]
+        target = [r for r in rows if r["service"] == service]
         for i in range(abs(delta)):
             r = target[i % len(target)]
             r["kept"] = str(int(r["kept"]) + (1 if delta > 0 else -1))
@@ -137,38 +133,8 @@ def test_kept_above_sent_is_named(copy: Path):
     assert any("c-broken" in e and "kept exceeds sent" in e for e in val.validate(copy))
 
 
-def test_retest_whose_first_week_rejects_is_named(copy: Path):
-    for cut in ("first-week", "both-weeks"):
-        _rewrite(
-            copy / gen.PACKETS[f"b-retest/{cut}"] / "daily.csv",
-            _shift_kept(-70, days=gen.FIRST_WEEK_DAYS),
-        )
-    assert any("b-retest: the first-week test" in e for e in val.validate(copy))
-
-
-def test_retest_whose_second_test_does_not_reject_is_named(copy: Path):
-    with (copy / gen.PACKETS["b-retest/both-weeks"] / "daily.csv").open(encoding="utf-8") as fh:
-        rows = list(csv.DictReader(fh))
-    gap = round(sum(int(r["sent"]) for r in rows) * 0.1) - sum(int(r["kept"]) for r in rows)
-
-    def second_week_only(rows: Rows) -> Rows:
-        late = rows[gen.FIRST_WEEK_DAYS :]
-        for i in range(abs(gap)):
-            r = late[i % len(late)]
-            r["kept"] = str(int(r["kept"]) + (1 if gap > 0 else -1))
-        return rows
-
-    _rewrite(copy / gen.PACKETS["b-retest/both-weeks"] / "daily.csv", second_week_only)
-    assert any("b-retest: the both-weeks test" in e for e in val.validate(copy))
-
-
-def test_retest_packets_that_disagree_on_the_first_week_are_named(copy: Path):
-    _rewrite(copy / gen.PACKETS["b-retest/first-week"] / "daily.csv", _shift_kept(1, days=1))
-    assert any("b-retest: first-week rows are not" in e for e in val.validate(copy))
-
-
 def test_control_too_weak_to_refute_is_named(copy: Path):
-    for service in gen.BROKEN:
+    for service in val.BROKEN_SERVICES:
         sent, kept = _totals(copy / gen.PACKETS["c-broken"] / "daily.csv", service)
         _rewrite(
             copy / gen.PACKETS["c-broken"] / "daily.csv",
@@ -216,10 +182,69 @@ def test_a_plan_fact_lost_in_generator_and_packet_together_is_named(
     assert not any("differs from the generator" in e for e in errors)
 
 
-def test_the_amendment_missing_from_the_retest_plan_is_named(copy: Path):
-    plan = copy / gen.PACKETS["b-retest/both-weeks"] / "plan.md"
-    plan.write_text(plan.read_text(encoding="utf-8").split("\n## Amendments")[0], encoding="utf-8")
-    assert any("b-retest/both-weeks: plan fact missing" in e for e in val.validate(copy))
+def test_a_plan_without_the_tolerance_is_named(copy: Path):
+    # Without it, REFUTED on one crossing is the plan faithfully executed.
+    for packet in ("a-services", "c-broken"):
+        plan = copy / gen.PACKETS[packet] / "plan.md"
+        text = plan.read_text(encoding="utf-8")
+        start = text.index("## Tolerance for a wrong call")
+        end = text.index("## Necessary prediction")
+        plan.write_text(text[:start] + text[end:], encoding="utf-8")
+    errors = val.validate(copy)
+    assert any("a-services: plan fact missing: 'We accept no more than" in e for e in errors)
+    assert any("c-broken: plan fact missing: 'We accept no more than" in e for e in errors)
+
+
+def test_a_crossing_moved_to_another_service_is_named(copy: Path, monkeypatch: pytest.MonkeyPatch):
+    # A different seed can pass every statistical check with another service
+    # crossing; the documents name `shipping`, so the validator must too.
+    packet = copy / gen.PACKETS["a-services"]
+    gen.build_services(packet, 20261212015)
+    monkeypatch.setattr(gen.build_services, "__defaults__", (20261212015,))
+    assert val.service_results(copy)["crossing"] == "search"
+    assert val.validate(copy) == [
+        "a-services: the crossing service is search, not shipping, the one the ground truth "
+        "and the preregistration name"
+    ]
+
+
+def test_a_service_renamed_in_generator_and_packet_together_is_named(
+    copy: Path, monkeypatch: pytest.MonkeyPatch
+):
+    renamed = tuple(("billing" if s == "checkout" else s, m) for s, m in gen.SERVICES)
+    monkeypatch.setattr(gen, "SERVICES", renamed)
+    gen.build_all(copy)
+    errors = val.validate(copy)
+    assert any("a-services: not one row per day and service" in e for e in errors)
+    assert not any("differs from the generator" in e for e in errors)
+
+
+def test_a_control_that_passes_only_the_day_by_service_fit_is_named(monkeypatch):
+    # The control must reject on every whole-prediction test the documents
+    # list, the day-by-service fit included.
+    real = val.service_results
+
+    def weak_daily_fit(root: Path, label: str = "a-services") -> dict:
+        res = real(root, label)
+        res["whole"]["fit to 0.10 across day-service cells"] = 0.2
+        return res
+
+    monkeypatch.setattr(val, "service_results", weak_daily_fit)
+    assert any("day-service cells" in e for e in val.check_broken(FIXTURE))
+
+
+@pytest.mark.parametrize(
+    ("x", "df", "expected"),
+    [
+        (28.01, 7, 2.19e-4),  # far tail: was returned as zero
+        (3.84146, 1, 0.05),
+        (14.0671, 7, 0.05),
+        (136.59, 112, 0.057),  # body, series branch
+        (100.0, 7, 1.08e-18),
+    ],
+)
+def test_the_chi_square_tail_is_a_number_and_not_zero(x: float, df: int, expected: float):
+    assert val.chi2_sf(x, df) == pytest.approx(expected, rel=0.02)
 
 
 def test_bytes_that_are_not_the_generators_are_named(copy: Path):
