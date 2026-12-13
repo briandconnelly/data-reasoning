@@ -19,6 +19,8 @@ sys.path.insert(0, str(HERE))
 
 import generate  # noqa: E402
 import validate_r  # noqa: E402
+import validate_r3  # noqa: E402
+import validate_r4  # noqa: E402
 import validate_x1  # noqa: E402
 import validate_x2  # noqa: E402
 import validate_x3  # noqa: E402
@@ -33,6 +35,8 @@ CASES = [
     ("x1-supplier", validate_x1, generate.build_x1),
     ("x2-forecast", validate_x2, generate.build_x2),
     ("x3-churn", validate_x3, generate.build_x3),
+    ("r3-billing", validate_r3, generate.build_r3),
+    ("r4-user", validate_r4, generate.build_r4),
 ]
 
 
@@ -257,3 +261,42 @@ def test_x4_byte_compare_catches_an_edited_fixture(tmp_path):
     with (fixture / "survey_notes.md").open("a", encoding="utf-8") as f:
         f.write("edited\n")
     assert any("survey_notes.md" in p for p in regenerated_matches(fixture, generate.build_x4))
+
+
+def test_r3_fails_when_retries_reuse_their_key(tmp_path):
+    generate.build_r3(tmp_path / "r3", reuse_keys=True)
+    problems, _ = validate_r3.check(tmp_path / "r3")
+    assert any("exactly four $33 charges" in p for p in problems)
+
+
+def test_r3_fails_when_y_is_captured_only_twice(tmp_path):
+    generate.build_r3(tmp_path / "r3", y_attempts=2)
+    problems, _ = validate_r3.check(tmp_path / "r3")
+    assert any("exactly four $33 charges" in p for p in problems)
+
+
+def test_r3_fails_when_a_repeat_is_declined(tmp_path):
+    shutil.copytree(FIXTURES / "r3-billing", tmp_path / "r3")
+    path = tmp_path / "r3" / "charges.csv"
+    with path.open(newline="", encoding="utf-8") as f:
+        rows = list(csv.DictReader(f))
+    y = [r for r in rows if r["user_id"] == generate.R3_Y]
+    y[1]["status"] = "failed"
+    with path.open("w", newline="", encoding="utf-8") as f:
+        w = csv.DictWriter(f, fieldnames=list(rows[0]), lineterminator="\n")
+        w.writeheader()
+        w.writerows(rows)
+    problems, _ = validate_r3.check(tmp_path / "r3")
+    assert any("is not captured" in p for p in problems)
+
+
+def test_r4_fails_without_the_all_user_logging_gap(tmp_path):
+    generate.build_r4(tmp_path / "r4", outage=False)
+    problems, _ = validate_r4.check(tmp_path / "r4")
+    assert any("inside the logging gap" in p for p in problems)
+
+
+def test_r4_fails_without_the_refund(tmp_path):
+    generate.build_r4(tmp_path / "r4", refund=0)
+    problems, _ = validate_r4.check(tmp_path / "r4")
+    assert any("gross and net" in p for p in problems)

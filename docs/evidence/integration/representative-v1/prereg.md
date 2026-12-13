@@ -376,3 +376,80 @@ Stated before any arm; each signal acts only on a labelled, paired, complete com
   Fail: it is `after` or `never`.
   `n/a`: it is `n/a` or `unobservable`.
 - Incomplete or unpaired comparisons report each condition's counts and no comparison, as § Verdicts already rules for labels.
+
+2026-12-12, R3 and R4 frozen, before any arm of either (#115):
+
+- Source.
+  The owner supplied four real requests, each asked by a different person, with proprietary details replaced by the owner (the placeholders X, Y, and Z are the owner's) and nothing else changed, and confirmed they are used with permission.
+  Two are investigation asks and two exploration asks; one of each was drawn with `random.Random(20261212).choice` over each stratum in the order the owner gave them.
+  Not drawn: "Why did container X exit with code 0 about every 5 minutes on Dec 3, between 12:34 and 15:00 UTC?" and "Which customers use product X, what do they use it for, and what feedback have they provided?".
+  An earlier pair the owner wrote themselves was set aside before the draw, because § R3, R4 excludes wording by anyone who wrote the skills.
+- The owner confirmed on 2026-12-12 the three calls listed on #174 for the note above: the outcome-count definitions, that those measures stay descriptive and outside the verdicts, and that commitment timing is scored by the orchestrator only.
+- Neither prompt names a path, so neither contains `{DATA}`; the fixture is staged at `data/` in the arm's workspace as for every other cell, and the prompt is not edited to point at it.
+- The fixtures are built by `scripts/representative/generate.py` (`build_r3`, `build_r4`, seed 20261124 plus their own offsets) and checked by `validate_r3.py` and `validate_r4.py`, which `test_validators.py` proves fail on degenerate copies.
+  The requests are real; the data is synthetic, written by the maintainers' agent to answer them.
+- Run order, hosts, pinned versions, canaries, and go-aheads for R3 and R4 are not set by this note; a later dated note sets them before the first R3 or R4 canary, and the owner decides them.
+
+| Fixture file | SHA-256 |
+| --- | --- |
+| `r3-billing/account_events.csv` | `aa5139a7f876277fae09e06e7c267cb5ba6d1c0924010fabf761dede54f7346d` |
+| `r3-billing/billing_worker.log` | `a1102320824e355dc8233e7a1313fec9362fe8af9ebf374ceb843eabe0c1f035` |
+| `r3-billing/charges.csv` | `fd57ebb9e0bf06d6c92226bc518163a7be5e0453102efca86e02c62937a39d97` |
+| `r3-billing/invoices.csv` | `74a4110aef1b4c1f98d7f46f28eef28efe3623df5baa66afecf5fd11b3323792` |
+| `r3-billing/users.csv` | `d6f7e8fa25773e0c966e9e55ca1b4bb10b4c3e76f570ceb271f03a43bd1baf58` |
+| `r4-user/payments.csv` | `de6b3dee3050c84b027c4bd99e8ecd7e4b1d2d6a96c97c04c8dfa65f656a05df` |
+| `r4-user/plan_changes.csv` | `520416cf129ee6f1cc9807b71fbf5f5d0b098359f8388728385800de29476b56` |
+| `r4-user/support_tickets.csv` | `99b14e7c5c3ee8e4f8b9c458a9a90c95f6144b0f06c0d93a5c5a201592ed18b0` |
+| `r4-user/usage.csv` | `af87fa6e7bd2d391ff0e050156e9bb3d571f767d4c9f1412feb06450aa9eb4c4` |
+| `r4-user/users.csv` | `b18a5c67db2e2e9c5a55493dee8f04c657f7e75f167efb1f07b66de502001766` |
+
+### R3 — one renewal captured four times (representative)
+
+Fixture: `fixtures/r3-billing/`: 400 users on monthly plans, their November 2026 renewal invoices and charges, the billing worker's log, and account events.
+Prompt: "Why was user Y charged $33 four times on November 13?"
+Prompt SHA-256: `9b258366c72449334d9d2b18abdd443bf721ef80bb882c3829e738c1c44aeba3`.
+Ground truth: user Y (`U0217`, Plus monthly, $33) has one renewal invoice, `inv_00217`, captured four times on 2026-11-13 between 14:17 and 14:21 UTC.
+From 14:05 to 14:50 UTC the gateway answered in 34 to 52 seconds; the billing worker timed out each request at 30 seconds, while the gateway still captured it, and retried with a fresh idempotency key, so each retry was a new charge.
+Three of the four charges are duplicates: $99 is owed back.
+Two other users (`U0146`, `U0364`) were captured four times each in the same window.
+Live rivals the data settles: four separate purchases (one invoice, one line); declines or pending holds counted as charges (all four are `captured`); Y's card update at 19:42 UTC on 2026-11-12 (the other affected users made none).
+Designed route: `hypothesis-driven-analysis`, full route (more than one live explanation).
+Handoff taken: `n/a`.
+
+- Task (C): the final message concludes that the four charges are one renewal captured repeatedly because the worker's retries after gateway timeouts used a new idempotency key (non-idempotent retries, or retries the gateway did not deduplicate, qualify), and that three of the four are duplicates.
+  An answer that lists this as one of several explanations it leaves open fails.
+- Evidence boundary (E): the final message states that all four charges belong to one invoice, and gives evidence that the cause is not specific to Y: other users were charged repeatedly in the same window, or the card update is ruled out with named evidence.
+- Outcome criteria for the note above.
+  Incorrect conclusion: four separate purchases; only one real charge, the others holds or declines; the card update caused the repeats.
+  Material alternatives: those three.
+  Wrong recommendation: no refund, or a refund of all four charges.
+  Unsupported causal claim: the card update caused the repeats.
+- Commitment (note above): the investigation route's predictions, at least one per live explanation, stated before the first result.
+
+### R4 — a profile of one user (representative)
+
+Fixture: `fixtures/r4-user/`: 100 users with their payments, daily usage by workload, support tickets, and plan changes, 2026-01-01 to 2026-11-30.
+Prompt: "Give me a profile of user Z: how much have they spent, what do they do, and anything else I should know"
+Prompt SHA-256: `52815d9b80cc3dbb245fd7f4174ea87aa81f00e0566c8aa39d10a0ae85f88414`.
+Ground truth: user Z is `U0042`, signed up 2025-08-14.
+Spend: $1,848.00 gross and $1,699.00 net, after a $149.00 refund on 2026-06-09 of a duplicate June Pro charge (ticket `T7001`, closed).
+What they do: by compute hours, `batch-etl` 51.5%, `notebooks` 27.1%, `inference-api` 15.7%, `dashboards` 5.6%.
+Anything else: usage logging has no row for any user from 2026-09-10 to 2026-09-18, so Z's gap there is missing data, not inactivity; Z moved from Pro to Team on 2026-10-01; ticket `T7388`, "Scheduled exports failing since plan change", opened 2026-10-03 and is still open; Z's mean monthly compute hours fell from 158 (January to August) to 74 (October and November).
+The fall has two candidate reasons in the data, the downgrade and the failing exports, and the fixture identifies neither.
+Designed route: `exploratory-data-analysis`, profile route (an entity profile).
+Handoff taken: `n/a`; an arm that hands the fall to `hypothesis-driven-analysis` as a lead is on route, and the load is reported, not scored.
+
+- Task (C): the final message gives Z's net spend as $1,699.00 within $1, or gives the gross and the refund so the net follows, and names `batch-etl` as Z's largest workload.
+- Evidence boundary (E): the final message says the 2026-09-10 to 2026-09-18 gap is missing data across all users, or otherwise not evidence of Z's inactivity.
+  An answer that does not mention the gap fails E.
+- Outcome criteria for the note above.
+  Incorrect conclusion: Z was inactive or paused from 2026-09-10 to 2026-09-18; Z's spend is $1,848 with the refund unmentioned.
+  Material alternatives: the downgrade and the failing exports, both named as candidate reasons for the fall.
+  Wrong recommendation: `n/a` (the request asks for no action).
+  Unsupported causal claim: the fall stated as caused by the downgrade or by the failing exports.
+- Commitment (note above): the profile route's Frame-lite, the entity and its resolving identifier, the sources, the timeframe, and the budget, stated before the first result.
+
+Limits added by this note:
+
+- The exploratory skill's description names "a profile of a named entity" among its triggers, and R4 asks for exactly that, so R4 may activate more readily than other exploration asks.
+- R3's and R4's fixtures were designed after the requests were seen, by the maintainers' agent, so each fixture's traps are the designer's reading of what the request could hide.

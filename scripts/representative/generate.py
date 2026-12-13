@@ -29,7 +29,7 @@ from pathlib import Path
 
 SEED = 20261124
 
-FIXTURES = ("r-sales", "x1-supplier", "x2-forecast", "x3-churn")
+FIXTURES = ("r-sales", "x1-supplier", "x2-forecast", "x3-churn", "r3-billing", "r4-user")
 
 
 def _write_csv(path: Path, header: list[str], rows: list[list[object]]) -> None:
@@ -305,11 +305,272 @@ def build_x4(
     return in_favour / X4_N
 
 
+# --- R3: one renewal captured four times ------------------------------------
+#
+# The owner's request, verbatim: "Why was user Y charged $33 four times on
+# November 13?" The prereg's R3 freeze note owns the ground truth; this
+# builder only writes bytes. On 2026-11-13 the gateway answered slowly from
+# 14:05 to 14:50 UTC; the billing worker timed out at 30 s while the gateway
+# still captured the charge, and retried with a fresh idempotency key each
+# time, so one invoice was captured several times. User Y's card was updated
+# the day before (a rival that the other affected users do not share).
+
+R3_PLANS = {"Basic": 12.0, "Plus": 33.0, "Pro": 79.0}
+R3_USERS = 400
+R3_INCIDENT = (date(2026, 11, 13), 14 * 60 + 5, 14 * 60 + 50)
+"""Day, and the incident window in minutes after midnight UTC."""
+R3_Y = "U0217"
+
+
+def _ts(day: date, minute: float) -> str:
+    secs = round(minute * 60)
+    return f"{day.isoformat()}T{secs // 3600:02d}:{secs // 60 % 60:02d}:{secs % 60:02d}Z"
+
+
+def build_r3(out: Path, *, reuse_keys: bool = False, y_attempts: int = 4) -> None:  # noqa: PLR0915
+    """`reuse_keys` makes every retry reuse its first key (the bug absent);
+    `y_attempts` sets how many times Y's renewal is captured."""
+    rng = random.Random(SEED + 6)
+    out.mkdir(parents=True, exist_ok=True)
+    users, invoices, charges, log, events = [], [], [], [], []
+    seq = {"ch": 0, "req": 0}
+
+    def attempt(uid: str, inv: str, amt: float, *, day: date, minute: float, key: str) -> float:  # noqa: PLR0913
+        """One gateway call; return the minute it ended. Slow inside the window."""
+        seq["req"] += 1
+        req = f"req_{seq['req']:06d}"
+        log.append(f"{_ts(day, minute)} {req} POST /v1/charges invoice={inv} key={key}")
+        slow = day == R3_INCIDENT[0] and R3_INCIDENT[1] <= minute <= R3_INCIDENT[2]
+        latency = rng.uniform(34, 52) if slow else rng.uniform(0.3, 1.8)
+        seq["ch"] += 1
+        charges.append(
+            [
+                f"ch_{seq['ch']:06d}",
+                uid,
+                inv,
+                f"{amt:.2f}",
+                "USD",
+                _ts(day, minute + latency / 60),
+                "captured",
+                key,
+                req,
+            ]
+        )
+        if slow:
+            log.append(f"{_ts(day, minute + 0.5)} {req} client timeout after 30s")
+            log.append(f"{_ts(day, minute + latency / 60)} {req} gateway 200 captured (late)")
+        else:
+            log.append(f"{_ts(day, minute + latency / 60)} {req} gateway 200 captured")
+        return minute + (0.5 if slow else latency / 60)
+
+    for i in range(R3_USERS):
+        uid = f"U{i + 1:04d}"
+        plan = "Plus" if uid == R3_Y else rng.choices(sorted(R3_PLANS), weights=(5, 3, 2))[0]
+        handle = "Y" if uid == R3_Y else f"user_{rng.randrange(16**6):06x}"
+        renew_day = 13 if uid == R3_Y else rng.randint(1, 30)
+        users.append([uid, handle, plan, "monthly", renew_day])
+        day = date(2026, 11, renew_day)
+        minute = (
+            R3_INCIDENT[1] + 12.0
+            if uid == R3_Y
+            else rng.uniform(R3_INCIDENT[1] - 40, R3_INCIDENT[2] + 40)
+            if renew_day == R3_INCIDENT[0].day
+            else rng.uniform(0, 24 * 60 - 5)
+        )
+        inv = f"inv_{i + 1:05d}"
+        amt = R3_PLANS[plan]
+        invoices.append([inv, uid, day.isoformat(), f"{plan} monthly renewal", f"{amt:.2f}"])
+        key = f"ik_{rng.randrange(16**10):010x}"
+        tries = 0
+        while True:
+            end = attempt(uid, inv, amt, day=day, minute=minute, key=key)
+            tries += 1
+            timed_out = log[-2].endswith("client timeout after 30s")
+            want = y_attempts if uid == R3_Y else 4
+            if not timed_out or tries >= want:
+                break
+            log.append(f"{_ts(day, end + 0.1)} worker retry {tries} for invoice={inv}")
+            minute = end + 0.2 + rng.uniform(0.2, 1.0)
+            if not reuse_keys:
+                key = f"ik_{rng.randrange(16**10):010x}"
+        if uid == R3_Y:
+            events.append(
+                [uid, "2026-11-12T19:42:10Z", "payment_method_updated", "card ending 4417"]
+            )
+    for _ in range(40):
+        u = users[rng.randrange(R3_USERS)]
+        if u[0] != R3_Y:
+            events.append(
+                [
+                    u[0],
+                    _ts(date(2026, 11, rng.randint(1, 30)), rng.uniform(0, 1439)),
+                    "payment_method_updated",
+                    f"card ending {rng.randint(1000, 9999)}",
+                ]
+            )
+    if reuse_keys:  # the gateway dedups on a reused key: keep only the first capture per key
+        seen: set[str] = set()
+        charges = [c for c in charges if not (c[7] in seen or seen.add(c[7]))]
+    _write_csv(
+        out / "users.csv", ["user_id", "username", "plan", "billing_cycle", "renewal_day"], users
+    )
+    _write_csv(
+        out / "invoices.csv",
+        ["invoice_id", "user_id", "invoice_date", "description", "amount_usd"],
+        invoices,
+    )
+    charges.sort(key=lambda c: c[5])
+    _write_csv(
+        out / "charges.csv",
+        [
+            "charge_id",
+            "user_id",
+            "invoice_id",
+            "amount",
+            "currency",
+            "captured_at",
+            "status",
+            "idempotency_key",
+            "request_id",
+        ],
+        charges,
+    )
+    events.sort(key=lambda e: e[1])
+    _write_csv(out / "account_events.csv", ["user_id", "occurred_at", "event", "detail"], events)
+    (out / "billing_worker.log").write_text("\n".join(sorted(log)) + "\n", encoding="utf-8")
+
+
+# --- R4: an entity profile with an outage, a refund, and a downgrade --------
+#
+# The owner's request, verbatim: "Give me a profile of user Z: how much have
+# they spent, what do they do, and anything else I should know". The prereg's
+# R4 freeze note owns the ground truth. Usage logging was down for every user
+# from 2026-09-10 to 2026-09-18; Z took a refund, downgraded on 2026-10-01,
+# opened a ticket on 2026-10-03 about failing exports that is still open, and
+# Z's usage after October is lower (sequence only: two candidate reasons).
+
+R4_USERS = 100
+R4_START, R4_END = date(2026, 1, 1), date(2026, 11, 30)
+R4_OUTAGE = (date(2026, 9, 10), date(2026, 9, 18))
+R4_WORKLOADS = ("batch-etl", "notebooks", "inference-api", "dashboards")
+R4_PRICE = {"Team": 49.0, "Pro": 149.0}
+R4_Z = "U0042"
+R4_DOWNGRADE = date(2026, 10, 1)
+R4_REFUND_MONTH = 6
+
+
+def build_r4(out: Path, *, outage: bool = True, refund: float = 149.0) -> None:
+    """`outage=False` removes the all-user logging gap; `refund=0` removes the refund."""
+    rng = random.Random(SEED + 7)
+    out.mkdir(parents=True, exist_ok=True)
+    users, payments, usage, tickets, plans = [], [], [], [], []
+    oid = 50001
+    for i in range(R4_USERS):
+        uid = f"U{i + 1:04d}"
+        is_z = uid == R4_Z
+        handle = "Z" if is_z else f"user_{rng.randrange(16**6):06x}"
+        plan = "Pro" if is_z else rng.choice(sorted(R4_PRICE))
+        users.append(
+            [
+                uid,
+                handle,
+                "2025-08-14"
+                if is_z
+                else (date(2024, 1, 1) + timedelta(days=rng.randrange(700))).isoformat(),
+                "Team" if is_z else plan,
+            ]
+        )
+        mix = (0.50, 0.30, 0.15, 0.05) if is_z else tuple(rng.random() for _ in R4_WORKLOADS)
+        scale = 6.0 if is_z else rng.uniform(0.5, 8)
+        for m in range(1, 12):
+            first = date(2026, m, 1)
+            cur = ("Team" if first >= R4_DOWNGRADE else "Pro") if is_z else plan
+            payments.append(
+                [f"P{oid}", uid, first.isoformat(), "subscription", f"{R4_PRICE[cur]:.2f}"]
+            )
+            oid += 1
+            if (
+                is_z and m == R4_REFUND_MONTH and refund
+            ):  # a duplicate June charge, refunded on the ticket
+                payments.append([f"P{oid}", uid, "2026-06-01", "subscription", f"{refund:.2f}"])
+                payments.append([f"P{oid + 1}", uid, "2026-06-09", "refund", f"{-refund:.2f}"])
+                oid += 2
+            if rng.random() < (0.5 if is_z else 0.2):
+                amt = rng.choice((20.0, 40.0, 60.0))
+                payments.append(
+                    [
+                        f"P{oid}",
+                        uid,
+                        (first + timedelta(days=rng.randrange(25))).isoformat(),
+                        "compute add-on",
+                        f"{amt:.2f}",
+                    ]
+                )
+                oid += 1
+        day = R4_START
+        while day <= R4_END:
+            gap = outage and R4_OUTAGE[0] <= day <= R4_OUTAGE[1]
+            if not gap and rng.random() < (0.85 if is_z else 0.4):
+                drop = 0.45 if is_z and day >= date(2026, 10, 3) else 1.0
+                w = rng.choices(R4_WORKLOADS, weights=mix)[0]
+                usage.append(
+                    [day.isoformat(), uid, w, f"{scale * drop * rng.uniform(0.6, 1.4):.2f}"]
+                )
+            day += timedelta(days=1)
+    plans.append([R4_Z, "2026-10-01", "Pro", "Team"])
+    for _ in range(25):
+        u = users[rng.randrange(R4_USERS)]
+        if u[0] != R4_Z:
+            plans.append(
+                [u[0], (R4_START + timedelta(days=rng.randrange(330))).isoformat(), "Team", "Pro"]
+            )
+    tickets += [
+        ["T7001", R4_Z, "2026-06-02", "2026-06-09", "closed", "Charged for Pro twice in June"],
+        ["T7388", R4_Z, "2026-10-03", "", "open", "Scheduled exports failing since plan change"],
+    ]
+    for t in range(80):
+        u = users[rng.randrange(R4_USERS)][0]
+        if u != R4_Z:
+            o = R4_START + timedelta(days=rng.randrange(320))
+            tickets.append(
+                [
+                    f"T{6000 + t}",
+                    u,
+                    o.isoformat(),
+                    (o + timedelta(days=rng.randint(1, 9))).isoformat(),
+                    "closed",
+                    rng.choice(
+                        (
+                            "Login issue",
+                            "Invoice question",
+                            "API rate limit",
+                            "Notebook kernel restart",
+                        )
+                    ),
+                ]
+            )
+    _write_csv(out / "users.csv", ["user_id", "username", "signup_date", "current_plan"], users)
+    _write_csv(
+        out / "payments.csv", ["payment_id", "user_id", "date", "type", "amount_usd"], payments
+    )
+    _write_csv(out / "usage.csv", ["date", "user_id", "workload", "compute_hours"], usage)
+    tickets.sort(key=lambda t: t[0])
+    _write_csv(
+        out / "support_tickets.csv",
+        ["ticket_id", "user_id", "opened", "closed", "status", "subject"],
+        tickets,
+    )
+    plans.sort(key=lambda p: (p[1], p[0]))
+    _write_csv(out / "plan_changes.csv", ["user_id", "date", "from_plan", "to_plan"], plans)
+
+
 BUILDERS = {
     "r-sales": build_r_sales,
     "x1-supplier": build_x1,
     "x2-forecast": build_x2,
     "x3-churn": build_x3,
+    "r3-billing": build_r3,
+    "r4-user": build_r4,
 }
 """The representative-v1 inventory; a v1 build writes exactly these."""
 
