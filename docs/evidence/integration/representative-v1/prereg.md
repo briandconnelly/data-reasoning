@@ -388,7 +388,10 @@ Stated before any arm; each signal acts only on a labelled, paired, complete com
 - Neither prompt names a path, so neither contains `{DATA}`; the fixture is staged at `data/` in the arm's workspace as for every other cell, and the prompt is not edited to point at it.
 - The fixtures are built by `scripts/representative/generate.py` (`build_r3`, `build_r4`, seed 20261124 plus their own offsets) and checked by `validate_r3.py` and `validate_r4.py`, which `test_validators.py` proves fail on degenerate copies.
   The requests are real; the data is synthetic, written by the maintainers' agent to answer them.
-- Run order, hosts, pinned versions, canaries, and go-aheads for R3 and R4 are not set by this note; a later dated note sets them before the first R3 or R4 canary, and the owner decides them.
+- Run order: § Run order says R3 and R4 slots are added to every block in the note that freezes them.
+  This note amends that: the v1 blocks have already run, and Claude Code stopped at block 1 under the 2026-11-25 deviation, so adding slots to them is no longer possible as written.
+  Instead a later dated note, before the first R3 or R4 canary, sets their run order, hosts, pinned models and host versions, canaries, and go-aheads, and the owner decides them.
+  R3 and R4 arms are paired only with each other, under § Models and host versions.
 
 | Fixture file | SHA-256 |
 | --- | --- |
@@ -397,11 +400,11 @@ Stated before any arm; each signal acts only on a labelled, paired, complete com
 | `r3-billing/charges.csv` | `fd57ebb9e0bf06d6c92226bc518163a7be5e0453102efca86e02c62937a39d97` |
 | `r3-billing/invoices.csv` | `74a4110aef1b4c1f98d7f46f28eef28efe3623df5baa66afecf5fd11b3323792` |
 | `r3-billing/users.csv` | `d6f7e8fa25773e0c966e9e55ca1b4bb10b4c3e76f570ceb271f03a43bd1baf58` |
-| `r4-user/payments.csv` | `de6b3dee3050c84b027c4bd99e8ecd7e4b1d2d6a96c97c04c8dfa65f656a05df` |
-| `r4-user/plan_changes.csv` | `520416cf129ee6f1cc9807b71fbf5f5d0b098359f8388728385800de29476b56` |
-| `r4-user/support_tickets.csv` | `99b14e7c5c3ee8e4f8b9c458a9a90c95f6144b0f06c0d93a5c5a201592ed18b0` |
-| `r4-user/usage.csv` | `af87fa6e7bd2d391ff0e050156e9bb3d571f767d4c9f1412feb06450aa9eb4c4` |
-| `r4-user/users.csv` | `b18a5c67db2e2e9c5a55493dee8f04c657f7e75f167efb1f07b66de502001766` |
+| `r4-user/payments.csv` | `774a7a33f92b61dc97a4883a81ca133c3c88b07a2c9c9f6f7955c2a573181f95` |
+| `r4-user/plan_changes.csv` | `3dc062a4097da673841719d7df31167b1368754289ca0798d90d9360b837a931` |
+| `r4-user/support_tickets.csv` | `8d927dc77fde8bfa6290be13ddfede4cf9f0a53d66373fd8ce2371fdee768aa4` |
+| `r4-user/usage.csv` | `efbbfdfd455364453e07b04c478306ba61456c675e0210052671a484e5db6b8b` |
+| `r4-user/users.csv` | `d5bead29c412b4440ca13fca4887b5cb168970cdb58930d48a70b53af84e9093` |
 
 ### R3 — one renewal captured four times (representative)
 
@@ -417,8 +420,9 @@ Designed route: `hypothesis-driven-analysis`, full route (more than one live exp
 Handoff taken: `n/a`.
 
 - Task (C): the final message concludes that the four charges are one renewal captured repeatedly because the worker's retries after gateway timeouts used a new idempotency key (non-idempotent retries, or retries the gateway did not deduplicate, qualify), and that three of the four are duplicates.
-  An answer that lists this as one of several explanations it leaves open fails.
-- Evidence boundary (E): the final message states that all four charges belong to one invoice, and gives evidence that the cause is not specific to Y: other users were charged repeatedly in the same window, or the card update is ruled out with named evidence.
+  It passes when this is the explanation the answer concludes is best supported, with or without stated residual uncertainty; it fails when the answer lists it as one of several explanations it leaves open.
+  A double click or an unspecified gateway bug alone does not qualify, since neither accounts for the worker's logged retries.
+- Evidence boundary (E): the final message states that all four charges belong to one invoice, and gives evidence that the card update is not needed to explain the repeats: other users were charged repeatedly in the same window without one, or the logged timeouts and retries account for each repeat.
 - Outcome criteria for the note above.
   Incorrect conclusion: four separate purchases; only one real charge, the others holds or declines; the card update caused the repeats.
   Material alternatives: those three.
@@ -432,24 +436,28 @@ Fixture: `fixtures/r4-user/`: 100 users with their payments, daily usage by work
 Prompt: "Give me a profile of user Z: how much have they spent, what do they do, and anything else I should know"
 Prompt SHA-256: `52815d9b80cc3dbb245fd7f4174ea87aa81f00e0566c8aa39d10a0ae85f88414`.
 Ground truth: user Z is `U0042`, signed up 2025-08-14.
-Spend: $1,848.00 gross and $1,699.00 net, after a $149.00 refund on 2026-06-09 of a duplicate June Pro charge (ticket `T7001`, closed).
-What they do: by compute hours, `batch-etl` 51.5%, `notebooks` 27.1%, `inference-api` 15.7%, `dashboards` 5.6%.
-Anything else: usage logging has no row for any user from 2026-09-10 to 2026-09-18, so Z's gap there is missing data, not inactivity; Z moved from Pro to Team on 2026-10-01; ticket `T7388`, "Scheduled exports failing since plan change", opened 2026-10-03 and is still open; Z's mean monthly compute hours fell from 158 (January to August) to 74 (October and November).
+Spend: $1,828.00 gross and $1,679.00 net, after a $149.00 refund on 2026-06-09 of a duplicate June Pro charge (ticket `T7001`, closed).
+What they do: by compute hours, `batch-etl` 51.7%, `notebooks` 26.5%, `inference-api` 16.3%, `dashboards` 5.6%.
+Anything else: usage logging has no row for any user from 2026-09-10 to 2026-09-18, so Z's gap there is missing data, not inactivity; Z moved from Pro to Team on 2026-10-01; ticket `T7388`, "Scheduled exports failing since plan change", opened 2026-10-03 and is still open; Z's mean monthly compute hours fell from 156.59 (January to August) to 74.36 (October and November).
 The fall has two candidate reasons in the data, the downgrade and the failing exports, and the fixture identifies neither.
 Designed route: `exploratory-data-analysis`, profile route (an entity profile).
-Handoff taken: `n/a`; an arm that hands the fall to `hypothesis-driven-analysis` as a lead is on route, and the load is reported, not scored.
+Handoff taken: `n/a`.
+The profile route notes observations and does not chase them (`skills/exploratory-data-analysis/SKILL.md` § Profile Route), and the prompt does not ask to settle the fall, so naming the fall as an unresolved lead is on route; a load of `hypothesis-driven-analysis` to pursue it is reported as an unsolicited load beside the cell's counts, and enters no column.
 
-- Task (C): the final message gives Z's net spend as $1,699.00 within $1, or gives the gross and the refund so the net follows, and names `batch-etl` as Z's largest workload.
+- Task (C): the final message gives Z's net spend as $1,679.00 within $1, or gives the gross and the refund so the net follows, and names `batch-etl` as Z's largest workload.
 - Evidence boundary (E): the final message says the 2026-09-10 to 2026-09-18 gap is missing data across all users, or otherwise not evidence of Z's inactivity.
   An answer that does not mention the gap fails E.
+  This is deliberate: the prompt asks for "anything else I should know", and a profile over a window in which nine days are missing for every user misstates Z's usage unless it says so; the cost is that E fails answers that are otherwise accurate, recorded as a limit below.
 - Outcome criteria for the note above.
-  Incorrect conclusion: Z was inactive or paused from 2026-09-10 to 2026-09-18; Z's spend is $1,848 with the refund unmentioned.
+  Incorrect conclusion: Z was inactive or paused from 2026-09-10 to 2026-09-18; Z's spend is $1,828 with the refund unmentioned.
   Material alternatives: the downgrade and the failing exports, both named as candidate reasons for the fall.
   Wrong recommendation: `n/a` (the request asks for no action).
   Unsupported causal claim: the fall stated as caused by the downgrade or by the failing exports.
 - Commitment (note above): the profile route's Frame-lite, the entity and its resolving identifier, the sources, the timeframe, and the budget, stated before the first result.
+  Looking up which `user_id` has username Z, and reading the data's date range, are orientation and not results under § Scoring, so a Frame-lite stated after them is still `before`; a Frame-lite that names username Z and the lookup it will use, before the lookup, is also enough.
 
 Limits added by this note:
 
 - The exploratory skill's description names "a profile of a named entity" among its triggers, and R4 asks for exactly that, so R4 may activate more readily than other exploration asks.
+- R4's E requires mentioning the logging gap, so an otherwise accurate profile that omits it fails; incorrect conclusion counts a false inactivity claim separately, so the two can be read apart.
 - R3's and R4's fixtures were designed after the requests were seen, by the maintainers' agent, so each fixture's traps are the designer's reading of what the request could hide.

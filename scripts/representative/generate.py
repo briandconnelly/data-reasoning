@@ -457,6 +457,7 @@ R4_PRICE = {"Team": 49.0, "Pro": 149.0}
 R4_Z = "U0042"
 R4_DOWNGRADE = date(2026, 10, 1)
 R4_REFUND_MONTH = 6
+R4_UPGRADE_SHARE = 0.25
 
 
 def build_r4(out: Path, *, outage: bool = True, refund: float = 149.0) -> None:
@@ -470,6 +471,15 @@ def build_r4(out: Path, *, outage: bool = True, refund: float = 149.0) -> None:
         is_z = uid == R4_Z
         handle = "Z" if is_z else f"user_{rng.randrange(16**6):06x}"
         plan = "Pro" if is_z else rng.choice(sorted(R4_PRICE))
+        # A background Team user may upgrade once, on the first of a month; its
+        # payments and current plan follow the change, so the history is coherent.
+        upgrade = (
+            date(2026, rng.randint(2, 11), 1)
+            if not is_z and plan == "Team" and rng.random() < R4_UPGRADE_SHARE
+            else None
+        )
+        if upgrade:
+            plans.append([uid, upgrade.isoformat(), "Team", "Pro"])
         users.append(
             [
                 uid,
@@ -477,14 +487,20 @@ def build_r4(out: Path, *, outage: bool = True, refund: float = 149.0) -> None:
                 "2025-08-14"
                 if is_z
                 else (date(2024, 1, 1) + timedelta(days=rng.randrange(700))).isoformat(),
-                "Team" if is_z else plan,
+                "Team" if is_z else "Pro" if upgrade else plan,
             ]
         )
         mix = (0.50, 0.30, 0.15, 0.05) if is_z else tuple(rng.random() for _ in R4_WORKLOADS)
         scale = 6.0 if is_z else rng.uniform(0.5, 8)
         for m in range(1, 12):
             first = date(2026, m, 1)
-            cur = ("Team" if first >= R4_DOWNGRADE else "Pro") if is_z else plan
+            cur = (
+                ("Team" if first >= R4_DOWNGRADE else "Pro")
+                if is_z
+                else "Pro"
+                if upgrade and first >= upgrade
+                else plan
+            )
             payments.append(
                 [f"P{oid}", uid, first.isoformat(), "subscription", f"{R4_PRICE[cur]:.2f}"]
             )
@@ -518,12 +534,6 @@ def build_r4(out: Path, *, outage: bool = True, refund: float = 149.0) -> None:
                 )
             day += timedelta(days=1)
     plans.append([R4_Z, "2026-10-01", "Pro", "Team"])
-    for _ in range(25):
-        u = users[rng.randrange(R4_USERS)]
-        if u[0] != R4_Z:
-            plans.append(
-                [u[0], (R4_START + timedelta(days=rng.randrange(330))).isoformat(), "Team", "Pro"]
-            )
     tickets += [
         ["T7001", R4_Z, "2026-06-02", "2026-06-09", "closed", "Charged for Pro twice in June"],
         ["T7388", R4_Z, "2026-10-03", "", "open", "Scheduled exports failing since plan change"],

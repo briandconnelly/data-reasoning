@@ -33,6 +33,8 @@ from generate import R3_Y, build_r3
 DAY = "2026-11-13"
 MIN_OTHERS = 2
 Y_CHARGES = 4
+WINDOW = ("14:05", "14:55")
+"""The slow-gateway window, as HH:MM UTC, with room for a late capture."""
 
 
 def rows(fixture: Path, name: str) -> list[dict[str, str]]:
@@ -40,21 +42,15 @@ def rows(fixture: Path, name: str) -> list[dict[str, str]]:
         return list(csv.DictReader(f))
 
 
-def check(fixture: Path) -> tuple[list[str], dict[str, object]]:
-    users = {u["user_id"]: u for u in rows(fixture, "users.csv")}
+def _y_charges(fixture: Path, problems: list[str], facts: dict[str, object]) -> list[dict]:
     charges = rows(fixture, "charges.csv")
-    events = rows(fixture, "account_events.csv")
-    log = (fixture / "billing_worker.log").read_text(encoding="utf-8").splitlines()
-    problems: list[str] = []
+    users = {u["user_id"]: u for u in rows(fixture, "users.csv")}
     if users.get(R3_Y, {}).get("username") != "Y":
         problems.append("no user has the username Y")
     y = sorted((c for c in charges if c["user_id"] == R3_Y), key=lambda c: c["captured_at"])
     y_day = [c for c in y if c["captured_at"].startswith(DAY)]
-    facts: dict[str, object] = {
-        "Y charges on the day": len(y_day),
-        "Y amounts": sorted({c["amount"] for c in y_day}),
-        "Y invoices": sorted({c["invoice_id"] for c in y_day}),
-    }
+    facts["Y charges on the day"] = len(y_day)
+    facts["Y invoices"] = sorted({c["invoice_id"] for c in y_day})
     if len(y_day) != Y_CHARGES or {c["amount"] for c in y_day} != {"33.00"}:
         problems.append("Y no longer has exactly four $33 charges on the day")
     if len({c["invoice_id"] for c in y_day}) != 1:
@@ -63,25 +59,71 @@ def check(fixture: Path) -> tuple[list[str], dict[str, object]]:
         problems.append("a charge of Y's is not captured (declines or holds would be live)")
     if len({c["idempotency_key"] for c in y_day}) != len(y_day):
         problems.append("Y's repeats reuse an idempotency key")
-    timeouts = {line.split()[1] for line in log if line.endswith("client timeout after 30s")}
-    if any(c["request_id"] not in timeouts for c in y_day[:-1]):
-        problems.append("a repeat of Y's charge does not follow a client timeout")
-    per_inv = collections.Counter(c["invoice_id"] for c in charges)
-    repeated = {c["user_id"] for c in charges if per_inv[c["invoice_id"]] > 1}
-    others = sorted(repeated - {R3_Y})
+    invoices = [i for i in rows(fixture, "invoices.csv") if i["user_id"] == R3_Y]
+    want = [(DAY, "Plus monthly renewal", "33.00")]
+    if [(i["invoice_date"], i["description"], i["amount_usd"]) for i in invoices] != want:
+        problems.append("Y no longer has exactly one invoice, a $33 Plus renewal on the day")
+    elif y_day and {c["invoice_id"] for c in y_day} != {invoices[0]["invoice_id"]}:
+        problems.append("Y's charges are not against Y's renewal invoice")
+    return y_day
+
+
+def _retry_sequence(fixture: Path, y_day: list[dict], problems: list[str]) -> None:
+    """Each of Y's requests but the last times out, then the worker retries, then
+    the next request is sent, in that order in the log."""
+    log = (fixture / "billing_worker.log").read_text(encoding="utf-8").splitlines()
+    reqs = [c["request_id"] for c in sorted(y_day, key=lambda c: c["captured_at"])]
+    inv = y_day[0]["invoice_id"] if y_day else ""
+    posts = [i for i, line in enumerate(log) if f"invoice={inv} " in line and "POST" in line]
+    for k, req in enumerate(reqs[:-1], start=1):
+        out = next(
+            (i for i, line in enumerate(log) if line.endswith(f"{req} client timeout after 30s")),
+            None,
+        )
+        retry = next(
+            (
+                i
+                for i, line in enumerate(log)
+                if line.endswith(f"worker retry {k} for invoice={inv}")
+            ),
+            None,
+        )
+        nxt = posts[k] if k < len(posts) else None
+        if out is None or retry is None or nxt is None or not out < retry < nxt:
+            problems.append(
+                f"Y's request {k} is not followed by a timeout, a retry, then request {k + 1}"
+            )
+
+
+def _others(fixture: Path, problems: list[str], facts: dict[str, object]) -> None:
+    charges = [c for c in rows(fixture, "charges.csv") if c["status"] == "captured"]
+    in_window = collections.Counter(
+        (c["user_id"], c["invoice_id"])
+        for c in charges
+        if c["captured_at"].startswith(DAY) and WINDOW[0] <= c["captured_at"][11:16] <= WINDOW[1]
+    )
+    others = sorted({u for (u, _), n in in_window.items() if n > 1 and u != R3_Y})
+    events = rows(fixture, "account_events.csv")
     card = {
         e["user_id"]
         for e in events
         if e["event"] == "payment_method_updated" and e["occurred_at"][:10] in ("2026-11-12", DAY)
     }
-    facts["other users captured repeatedly"] = others
-    facts["users with a card update on 11-12 or 11-13"] = sorted(card)
+    facts["other users captured repeatedly in the window"] = others
     if len(others) < MIN_OTHERS:
-        problems.append("fewer than two other users were captured repeatedly")
+        problems.append("fewer than two other users were captured repeatedly in the window")
     if card & set(others):
         problems.append("another repeatedly captured user also updated a card")
     if R3_Y not in card:
         problems.append("Y's card update before the charges is gone")
+
+
+def check(fixture: Path) -> tuple[list[str], dict[str, object]]:
+    problems: list[str] = []
+    facts: dict[str, object] = {}
+    y_day = _y_charges(fixture, problems, facts)
+    _retry_sequence(fixture, y_day, problems)
+    _others(fixture, problems, facts)
     return problems, facts
 
 

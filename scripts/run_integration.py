@@ -16,13 +16,14 @@ conditions, and scoring; this script only runs and archives.
   this); they keep the host's model alias. The workspace is created under the
   system temp parent (`TMPDIR`), and its full path is the host's cwd: keeping
   that parent free of labels is the operator's responsibility.
-- R1, R2, X1-X3: the representative suite v1 (issue #115),
+- R1-R4, X1-X3: the representative suite v1 (issue #115),
   `docs/evidence/integration/representative-v1/prereg.md`. Before any host
   call these cells check that the fixture, prompt, prereg, and harness match
   HEAD and that the staged fixture bytes and prompt match the prereg's hashes;
-  they need an explicit `--model`, run in a neutrally named workspace, and give
-  the model a relative `data/` path, so the arm's name and condition never
-  reach the prompt. R3 and R4 are verbatim user requests that name no path.
+  they need an explicit `--model` and run in a neutrally named workspace with
+  the fixture staged at `data/`, so the arm's name and condition never reach
+  the prompt. Every prompt but R3's and R4's names that relative `data/` path;
+  R3 and R4 are verbatim user requests that name no path.
 - X4: the representative suite v2 (issues #115, #155),
   `docs/evidence/integration/representative-v2/prereg.md`, run under the same
   checks against its own prereg and fixtures.
