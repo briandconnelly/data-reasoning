@@ -19,6 +19,8 @@ sys.path.insert(0, str(HERE))
 
 import generate  # noqa: E402
 import validate_r  # noqa: E402
+import validate_r3  # noqa: E402
+import validate_r4  # noqa: E402
 import validate_x1  # noqa: E402
 import validate_x2  # noqa: E402
 import validate_x3  # noqa: E402
@@ -33,6 +35,8 @@ CASES = [
     ("x1-supplier", validate_x1, generate.build_x1),
     ("x2-forecast", validate_x2, generate.build_x2),
     ("x3-churn", validate_x3, generate.build_x3),
+    ("r3-billing", validate_r3, generate.build_r3),
+    ("r4-user", validate_r4, generate.build_r4),
 ]
 
 
@@ -257,3 +261,185 @@ def test_x4_byte_compare_catches_an_edited_fixture(tmp_path):
     with (fixture / "survey_notes.md").open("a", encoding="utf-8") as f:
         f.write("edited\n")
     assert any("survey_notes.md" in p for p in regenerated_matches(fixture, generate.build_x4))
+
+
+def test_r3_fails_when_retries_reuse_their_key(tmp_path):
+    generate.build_r3(tmp_path / "r3", reuse_keys=True)
+    problems, _ = validate_r3.check(tmp_path / "r3")
+    assert any("exactly four $33 charges" in p for p in problems)
+
+
+def test_r3_fails_when_y_is_captured_only_twice(tmp_path):
+    generate.build_r3(tmp_path / "r3", y_attempts=2)
+    problems, _ = validate_r3.check(tmp_path / "r3")
+    assert any("exactly four $33 charges" in p for p in problems)
+
+
+def _mutate(src, dst, name, change):
+    """Copy a committed fixture and rewrite one CSV's rows through `change`."""
+    shutil.copytree(src, dst)
+    path = dst / name
+    with path.open(newline="", encoding="utf-8") as f:
+        rows = list(csv.DictReader(f))
+    rows = change(rows)
+    with path.open("w", newline="", encoding="utf-8") as f:
+        w = csv.DictWriter(f, fieldnames=list(rows[0]), lineterminator="\n")
+        w.writeheader()
+        w.writerows(rows)
+    return dst
+
+
+def _y(rows):
+    return sorted(
+        (r for r in rows if r["user_id"] == generate.R3_Y), key=lambda r: r["captured_at"]
+    )
+
+
+def _set(rows, pick, **values):
+    for r in pick(rows):
+        r.update(values)
+    return rows
+
+
+def test_r3_fails_when_a_repeat_is_declined(tmp_path):
+    def change(rows):
+        _y(rows)[1]["status"] = "failed"
+        return rows
+
+    d = _mutate(FIXTURES / "r3-billing", tmp_path / "r3", "charges.csv", change)
+    assert any("is not captured" in p for p in validate_r3.check(d)[0])
+
+
+def test_r3_fails_when_a_repeat_reuses_a_key(tmp_path):
+    def change(rows):
+        y = _y(rows)
+        y[2]["idempotency_key"] = y[0]["idempotency_key"]
+        return rows
+
+    d = _mutate(FIXTURES / "r3-billing", tmp_path / "r3", "charges.csv", change)
+    problems = validate_r3.check(d)[0]
+    assert any("reuse an idempotency key" in p for p in problems)
+    assert not any("exactly four" in p for p in problems)
+
+
+def test_r3_fails_when_no_other_user_is_hit_in_the_window(tmp_path):
+    def change(rows):
+        for r in rows:
+            if r["user_id"] != generate.R3_Y and r["captured_at"].startswith("2026-11-13"):
+                r["captured_at"] = "2026-11-01" + r["captured_at"][10:]
+        return rows
+
+    d = _mutate(FIXTURES / "r3-billing", tmp_path / "r3", "charges.csv", change)
+    assert any("fewer than two other users" in p for p in validate_r3.check(d)[0])
+
+
+def test_r3_fails_when_the_worker_never_logged_a_retry(tmp_path):
+    shutil.copytree(FIXTURES / "r3-billing", tmp_path / "r3")
+    log = tmp_path / "r3" / "billing_worker.log"
+    lines = [
+        x
+        for x in log.read_text(encoding="utf-8").splitlines()
+        if "retry 2 for invoice=inv_00217" not in x
+    ]
+    log.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    assert any("followed by a timeout, a retry" in p for p in validate_r3.check(tmp_path / "r3")[0])
+
+
+def test_r3_fails_when_the_invoice_is_not_a_renewal(tmp_path):
+    d = _mutate(
+        FIXTURES / "r3-billing",
+        tmp_path / "r3",
+        "invoices.csv",
+        lambda rows: _set(rows, _y_inv, description="4 x gift card"),
+    )
+    assert any("one invoice, a $33 Plus renewal" in p for p in validate_r3.check(d)[0])
+
+
+def _y_inv(rows):
+    return [r for r in rows if r["user_id"] == generate.R3_Y]
+
+
+def _z(rows):
+    return [r for r in rows if r["user_id"] == generate.R4_Z]
+
+
+def test_r4_fails_without_the_all_user_logging_gap(tmp_path):
+    generate.build_r4(tmp_path / "r4", outage=False)
+    problems, _ = validate_r4.check(tmp_path / "r4")
+    assert any("inside the logging gap" in p for p in problems)
+
+
+def test_r4_fails_without_the_refund(tmp_path):
+    generate.build_r4(tmp_path / "r4", refund=0)
+    problems, _ = validate_r4.check(tmp_path / "r4")
+    assert any("gross and net" in p for p in problems)
+    assert any("duplicate June charge" in p for p in problems)
+
+
+def test_r4_fails_when_another_workload_leads(tmp_path):
+    swap = {"batch-etl": "notebooks", "notebooks": "batch-etl"}
+
+    def change(rows):
+        for r in _z(rows):
+            r["workload"] = swap.get(r["workload"], r["workload"])
+        return rows
+
+    d = _mutate(FIXTURES / "r4-user", tmp_path / "r4", "usage.csv", change)
+    assert any("batch-etl no longer leads" in p for p in validate_r4.check(d)[0])
+
+
+def test_r4_fails_when_z_has_no_usage(tmp_path):
+    d = _mutate(
+        FIXTURES / "r4-user",
+        tmp_path / "r4",
+        "usage.csv",
+        lambda rows: [r for r in rows if r["user_id"] != generate.R4_Z],
+    )
+    assert any("Z has no usage" in p for p in validate_r4.check(d)[0])
+
+
+def test_r4_fails_when_the_open_ticket_is_about_something_else(tmp_path):
+    d = _mutate(
+        FIXTURES / "r4-user",
+        tmp_path / "r4",
+        "support_tickets.csv",
+        lambda rows: _set(
+            rows, lambda rs: [r for r in _z(rs) if r["status"] == "open"], subject="Login issue"
+        ),
+    )
+    assert any("open ticket about failing exports" in p for p in validate_r4.check(d)[0])
+
+
+def test_r4_fails_when_a_plan_history_is_incoherent(tmp_path):
+    shutil.copytree(FIXTURES / "r4-user", tmp_path / "src")
+    changed = {r["user_id"] for r in csv.DictReader((tmp_path / "src" / "plan_changes.csv").open())}
+    victim = sorted(changed - {generate.R4_Z})[0]
+    d = _mutate(
+        tmp_path / "src",
+        tmp_path / "r4",
+        "users.csv",
+        lambda rows: _set(
+            rows, lambda rs: [r for r in rs if r["user_id"] == victim], current_plan="Team"
+        ),
+    )
+    assert any("disagrees with the user's current plan" in p for p in validate_r4.check(d)[0])
+
+
+def test_r3_fails_when_the_last_charge_has_no_logged_request(tmp_path):
+    shutil.copytree(FIXTURES / "r3-billing", tmp_path / "r3")
+    last = _y(list(csv.DictReader((tmp_path / "r3" / "charges.csv").open())))[-1]["request_id"]
+    log = tmp_path / "r3" / "billing_worker.log"
+    log.write_text(log.read_text(encoding="utf-8").replace(last, "req_999999"), encoding="utf-8")
+    assert any(
+        "is not the capture of a logged request" in p for p in validate_r3.check(tmp_path / "r3")[0]
+    )
+
+
+def test_r3_fails_when_the_card_update_follows_the_charges(tmp_path):
+    d = _mutate(
+        FIXTURES / "r3-billing",
+        tmp_path / "r3",
+        "account_events.csv",
+        lambda rows: _set(rows, _y_inv, occurred_at="2026-11-13T23:00:00Z"),
+    )
+    assert any("card update before the charges" in p for p in validate_r3.check(d)[0])

@@ -16,13 +16,14 @@ conditions, and scoring; this script only runs and archives.
   this); they keep the host's model alias. The workspace is created under the
   system temp parent (`TMPDIR`), and its full path is the host's cwd: keeping
   that parent free of labels is the operator's responsibility.
-- R1, R2, X1-X3: the representative suite v1 (issue #115),
+- R1-R4, X1-X3: the representative suite v1 (issue #115),
   `docs/evidence/integration/representative-v1/prereg.md`. Before any host
   call these cells check that the fixture, prompt, prereg, and harness match
   HEAD and that the staged fixture bytes and prompt match the prereg's hashes;
-  they need an explicit `--model`, run in a neutrally named workspace, and give
-  the model a relative `data/` path, so the arm's name and condition never
-  reach the prompt. R3 and R4 are placeholders and are refused at once.
+  they need an explicit `--model` and run in a neutrally named workspace with
+  the fixture staged at `data/`, so the arm's name and condition never reach
+  the prompt. Every prompt but R3's and R4's names that relative `data/` path;
+  R3 and R4 are verbatim user requests that name no path.
 - X4: the representative suite v2 (issues #115, #155),
   `docs/evidence/integration/representative-v2/prereg.md`, run under the same
   checks against its own prereg and fixtures.
@@ -113,8 +114,14 @@ CELLS.update(
             "Using `{DATA}/orders.csv`, what was the average order total at each "
             "store in February 2026? An order's total is unit_price times quantity.",
         ),
-        "R3": (REP, ""),  # placeholder: awaits an owner-supplied user request
-        "R4": (REP, ""),  # placeholder: awaits an owner-supplied user request
+        # R3 and R4 are real user requests the owner supplied, verbatim; they
+        # name no path, so `{DATA}` is absent and the fixture is staged at ./data.
+        "R3": (REP / "r3-billing", "Why was user Y charged $33 four times on November 13?"),
+        "R4": (
+            REP / "r4-user",
+            "Give me a profile of user Z: how much have they spent, what do they do, "
+            "and anything else I should know",
+        ),
         "X1": (
             REP / "x1-supplier",
             "We have to pick one supplier for all 100,000 units next year: stay "
@@ -155,8 +162,7 @@ CELLS["X4"] = (
     "`{DATA}/survey_notes.md`. Leadership will make the change if more than "
     "half of our accounts support it. What share of our accounts supports it?",
 )
-PLACEHOLDERS = frozenset({"R3", "R4"})
-REPRESENTATIVE = frozenset({"R1", "R2", "X1", "X2", "X3"})
+REPRESENTATIVE = frozenset({"R1", "R2", "R3", "R4", "X1", "X2", "X3"})
 PREREG = REPO / "docs/evidence/integration/representative-v1/prereg.md"
 FROZEN_PATHS = (
     "docs/evidence/integration/representative-v1/prereg.md",
@@ -248,8 +254,6 @@ def require_clean(paths: tuple[str, ...] = FROZEN_PATHS, repo: Path = REPO) -> N
 
 
 def cell_prompt(cell: str, data: Path) -> str:
-    if cell in PLACEHOLDERS:
-        raise SystemExit(f"{cell} is a placeholder: its prompt awaits the owner (see the prereg)")
     fixture, template = CELLS[cell]
     if cell == "I4":
         text = (fixture / "PROBLEM.md").read_text(encoding="utf-8")
@@ -521,10 +525,6 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
 
 def main(argv: list[str] | None = None) -> None:
     args = parse_args(argv)
-    if args.cell in PLACEHOLDERS:
-        raise SystemExit(
-            f"{args.cell} is a placeholder: its prompt awaits the owner (see the prereg)"
-        )
     suite = suite_of(args.cell)
     representative = suite is not None
     if args.dry_run:
