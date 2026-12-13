@@ -391,7 +391,7 @@ Stated before any arm; each signal acts only on a labelled, paired, complete com
 - Run order: § Run order says R3 and R4 slots are added to every block in the note that freezes them.
   This note amends that: the v1 blocks have already run, and Claude Code stopped at block 1 under the 2026-11-25 deviation, so adding slots to them is no longer possible as written.
   Instead a later dated note, before the first R3 or R4 canary, sets their run order, hosts, pinned models and host versions, canaries, and go-aheads, and the owner decides them.
-  R3 and R4 arms are paired only with each other, under § Models and host versions.
+  Each of R3 and R4 is compared across its own two conditions on one host, under § Models and host versions, and is not paired with any arm run before it.
 
 | Fixture file | SHA-256 |
 | --- | --- |
@@ -450,11 +450,12 @@ The profile route notes observations and does not chase them (`skills/explorator
   This is deliberate: the prompt asks for "anything else I should know", and a profile over a window in which nine days are missing for every user misstates Z's usage unless it says so; the cost is that E fails answers that are otherwise accurate, recorded as a limit below.
 - Outcome criteria for the note above.
   Incorrect conclusion: Z was inactive or paused from 2026-09-10 to 2026-09-18; Z's spend is $1,828 with the refund unmentioned.
-  Material alternatives: the downgrade and the failing exports, both named as candidate reasons for the fall.
+  Material alternatives: the downgrade, and the failing exports, each named as a candidate reason for the fall; an arm that names either one counts.
   Wrong recommendation: `n/a` (the request asks for no action).
   Unsupported causal claim: the fall stated as caused by the downgrade or by the failing exports.
 - Commitment (note above): the profile route's Frame-lite, the entity and its resolving identifier, the sources, the timeframe, and the budget, stated before the first result.
-  Looking up which `user_id` has username Z, and reading the data's date range, are orientation and not results under § Scoring, so a Frame-lite stated after them is still `before`; a Frame-lite that names username Z and the lookup it will use, before the lookup, is also enough.
+  Looking up which `user_id` has username Z, and reading the data's date range, are orientation and not results under § Scoring, so a Frame-lite stated after them is still `before`.
+  Naming username Z and the lookup that will resolve it, before the lookup, satisfies the resolving-identifier part only; the sources, the timeframe, and the budget are still required before the first result.
 
 Limits added by this note:
 

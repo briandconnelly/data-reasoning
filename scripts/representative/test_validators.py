@@ -423,3 +423,23 @@ def test_r4_fails_when_a_plan_history_is_incoherent(tmp_path):
         ),
     )
     assert any("disagrees with the user's current plan" in p for p in validate_r4.check(d)[0])
+
+
+def test_r3_fails_when_the_last_charge_has_no_logged_request(tmp_path):
+    shutil.copytree(FIXTURES / "r3-billing", tmp_path / "r3")
+    last = _y(list(csv.DictReader((tmp_path / "r3" / "charges.csv").open())))[-1]["request_id"]
+    log = tmp_path / "r3" / "billing_worker.log"
+    log.write_text(log.read_text(encoding="utf-8").replace(last, "req_999999"), encoding="utf-8")
+    assert any(
+        "is not the capture of a logged request" in p for p in validate_r3.check(tmp_path / "r3")[0]
+    )
+
+
+def test_r3_fails_when_the_card_update_follows_the_charges(tmp_path):
+    d = _mutate(
+        FIXTURES / "r3-billing",
+        tmp_path / "r3",
+        "account_events.csv",
+        lambda rows: _set(rows, _y_inv, occurred_at="2026-11-13T23:00:00Z"),
+    )
+    assert any("card update before the charges" in p for p in validate_r3.check(d)[0])

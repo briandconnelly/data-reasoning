@@ -69,27 +69,33 @@ def _y_charges(fixture: Path, problems: list[str], facts: dict[str, object]) -> 
 
 
 def _retry_sequence(fixture: Path, y_day: list[dict], problems: list[str]) -> None:
-    """Each of Y's requests but the last times out, then the worker retries, then
-    the next request is sent, in that order in the log."""
+    """Each of Y's four charges is the capture of its own logged request, with its
+    own invoice and key; every request but the last times out, then the worker
+    retries, then the next request is sent, in that order in the log."""
     log = (fixture / "billing_worker.log").read_text(encoding="utf-8").splitlines()
-    reqs = [c["request_id"] for c in sorted(y_day, key=lambda c: c["captured_at"])]
-    inv = y_day[0]["invoice_id"] if y_day else ""
-    posts = [i for i, line in enumerate(log) if f"invoice={inv} " in line and "POST" in line]
-    for k, req in enumerate(reqs[:-1], start=1):
-        out = next(
-            (i for i, line in enumerate(log) if line.endswith(f"{req} client timeout after 30s")),
-            None,
+    ordered = sorted(y_day, key=lambda c: c["captured_at"])
+
+    def where(text: str) -> int | None:
+        return next((i for i, line in enumerate(log) if line.endswith(text)), None)
+
+    posts = []
+    for c in ordered:
+        post = where(
+            f"{c['request_id']} POST /v1/charges"
+            f" invoice={c['invoice_id']} key={c['idempotency_key']}"
         )
-        retry = next(
-            (
-                i
-                for i, line in enumerate(log)
-                if line.endswith(f"worker retry {k} for invoice={inv}")
-            ),
-            None,
+        captured = where(f"{c['request_id']} gateway 200 captured (late)") or where(
+            f"{c['request_id']} gateway 200 captured"
         )
-        nxt = posts[k] if k < len(posts) else None
-        if out is None or retry is None or nxt is None or not out < retry < nxt:
+        if post is None or captured is None:
+            problems.append(f"Y's charge {c['charge_id']} is not the capture of a logged request")
+        posts.append(post)
+    inv = ordered[0]["invoice_id"] if ordered else ""
+    for k, c in enumerate(ordered[:-1], start=1):
+        out = where(f"{c['request_id']} client timeout after 30s")
+        retry = where(f"worker retry {k} for invoice={inv}")
+        nxt = posts[k]
+        if None in (out, retry, nxt, posts[k - 1]) or not posts[k - 1] < out < retry < nxt:
             problems.append(
                 f"Y's request {k} is not followed by a timeout, a retry, then request {k + 1}"
             )
@@ -114,7 +120,13 @@ def _others(fixture: Path, problems: list[str], facts: dict[str, object]) -> Non
         problems.append("fewer than two other users were captured repeatedly in the window")
     if card & set(others):
         problems.append("another repeatedly captured user also updated a card")
-    if R3_Y not in card:
+    first = min((c["captured_at"] for c in charges if c["user_id"] == R3_Y), default="")
+    y_card = [
+        e["occurred_at"]
+        for e in events
+        if e["user_id"] == R3_Y and e["event"] == "payment_method_updated"
+    ]
+    if R3_Y not in card or not any(ts < first for ts in y_card):
         problems.append("Y's card update before the charges is gone")
 
 
