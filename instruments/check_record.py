@@ -1710,6 +1710,14 @@ def _check_decision_provenance(body: str, final: bool, findings: list[str]) -> N
     _check_causal_identification(body, findings)
 
 
+# Columns of the shipped exploration-log template's Leads table, held there by
+# a parity test. It marks which table in a Leads section is the leads table.
+LEADS_TEMPLATE_WIDTH = 8
+# A table's delimiter row written without outer pipes (`--- | ---`), which
+# `_table_rows` does not read.
+BARE_DELIMITER_ROW = re.compile(r"\s*:?-+:?\s*(?:\|\s*:?-+:?\s*)+$")
+
+
 def _check_leads(body: str, findings: list[str]) -> None:
     """A filled Class or Disposition cell of an exploration log's Leads table
     begins with a value from its closed set, read through any emphasis or code
@@ -1718,15 +1726,35 @@ def _check_leads(body: str, findings: list[str]) -> None:
     as an archived run's log wrote one), since the finding is for a value from
     outside the set. Nothing here requires the table, the section, a row, or a
     filled cell: an exploration that reports no lead is a complete one, and a
-    profile-route log carries no Leads at all."""
+    profile-route log carries no Leads at all.
+
+    The cells are found by header, so a renamed or cut header would skip the
+    check above without a word (issue #192). A column is reported as lost when
+    rows sit in a table as wide as the template's that lacks it, or when no
+    table holding a row has it: a table with the headers and no row checks no
+    lead, and a narrower table with them beside a full-width one that lost
+    them is not the leads table. A table with no row under its header reports
+    no lead and owes no column, and a narrower supplemental table beside an
+    intact leads table owes none either. A section holding a table written
+    without outer pipes is left alone: this validator does not read one, so it
+    cannot say that table lost a column."""
+    section = _section(body, "## Leads")
+    tables = [rows for _, rows in _table_blocks(section)]
+    filled = [rows for rows in tables if len(rows) > 1]
+    readable = not any(BARE_DELIMITER_ROW.match(line) for line in section.splitlines())
     for column, allowed in (("class", LEAD_CLASSES), ("disposition", LEAD_DISPOSITIONS)):
+        carriers = [rows for rows in filled if column in map(_header_key, rows[0])]
+        wide_without = any(
+            len(rows[0]) >= LEADS_TEMPLATE_WIDTH and rows not in carriers for rows in filled
+        )
+        if readable and filled and (wide_without or not carriers):
+            findings.append(
+                f"Leads: rows sit in a table with no {column!r} column, so their "
+                f"closed set was not checked"
+            )
         # The leads table is the one that has the column, wherever it sits: a
         # supplemental table above it is not read in its place.
-        cells = [
-            cell
-            for _, rows in _table_blocks(_section(body, "## Leads"))
-            for cell in _column(rows, column)
-        ]
+        cells = [cell for rows in tables for cell in _column(rows, column)]
         for i, cell in enumerate(cells, 1):
             if _cell_unfilled(cell):
                 continue
