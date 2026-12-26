@@ -462,3 +462,47 @@ Limits added by this note:
 - The exploratory skill's description names "a profile of a named entity" among its triggers, and R4 asks for exactly that, so R4 may activate more readily than other exploration asks.
 - R4's E requires mentioning the logging gap, so an otherwise accurate profile that omits it fails; incorrect conclusion counts a false inactivity claim separately, so the two can be read apart.
 - R3's and R4's fixtures were designed after the requests were seen, by the maintainers' agent, so each fixture's traps are the designer's reading of what the request could hide.
+
+2026-12-26, before the first R3 or R4 canary, run setup for both cells (#115):
+
+- This is the later note the 2026-12-12 freeze note calls for.
+  It changes no prompt, fixture, hash, criterion, or count above, and merging it into `dev` is the owner's decision on everything it sets.
+- Hosts and counts.
+  Two cells × two conditions (plugin, no plugin) × two hosts (Claude Code, Codex) × n=3 = 24 scored arms.
+  One plugin canary per cell per host is run and excluded from scoring: 4 canaries.
+- Models pinned: Claude Code `--model claude-sonnet-5-5`; Codex `-m gpt-6.2-sol`, the ids every earlier arm under this file ran with, so that § Limits fixed in advance's one model per host still holds for the suite.
+  Host versions at this note: Claude Code 2.1.358, codex-cli 0.180.0.
+  Both differ from the versions the earlier arms ran under, which the freeze note already allows for: R3 and R4 are paired with no arm run before them.
+  Whether either host still serves its pinned id is not checked by this note; a canary whose resolved model differs fails the canary criteria, and then no scored arm runs until a further dated note pins a model.
+- Plugin revision: the runtime tree `scripts/build-release-tree.py` builds at `7bd73fb82d21e837eb0fa4cafad9952db4a3a8ad` (plugin version 0.6.0).
+  Arms run from commits that add only notes to this file and archives beside it, and before each arm the operator confirms that no tracked file differs from HEAD and that no runtime path differs from that revision.
+- Run order.
+  Three replicate blocks per host, each holding the four slots once, in the order § Run order's rule gives over these slots alone, `random.Random(20261124 + replicate).shuffle(sorted(slots))`, the same on both hosts:
+  1. R4-plugin, R4-none, R3-plugin, R3-none
+  2. R4-none, R3-none, R3-plugin, R4-plugin
+  3. R4-plugin, R3-plugin, R4-none, R3-none
+
+  The same rule over the original ten slots reproduces the three orders § Run order lists.
+- No early stop.
+  All three blocks run on both hosts whatever any arm loads.
+  The deviation of 2026-11-25, which stopped Claude Code at block 1, does not apply to R3 or R4; a host's comparison is incomplete only through § Invalid executions.
+- Invalid executions: § Invalid executions applies as written, with its cap of three replacements per host counted for these blocks alone.
+- Budget and go-aheads.
+  At most 24 scored arms, 4 canaries, and 6 replacements: 34 host runs, plus the blind scorer's calls.
+  The owner's go-ahead is needed twice: before the canaries, which merging this note gives, and again before the scored arms, after the canaries are reported in a dated note.
+- Canaries are archived under `canaries/` as `<cell>-<host>-canary` and pass on the criteria of the first 2026-11-25 note, read against this note's pins.
+  Canary answers are not scored.
+  Scored arms are archived under `arms/` as `<cell>-<host>-<condition>-<replicate>`, a replacement adding `-r`.
+- Scoring.
+  § Scoring, § Scorers, and § Verdicts apply as written, with the C, E, outcome, and commitment criteria the freeze note gives each cell; the measures of the first 2026-12-12 note apply and stay descriptive.
+  Unnecessary ceremony is `n/a` on both cells.
+  Both cells are reported as representative cells, apart from the routine and the challenge cells.
+- Maintenance decisions.
+  § What would change a maintenance decision names no rule for R3 or R4, and this note adds none.
+  Each cell's label under § Verdicts and its descriptive measures are reported, and no change to a skill, a description, or a reference follows from them without a later decision by the owner that cites its own evidence.
+  Every label § Verdicts can give is therefore reachable with no change following, "not distinguished" included.
+- Codex reasoning effort is not set, as in every earlier Codex arm under this file; the manifest does not record the effective effort.
+- Known departure, as `../representative-v2/prereg.md` discloses in its 2026-12-08 note: a Codex arm lists one user skill, `rex`, from `~/.agents/skills`, in both conditions.
+  Confirmed on 2026-12-26 with `codex debug prompt-input` under a fresh `CODEX_HOME` on codex-cli 0.180.0 and no model call; the render is not archived, so the listing rests on the operator's statement.
+- If a Codex plugin install fails, the harness exits before it writes a manifest (#161); the operator archives the launcher output as `<name>.launcher.log`, and the slot is an invalid execution.
+- The `data_modified` flag is read as the second 2026-11-25 note reads it.
