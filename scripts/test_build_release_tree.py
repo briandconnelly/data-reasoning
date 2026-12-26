@@ -240,6 +240,10 @@ PLACEHOLDERS = {"NNN-slug.md", "ledger.md", "exploration-log.md", "deploys/2026-
 # Names that are not pointers into this tree: a note deleted before it was
 # ever tracked, and a script that belongs to the external skill-creator plugin.
 NOT_A_POINTER = {"potential-new-features.md", "run_eval.py"}
+# Shipped only because Claude Code's review reads it from the default branch.
+# Its reader is a reviewer with a `dev` checkout, and every path it cites is a
+# path in that checkout, so the scan below does not apply to it.
+REVIEWER_ONLY_FILES = {Path("REVIEW.md")}
 
 
 def _repository_only_allowed(md_rel: Path) -> bool:
@@ -254,6 +258,8 @@ def dangling_citations(out: Path) -> list[str]:
     dangling = []
     for md in sorted(out.rglob("*.md")):
         rel = md.relative_to(out)
+        if rel in REVIEWER_ONLY_FILES:
+            continue
         skill_root = out / "skills" / rel.parts[1] if rel.parts[:1] == ("skills",) else None
         for cited in sorted(cited_relative_paths(md.read_text())):
             candidates = [md.parent / cited, out / cited, out / "skills" / cited]
