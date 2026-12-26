@@ -9,6 +9,7 @@ It says where a reviewer's attention goes and how to grade what it finds.
 
 `scripts/build-release-tree.py` is the only statement of what an install receives.
 Treat a path it copies as shipped and every other path as dev-only.
+`REVIEW.md` is the one exception: it is copied only so automated review can read it from `main`, so treat it as dev-only.
 Each skill's `decisions/` directory ships.
 
 ## What Important means here
@@ -16,7 +17,7 @@ Each skill's `decisions/` directory ships.
 Reserve Important for a finding in one of these classes.
 
 - **Shipped behavior.**
-  Agent-read prose under `skills/*/SKILL.md` and `skills/*/references/` is executable: an edit that changes which skill runs, what evidence suffices, what conclusion is allowed, or what the user receives can be Important when every gate passes.
+  Agent-read prose under `skills/*/SKILL.md`, `skills/*/references/`, and `output-styles/` is executable: an edit that changes which skill runs, what evidence suffices, what conclusion is allowed, or what the user receives can be Important when every gate passes.
   So is a change that makes `instruments/check_record.py` or the hook accept a record it should reject, reject one the skill's template produces, or misreport a write it could not check.
 - **A claim that outruns its evidence.**
   `README.md`, `CHANGELOG.md`, `docs/evidence-status.md`, a run record, or a decision record states a result, count, host, model, revision, or validator capability that the file it cites does not state.

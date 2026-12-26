@@ -242,8 +242,12 @@ PLACEHOLDERS = {"NNN-slug.md", "ledger.md", "exploration-log.md", "deploys/2026-
 NOT_A_POINTER = {"potential-new-features.md", "run_eval.py"}
 # Shipped only because Claude Code's review reads it from the default branch.
 # Its reader is a reviewer with a `dev` checkout, and every path it cites is a
-# path in that checkout, so the scan below does not apply to it.
+# path in that checkout, so the release-tree scan below skips it; a separate
+# test below checks those citations against REPO instead.
 REVIEWER_ONLY_FILES = {Path("REVIEW.md")}
+# Bare filenames used as shorthand in REVIEW.md after the full path or
+# directory has been named.
+REVIEWER_SHORTHANDS = {"PROTOCOL.md", "SKILL.md"}
 
 
 def _repository_only_allowed(md_rel: Path) -> bool:
@@ -274,6 +278,30 @@ def dangling_citations(out: Path) -> list[str]:
                 continue
             dangling.append(f"{rel} -> {cited}")
     return dangling
+
+
+def dangling_repo_citations(md: Path, repo: Path = REPO) -> list[str]:
+    """Cited relative paths in a reviewer-only file that do not exist in repo."""
+    return [
+        f"{md.name} -> {cited}"
+        for cited in sorted(cited_relative_paths(md.read_text()))
+        if cited not in REVIEWER_SHORTHANDS and not (repo / cited).exists()
+    ]
+
+
+def test_the_reviewer_citation_scan_can_see_a_planted_dangle(tmp_path):
+    md = tmp_path / "REVIEW.md"
+    md.write_text("see `scripts/does-not-exist.py`\n")
+    assert dangling_repo_citations(md, repo=REPO) == ["REVIEW.md -> scripts/does-not-exist.py"]
+
+
+def test_reviewer_only_files_cite_existing_repo_paths():
+    for rel in sorted(REVIEWER_ONLY_FILES):
+        md = REPO / rel
+        cited = cited_relative_paths(md.read_text()) - REVIEWER_SHORTHANDS
+        assert cited, f"expected at least one repo path citation in {rel}"
+        dangling = dangling_repo_citations(md, repo=REPO)
+        assert not dangling, f"citations in {rel} missing from repo: {dangling}"
 
 
 def test_the_dangle_scan_can_see_a_planted_dangle(tmp_path):
