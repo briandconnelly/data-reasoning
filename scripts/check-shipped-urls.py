@@ -49,11 +49,14 @@ URL = re.compile(
 FULL_SHA = re.compile(r"^[0-9a-f]{40}$")
 # Inline `[text](target)` or `[text](target "title")`, and a reference
 # definition `[label]: target` at the start of a line. A link has its opening
-# bracket; `<target>` is unwrapped and may hold spaces; a bare target may hold
-# one level of balanced parentheses.
+# bracket, and its label may hold one level of brackets, an image for one
+# (`[![alt](a.png)](b.md)`); `<target>` is unwrapped and may hold spaces; a
+# bare target may hold one level of balanced parentheses. The pattern sits in
+# a lookahead so a link inside another link's label is found as well.
 INLINE_LINK = re.compile(
-    r"\[[^\]]*\]\(\s*(?:<(?P<angle>[^>]*)>|(?P<target>(?:[^()\s]|\([^()\s]*\))+))"
-    r"(?:\s+[^)]*)?\)"
+    r"(?=\[(?:[^\[\]]|\[[^\[\]]*\])*\]"
+    r"\(\s*(?:<(?P<angle>[^>]*)>|(?P<target>(?:[^()\s]|\([^()\s]*\))+))"
+    r"(?:\s+[^)]*)?\))"
 )
 REFERENCE_LINK = re.compile(r"^\s{0,3}\[[^\]]+\]:\s*(?:<(?P<angle>[^>]*)>|(?P<target>\S+))")
 SCHEME = re.compile(r"^[A-Za-z][A-Za-z0-9+.-]*:")
@@ -147,6 +150,10 @@ def scan(tree: Path, repo: Path) -> list[str]:
             if file.suffix != ".md":
                 continue
             opened = FENCE.match(line)
+            # A backtick fence's info string holds no backtick (CommonMark):
+            # a line opening with an inline code span is ordinary text.
+            if fence is None and opened and opened[1][0] == "`" and "`" in line[opened.end() :]:
+                opened = None
             if fence is None and opened:
                 fence = opened[1]
                 continue

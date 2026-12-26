@@ -177,3 +177,21 @@ def test_relative_links_are_read_in_markdown_only(tree):
 
 def test_the_shipped_tree_passes():
     assert mod.main() == 0
+
+
+def test_backtick_run_with_an_info_string_backtick_is_not_a_fence(tree):
+    """PR #189 review: a line that opens with an inline triple-backtick span is
+    not a fence opener (CommonMark), and read as one it hid every later link."""
+    failures = scan_with(tree, "```code``` inline\n\n[broken](evidence/missing.md)\n")
+    assert [f.split(": ")[1] for f in failures] == ["evidence/missing.md"]
+    assert scan_with(tree, "~~~ a`b\n[in a tilde fence](evidence/missing.md)\n~~~\n") == []
+
+
+def test_link_label_holding_brackets_is_read(tree):
+    text = "[![alt](gone.png)](evidence/missing.md)\n[see [x]](evidence/other.md)\n"
+    failures = scan_with(tree, text)
+    assert sorted(f.split(": ")[1] for f in failures) == [
+        "evidence/missing.md",
+        "evidence/other.md",
+        "gone.png",
+    ]
