@@ -40,7 +40,7 @@ Everything else is Nit at most.
 
 - Cite `file:line`, and name the file that owns the rule or the artifact that holds the evidence.
 - For a validator, checker, or scorer defect, give the exact input and what the code does with it, and run it when you can.
-- For a claim mismatch, quote the claim and the sentence of the cited record it disagrees with.
+- For a claim mismatch, quote the claim and the sentence of the cited record it disagrees with, or say that the record is silent on it and where you looked.
 - Report a mismatch only after opening the cited record.
 - Say whether the change introduces the defect or exposes an inherited one to new inputs.
 
@@ -91,7 +91,8 @@ In a pull request that is mostly archived runs, read the preregistration and any
 Open a transcript, manifest, or scratch file only to settle a specific score, exclusion, or sentence in the results.
 
 - The comparison can tell the competing behaviors apart, and no score depends on information the scorer did not have.
-- Counts of arms, canaries, retries, and voids reconcile with the files in the artifact directory, and canaries are not scored.
+- Counts of arms, canaries, retries, and voids reconcile with the files in the artifact directory.
+- Canaries are handled as `PROTOCOL.md` step 4 requires.
 - Each void or exclusion applies a rule the preregistration states, to every arm it fits.
 - A claim that something did not happen rests on an archive that would have recorded it.
 - Each quoted arm passage appears in the archived file it is attributed to, which `PROTOCOL.md` step 6 says no hook checks.
