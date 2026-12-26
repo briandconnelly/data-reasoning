@@ -6,7 +6,7 @@ Scope and limits are owned by
 skills/hypothesis-driven-analysis/decisions/006-instruments-are-not-a-live-self-check.md;
 this file enacts that scope and does not restate it. Operationally: it checks
 required sections, closed vocabularies, the presence and non-emptiness of
-each record kind's required slots, and the pairings between filled values
+each record kind's required slots, and the checks on filled values
 that docs/record-validation.md lists; it suspends completeness findings while a
 record still carries template placeholders or `pending` slots (the skills
 mandate writing the template before filling it).
@@ -1278,16 +1278,32 @@ def _check_claim(value: str, where: str, findings: list[str], final: bool = Fals
     )
 
 
+MARKERS = re.compile(r"[*`]|(?<![A-Za-z0-9])_+|_+(?![A-Za-z0-9])")
+
+
+def _unmarked(text: str) -> str:
+    """`text` without its emphasis and code markers, which are presentation
+    only: `**provenance:** x`, `provenance: **x**` and `_x_ (note)` read as
+    their plain spellings. An underscore inside a word is kept."""
+    return MARKERS.sub("", text)
+
+
+def _provenance_mentions(line: str) -> list[str]:
+    """The class each `provenance:` marker on a line names, read through any
+    emphasis or code markers around the label or the class."""
+    return PROVENANCE_MENTION.findall(_unmarked(line))
+
+
 def _check_provenance_vocab(body: str, findings: list[str]) -> None:
-    """Every `provenance:` mention on a decide slot, and every provenance
-    cell of the Evidence table, names a class from the closed set; and
-    no number in Evidence and update is given the `sensitivity-only` class."""
+    """Every `provenance:` mention in a decide section -- on a slot's own
+    line, on the lines its value wraps onto, or in a table row -- and every
+    provenance cell of the Evidence table, names a class from the closed set;
+    and no number in Evidence and update is given the `sensitivity-only`
+    class."""
     for heading in ("## Decision frame", "## Evidence and update", "## Robustness"):
         section = _section(body, heading)
         for line in section.splitlines():
-            if not line.strip().startswith(("- ", "|")):
-                continue
-            for cls in PROVENANCE_MENTION.findall(_unemphasize(line.strip())):
+            for cls in _provenance_mentions(line):
                 if cls not in PROVENANCE:
                     findings.append(
                         f"{heading}: provenance {cls!r} is not in the closed set "
@@ -1304,17 +1320,21 @@ def _check_provenance_vocab(body: str, findings: list[str]) -> None:
 
 def _assigns_sensitivity_only(evidence: str) -> bool:
     """Whether Evidence and update gives a number the `sensitivity-only` class:
-    a `provenance: sensitivity-only` mention on a slot line, or an Evidence
-    table provenance cell that reads it. A table row's other cells are not
-    read: a source or conditioning cell that names the class, or quotes the
-    whole marker -- saying a swept prior moved to Robustness, for one --
-    assigns nothing and is not a finding."""
+    a `provenance: sensitivity-only` mention outside a table -- on a slot's
+    own line or a line its value wraps onto -- or a provenance cell that reads
+    it, in whichever of the section's tables has that column. A table row's
+    other cells are not read: a source or conditioning cell that names the
+    class, or quotes the whole marker -- saying a swept prior moved to
+    Robustness, for one -- assigns nothing and is not a finding. Emphasis and
+    code markers around the label or the class are presentation only."""
     for line in evidence.splitlines():
-        stripped = _unemphasize(line.strip())
-        if stripped.startswith("- ") and "sensitivity-only" in PROVENANCE_MENTION.findall(stripped):
+        if not line.strip().startswith("|") and "sensitivity-only" in _provenance_mentions(line):
             return True
-    cells = _column(_table_rows(evidence), "provenance")
-    return any(_leading_token(cell, {"sensitivity-only"}) for cell in cells)
+    return any(
+        _leading_token(_unmarked(cell), {"sensitivity-only"})
+        for _, rows in _table_blocks(evidence)
+        for cell in _column(rows, "provenance")
+    )
 
 
 def _check_no_prior_form(evidence: str, findings: list[str]) -> None:
@@ -1692,7 +1712,8 @@ def _check_decision_provenance(body: str, final: bool, findings: list[str]) -> N
 
 def _check_leads(body: str, findings: list[str]) -> None:
     """A filled Class or Disposition cell of an exploration log's Leads table
-    begins with a value from its closed set; an annotation after the value is
+    begins with a value from its closed set, read through any emphasis or code
+    markers; an annotation after the value is
     legitimate, and so is a list of set values (`data-quality / descriptive`,
     as an archived run's log wrote one), since the finding is for a value from
     outside the set. Nothing here requires the table, the section, a row, or a
@@ -1709,8 +1730,9 @@ def _check_leads(body: str, findings: list[str]) -> None:
         for i, cell in enumerate(cells, 1):
             if _cell_unfilled(cell):
                 continue
-            if _leading_token(cell, allowed) is None and not _mentions_only(
-                cell.replace("/", ","), allowed
+            plain = _unmarked(cell)
+            if _leading_token(plain, allowed) is None and not _mentions_only(
+                plain.replace("/", ","), allowed
             ):
                 findings.append(
                     f"Leads row {i}: {column} {_normalize(cell)!r} is not a value from the "
@@ -1727,8 +1749,10 @@ def _check_voi_coupling(body: str, findings: list[str]) -> None:
     """The VoI record's slot pairings, structurally (SKILL.md § The VoI Route):
     which verdicts a Value basis admits, what an unavailable Signal model or an
     unstated Cost forces, and the Upper bound sentinels. Sentinels and tokens
-    only, each read exactly: no quantity is parsed or compared, an annotated
-    sentinel is left alone, and a Signal model's provenance is not read. Those
+    only, each read whole: no quantity is parsed or compared, an annotated
+    sentinel is left alone, and a Signal model's provenance is not read. A
+    sentinel's case and a terminal period are presentation, as `_contentless`
+    reads them. Those
     stay the dev checker's (skills/decision-analysis/tests/check_decision.py).
     A pairing is judged only when both of its slots are filled, so a record
     mid-fill owes none."""
@@ -1746,7 +1770,14 @@ def _check_voi_coupling(body: str, findings: list[str]) -> None:
     basis_value, verdict_value = filled("Value basis"), filled("Verdict")
     basis = _leading_token(basis_value, VOI_VALUE_BASES) if basis_value else None
     verdict = _leading_token(verdict_value, VOI_VERDICTS) if verdict_value else None
-    signal, bound, cost = filled("Signal model"), filled("Upper bound"), filled("Cost")
+
+    def sentinel(label: str) -> str | None:
+        """The slot's filled value as a sentinel is compared: without emphasis
+        or code markers, lower-cased, a terminal period dropped."""
+        value = filled(label)
+        return None if value is None else _unmarked(value).strip().rstrip(".").strip().lower()
+
+    signal, bound, cost = sentinel("Signal model"), sentinel("Upper bound"), sentinel("Cost")
     where = "## VoI:"
     ref = "(SKILL.md § The VoI Route)"
 
@@ -1766,7 +1797,7 @@ def _check_voi_coupling(body: str, findings: list[str]) -> None:
         )
     if basis == "signal-model" and bound is not None and bound != "not applicable":
         findings.append(
-            f"{where} with Value basis 'signal-model' the Upper bound slot reads exactly "
+            f"{where} with Value basis 'signal-model' the Upper bound slot reads "
             f"'not applicable'; found {bound!r} {ref}"
         )
     if basis == "upper-bound" and bound == "not applicable":

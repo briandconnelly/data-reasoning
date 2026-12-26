@@ -2849,7 +2849,7 @@ def test_legal_voi_pairings_pass(slots, verdict):
                 "- Upper bound: not applicable", "- Upper bound: 1.5 incident-equivalents"
             ),
             "worth-it",
-            "reads exactly 'not applicable'",
+            "slot reads 'not applicable'",
         ),
         (
             VOI_BOUND_SLOTS.replace(
@@ -3076,3 +3076,97 @@ def test_lead_vocabulary_is_read_past_a_supplemental_table():
     leads = LEADS.format(cls="root cause", disposition="certified").replace("\n## Leads\n", "")
     findings = cr.check(EXPLORE_LOG + summary + leads, final=True)
     assert len(findings) == 2, findings  # noqa: PLR2004 -- one per column
+
+
+# PR #189 review: the narrowed sensitivity-only check read a slot's opening
+# line and the section's first table only, so an assignment that was wrapped,
+# emphasized, or tabled below a supplemental table passed where the substring
+# test it replaced had caught it.
+SENSITIVITY_FINDING = "sensitivity-only provenance may not appear here"
+
+
+@pytest.mark.parametrize(
+    "slot",
+    [
+        "- Prior odds:\n  1:1 — provenance: sensitivity-only",
+        "- Prior odds:\n1:1 — provenance: sensitivity-only",
+        "- Prior odds: 1:1 — **provenance:** sensitivity-only",
+        "- Prior odds: 1:1 — provenance: **sensitivity-only**",
+        "- Prior odds: 1:1 — _provenance:_ `sensitivity-only`",
+    ],
+)
+def test_sensitivity_only_assignment_is_caught_however_the_slot_is_written(slot):
+    bad = GOOD_DECISION.replace("- Prior odds: 1:1 — provenance: user-elicited", slot)
+    assert bad != GOOD_DECISION
+    for final in (False, True):
+        assert any(SENSITIVITY_FINDING in f for f in cr.check(bad, final=final))
+
+
+@pytest.mark.parametrize(
+    "cell", ["**sensitivity-only** (swept)", "`sensitivity-only` — swept", "*sensitivity-only*"]
+)
+def test_sensitivity_only_provenance_cell_is_caught_through_emphasis(cell):
+    bad = GOOD_DECISION.replace(
+        "| T1 consistent | 2 | estimated-from-data-in-hand |", f"| T1 consistent | 2 | {cell} |"
+    )
+    assert bad != GOOD_DECISION
+    assert any(SENSITIVITY_FINDING in f for f in cr.check(bad, final=True))
+
+
+def test_sensitivity_only_cell_below_a_supplemental_table_is_caught():
+    bad = GOOD_DECISION.replace(
+        "| T1 consistent | 2 | estimated-from-data-in-hand |",
+        "| T1 consistent | 2 | sensitivity-only |",
+    ).replace(
+        "- Prior odds: 1:1",
+        "| batch | rows |\n| --- | --- |\n| b1 | 10 |\n\n- Prior odds: 1:1",
+    )
+    assert "| batch | rows |" in bad
+    assert any(SENSITIVITY_FINDING in f for f in cr.check(bad, final=True))
+
+
+def test_wrapped_provenance_mention_is_held_to_the_closed_set():
+    bad = GOOD_DECISION.replace(
+        "- Prior odds: 1:1 — provenance: user-elicited",
+        "- Prior odds:\n  1:1 — provenance: **made-up**",
+    )
+    assert any("provenance 'made-up' is not in the closed set" in f for f in cr.check(bad))
+
+
+@pytest.mark.parametrize(
+    ("cls", "disposition"),
+    [
+        ("pattern", "**handed-off** (hypothesis-driven-analysis)"),
+        ("pattern", "`handed-off` (hypothesis-driven-analysis)"),
+        ("**pattern** — strong", "reported"),
+        ("_data-quality_ / `descriptive`", "__dropped__; out of scope"),
+    ],
+)
+def test_lead_vocabulary_reads_through_emphasis_beside_an_annotation(cls, disposition):
+    assert cr.check(_explore(cls, disposition), final=True) == []
+
+
+def test_lead_vocabulary_still_rejects_an_emphasized_value_outside_the_set():
+    findings = cr.check(_explore("pattern", "**certified** (by me)"), final=True)
+    assert any("Leads row 1: disposition" in f for f in findings), findings
+
+
+@pytest.mark.parametrize("cost", ["None stated", "none stated.", "**None stated.**"])
+def test_voi_cost_sentinel_is_read_through_case_and_a_terminal_period(cost):
+    slots = VOI_SLOTS.replace("Cost: 1.0 incident-equivalents", f"Cost: {cost}")
+    assert slots != VOI_SLOTS
+    assert any("Cost 'none stated'" in f for f in _voi_findings(_voi(slots, "worth-it")))
+    assert _voi_findings(_voi(slots, "break-even-only")) == []
+
+
+def test_voi_signal_and_bound_sentinels_are_read_through_case_and_a_period():
+    unavailable = VOI_SLOTS.replace("Signal model: a 2-week holdout", "Signal model: Unavailable.")
+    assert any(
+        "Signal model 'unavailable'" in f for f in _voi_findings(_voi(unavailable, "worth-it"))
+    )
+    capital = VOI_SLOTS.replace("Upper bound: not applicable", "Upper bound: Not applicable.")
+    assert _voi_findings(_voi(capital, "worth-it")) == []
+    no_bound = VOI_BOUND_SLOTS.replace(
+        "Upper bound: 50 incident-equivalents", "Upper bound: Unavailable"
+    ).replace("Cost: none stated", "Cost: 2 incident-equivalents")
+    assert any("needs a finite" in f for f in _voi_findings(_voi(no_bound, "not-worth-it")))

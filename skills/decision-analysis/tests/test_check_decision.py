@@ -406,6 +406,39 @@ def test_sensitivity_only_named_in_a_source_cell_is_not_an_assignment():
     assert not any("sensitivity-only" in msg for msg in check(quoted))
 
 
+@pytest.mark.parametrize(
+    "slot",
+    [
+        "- Prior odds:\n  0.25–1.0 — provenance: sensitivity-only",
+        "- Prior odds: 0.25–1.0 — **provenance:** sensitivity-only",
+        "- Prior odds: 0.25–1.0 — provenance: **sensitivity-only**",
+    ],
+)
+def test_sensitivity_only_assignment_fails_however_the_slot_is_written(slot):
+    """PR #189 review: a wrapped or emphasized assignment passed the narrowed
+    check, where the substring test it replaced had caught it."""
+    bad = replace_once(
+        VALID_DECIDE, "- Prior odds: 0.25–1.0 — provenance: externally-sourced", slot
+    )
+    assert any("sensitivity-only provenance may not appear" in msg for msg in check(bad))
+
+
+@pytest.mark.parametrize("cell", ["sensitivity-only", "**sensitivity-only** (swept)"])
+def test_sensitivity_only_cell_below_a_supplemental_table_fails(cell):
+    row = next(
+        ln
+        for ln in VALID_DECIDE.splitlines()
+        if ln.lstrip().startswith("|") and "estimated-from-data-in-hand" in ln
+    )
+    bad = replace_once(VALID_DECIDE, row, row.replace("estimated-from-data-in-hand", cell))
+    bad = replace_once(
+        bad,
+        "- Prior odds: 0.25",
+        "| batch | rows |\n| --- | --- |\n| b1 | 10 |\n\n- Prior odds: 0.25",
+    )
+    assert any("sensitivity-only provenance may not appear" in msg for msg in check(bad))
+
+
 def test_causal_claim_without_identification_basis_fails():
     bad = replace_once(VALID_DECIDE, "- Claim class: descriptive", "- Claim class: causal")
     assert any("Identification basis" in msg for msg in check(bad))
