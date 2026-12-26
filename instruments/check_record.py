@@ -1718,15 +1718,24 @@ def _check_leads(body: str, findings: list[str]) -> None:
     as an archived run's log wrote one), since the finding is for a value from
     outside the set. Nothing here requires the table, the section, a row, or a
     filled cell: an exploration that reports no lead is a complete one, and a
-    profile-route log carries no Leads at all."""
+    profile-route log carries no Leads at all.
+
+    The cells are found by header, so a Leads section that holds rows while no
+    table in it carries the column is reported (issue #192): a renamed or cut
+    header would otherwise skip the check above without a word. A table with
+    no row under its header reports no lead and owes no column."""
+    tables = [rows for _, rows in _table_blocks(_section(body, "## Leads"))]
+    has_rows = any(len(rows) > 1 for rows in tables)
     for column, allowed in (("class", LEAD_CLASSES), ("disposition", LEAD_DISPOSITIONS)):
+        if has_rows and not any(
+            _header_key(h) == column for rows in tables if rows for h in rows[0]
+        ):
+            findings.append(
+                f"Leads: no table has a {column!r} column, so its closed set was not checked"
+            )
         # The leads table is the one that has the column, wherever it sits: a
         # supplemental table above it is not read in its place.
-        cells = [
-            cell
-            for _, rows in _table_blocks(_section(body, "## Leads"))
-            for cell in _column(rows, column)
-        ]
+        cells = [cell for rows in tables for cell in _column(rows, column)]
         for i, cell in enumerate(cells, 1):
             if _cell_unfilled(cell):
                 continue

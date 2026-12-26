@@ -3078,6 +3078,70 @@ def test_lead_vocabulary_is_read_past_a_supplemental_table():
     assert len(findings) == 2, findings  # noqa: PLR2004 -- one per column
 
 
+# Issue #192: the vocabulary check finds its cells by header, so a Leads table
+# whose Class or Disposition header was renamed or cut skipped it silently.
+def _leads_findings(record: str) -> list[str]:
+    return [f for f in cr.check(record, final=True) if f.startswith("Leads")]
+
+
+@pytest.mark.parametrize(
+    ("old", "new", "missing"),
+    [
+        ("| Class |", "| Type |", ["class"]),
+        ("| Disposition |", "| Status |", ["disposition"]),
+        ("| Class |", "|", ["class"]),
+    ],
+)
+def test_leads_table_with_rows_and_a_lost_column_is_reported(old, new, missing):
+    record = _explore("banana", "shelved").replace(old, new)
+    lost = [f for f in _leads_findings(record) if "no table has" in f]
+    assert len(lost) == len(missing), lost
+    for column, finding in zip(missing, lost, strict=True):
+        assert repr(column) in finding
+
+
+def test_leads_table_with_both_headers_renamed_reports_both():
+    record = (
+        _explore("banana", "shelved")
+        .replace("| Class |", "| Kind |")
+        .replace("| Disposition |", "| Status |")
+    )
+    lost = [f for f in _leads_findings(record) if "no table has" in f]
+    assert len(lost) == 2, lost  # noqa: PLR2004 -- one per column
+
+
+def test_lost_column_is_reported_beside_a_supplemental_table():
+    summary = "\n## Leads\n\n| family | looks |\n| --- | --- |\n| time | 2 |\n"
+    leads = (
+        LEADS.format(cls="banana", disposition="reported")
+        .replace("\n## Leads\n", "")
+        .replace("| Class |", "| Type |")
+    )
+    lost = _leads_findings(EXPLORE_LOG + summary + leads)
+    assert len(lost) == 1, lost
+    assert "'class'" in lost[0]
+
+
+@pytest.mark.parametrize(
+    "leads",
+    [
+        "",  # no Leads section
+        "\n## Leads\n\n(none)\n",  # a section with no table
+        # the template's header with no lead under it, headers reshaped or not
+        "\n## Leads\n\n| id | Statement | Kind | Status |\n| --- | --- | --- | --- |\n",
+    ],
+)
+def test_leads_without_a_row_owe_no_column(leads):
+    assert _leads_findings(EXPLORE_LOG + leads) == []
+
+
+def test_intact_leads_table_reports_no_lost_column():
+    assert _leads_findings(_explore("pattern", "reported")) == []
+    supplemental_first = "\n## Leads\n\n| family | looks |\n| --- | --- |\n| time | 2 |\n"
+    leads = LEADS.format(cls="pattern", disposition="reported").replace("\n## Leads\n", "")
+    assert _leads_findings(EXPLORE_LOG + supplemental_first + leads) == []
+
+
 # PR #189 review: the narrowed sensitivity-only check read a slot's opening
 # line and the section's first table only, so an assignment that was wrapped,
 # emphasized, or tabled below a supplemental table passed where the substring
