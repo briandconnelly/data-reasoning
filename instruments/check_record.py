@@ -5,8 +5,9 @@
 Scope and limits are owned by
 skills/hypothesis-driven-analysis/decisions/006-instruments-are-not-a-live-self-check.md;
 this file enacts that scope and does not restate it. Operationally: it checks
-required sections, closed vocabularies, and the presence and non-emptiness of
-each record kind's required slots; it suspends completeness findings while a
+required sections, closed vocabularies, the presence and non-emptiness of
+each record kind's required slots, and the pairings between filled values
+that docs/record-validation.md lists; it suspends completeness findings while a
 record still carries template placeholders or `pending` slots (the skills
 mandate writing the template before filling it).
 
@@ -1303,15 +1304,14 @@ def _check_provenance_vocab(body: str, findings: list[str]) -> None:
 
 def _assigns_sensitivity_only(evidence: str) -> bool:
     """Whether Evidence and update gives a number the `sensitivity-only` class:
-    a `provenance: sensitivity-only` mention on a slot or table line, or an
-    Evidence table provenance cell that reads it. A source or conditioning
-    cell that only names the class -- saying a swept prior moved to Robustness,
-    for one -- assigns nothing and is not a finding."""
+    a `provenance: sensitivity-only` mention on a slot line, or an Evidence
+    table provenance cell that reads it. A table row's other cells are not
+    read: a source or conditioning cell that names the class, or quotes the
+    whole marker -- saying a swept prior moved to Robustness, for one --
+    assigns nothing and is not a finding."""
     for line in evidence.splitlines():
         stripped = _unemphasize(line.strip())
-        if stripped.startswith(("- ", "|")) and "sensitivity-only" in PROVENANCE_MENTION.findall(
-            stripped
-        ):
+        if stripped.startswith("- ") and "sensitivity-only" in PROVENANCE_MENTION.findall(stripped):
             return True
     cells = _column(_table_rows(evidence), "provenance")
     return any(_leading_token(cell, {"sensitivity-only"}) for cell in cells)
@@ -1698,9 +1698,15 @@ def _check_leads(body: str, findings: list[str]) -> None:
     outside the set. Nothing here requires the table, the section, a row, or a
     filled cell: an exploration that reports no lead is a complete one, and a
     profile-route log carries no Leads at all."""
-    rows = _table_rows(_section(body, "## Leads"))
     for column, allowed in (("class", LEAD_CLASSES), ("disposition", LEAD_DISPOSITIONS)):
-        for i, cell in enumerate(_column(rows, column), 1):
+        # The leads table is the one that has the column, wherever it sits: a
+        # supplemental table above it is not read in its place.
+        cells = [
+            cell
+            for _, rows in _table_blocks(_section(body, "## Leads"))
+            for cell in _column(rows, column)
+        ]
+        for i, cell in enumerate(cells, 1):
             if _cell_unfilled(cell):
                 continue
             if _leading_token(cell, allowed) is None and not _mentions_only(
@@ -1729,8 +1735,13 @@ def _check_voi_coupling(body: str, findings: list[str]) -> None:
     section = _section(body, "## VoI")
 
     def filled(label: str) -> str | None:
+        """The slot's value, or None while it is template state in any
+        spelling, or is another bullet the slot reader took as this empty
+        slot's continuation."""
         value = _slot_value(section, label)
-        return None if value is None or _unfilled(value) else _normalize(value)
+        if value is None or _cell_unfilled(value) or value.startswith("- "):
+            return None
+        return _normalize(value)
 
     basis_value, verdict_value = filled("Value basis"), filled("Verdict")
     basis = _leading_token(basis_value, VOI_VALUE_BASES) if basis_value else None

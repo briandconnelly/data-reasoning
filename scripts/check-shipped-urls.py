@@ -48,10 +48,14 @@ URL = re.compile(
 )
 FULL_SHA = re.compile(r"^[0-9a-f]{40}$")
 # Inline `[text](target)` or `[text](target "title")`, and a reference
-# definition `[label]: target` at the start of a line. `<target>` is unwrapped
-# and, in an inline link, may hold spaces.
-INLINE_LINK = re.compile(r"\]\(\s*(?:<(?P<angle>[^>]*)>|(?P<target>[^)\s]+))(?:\s+[^)]*)?\)")
-REFERENCE_LINK = re.compile(r"^\s{0,3}\[[^\]]+\]:\s*<?(?P<target>[^\s>]+)>?")
+# definition `[label]: target` at the start of a line. A link has its opening
+# bracket; `<target>` is unwrapped and may hold spaces; a bare target may hold
+# one level of balanced parentheses.
+INLINE_LINK = re.compile(
+    r"\[[^\]]*\]\(\s*(?:<(?P<angle>[^>]*)>|(?P<target>(?:[^()\s]|\([^()\s]*\))+))"
+    r"(?:\s+[^)]*)?\)"
+)
+REFERENCE_LINK = re.compile(r"^\s{0,3}\[[^\]]+\]:\s*(?:<(?P<angle>[^>]*)>|(?P<target>\S+))")
 SCHEME = re.compile(r"^[A-Za-z][A-Za-z0-9+.-]*:")
 FENCE = re.compile(r"^ {0,3}(`{3,}|~{3,})")
 CODE_SPAN = re.compile(r"(`+)(?!`).*?(?<!`)\1(?!`)")
@@ -100,12 +104,11 @@ def relative_targets(line: str) -> list[str]:
     """Relative link targets on one Markdown line, inline code spans aside:
     no scheme, not a bare fragment."""
     line = CODE_SPAN.sub("", line)
-    found = [
-        m["angle"] if m["angle"] is not None else m["target"] for m in INLINE_LINK.finditer(line)
-    ]
+    matches = list(INLINE_LINK.finditer(line))
     ref = REFERENCE_LINK.match(line)
     if ref:
-        found.append(ref["target"])
+        matches.append(ref)
+    found = [m["angle"] if m["angle"] is not None else m["target"] for m in matches]
     return [t for t in found if not SCHEME.match(t) and not t.startswith(("#", "//"))]
 
 

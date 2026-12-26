@@ -421,13 +421,14 @@ def _table_rows(section_text: str) -> list[list[str]]:
 
 def _assigns_sensitivity_only(evidence: str) -> bool:
     """Whether Evidence and update gives a number the `sensitivity-only` class:
-    a `provenance: sensitivity-only` mention on a slot or table line, or an
-    Evidence table provenance cell that reads it. A source or conditioning
-    cell that only names the class assigns nothing. Mirrors the function of
-    the same name in instruments/check_record.py."""
+    a `provenance: sensitivity-only` mention on a slot line, or an Evidence
+    table provenance cell that reads it. A table row's other cells are not
+    read, so a source or conditioning cell that names the class assigns
+    nothing. Mirrors the function of the same name in
+    instruments/check_record.py."""
     for line in evidence.splitlines():
         stripped = line.strip()
-        if stripped.startswith(("- ", "|")) and "sensitivity-only" in _PROVENANCE_MENTION.findall(
+        if stripped.startswith("- ") and "sensitivity-only" in _PROVENANCE_MENTION.findall(
             stripped
         ):
             return True

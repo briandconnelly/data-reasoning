@@ -3042,3 +3042,37 @@ def test_sensitivity_only_named_in_a_source_cell_is_not_an_assignment():
     )
     assert noted != GOOD_DECISION
     assert not any("sensitivity-only" in f for f in cr.check(noted, final=True))
+
+
+# Codex review of this change, 2026-12-25: three ways the new checks misread.
+@pytest.mark.parametrize("unfilled", ["\u2026", "...", "TBD \u2026", "`...`"])
+def test_voi_pairing_skips_every_ellipsis_spelling(unfilled):
+    slots = VOI_SLOTS.replace("- Upper bound: not applicable", f"- Upper bound: {unfilled}")
+    assert _voi_findings(_voi(slots, "worth-it"), final=False) == []
+
+
+def test_voi_pairing_does_not_read_a_nested_bullet_as_the_value():
+    record = (
+        "# VoI Record: x\n\n## VoI\n\n- Route: voi\n- Pending decision: ship vs wait\n"
+        "- Signal model: a 2-week holdout\n- Value basis: signal-model\n"
+        "- Value calculation: 0.4 x 3 = 1.2\n- Upper bound:\n"
+        "  - Cost: 1.0 incident-equivalents\n- Verdict: worth-it\n"
+    )
+    assert _voi_findings(record, final=False) == []
+
+
+def test_sensitivity_only_marker_quoted_in_a_source_cell_is_not_an_assignment():
+    cell = "| T1 consistent | 2 | estimated-from-data-in-hand | ledger T1; checkout p95; US |"
+    assert cell in GOOD_DECISION
+    quoted = GOOD_DECISION.replace(
+        cell,
+        cell[:-2] + "; contrast with the Robustness label `provenance: sensitivity-only` |",
+    )
+    assert not any("sensitivity-only" in f for f in cr.check(quoted, final=True))
+
+
+def test_lead_vocabulary_is_read_past_a_supplemental_table():
+    summary = "\n## Leads\n\n| family | looks |\n| --- | --- |\n| time | 2 |\n"
+    leads = LEADS.format(cls="root cause", disposition="certified").replace("\n## Leads\n", "")
+    findings = cr.check(EXPLORE_LOG + summary + leads, final=True)
+    assert len(findings) == 2, findings  # noqa: PLR2004 -- one per column

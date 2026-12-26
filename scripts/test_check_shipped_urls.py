@@ -157,6 +157,19 @@ def test_percent_escaped_relative_link_resolves(tree):
     assert scan_with(tree, "[x](a%20b.md) and [y](<a b.md>)\n") == []
 
 
+def test_markdown_destination_forms_are_read_whole(tree):
+    (tree / "docs" / "foo(bar).md").write_text("x\n", encoding="utf-8")
+    (tree / "docs" / "a b.md").write_text("x\n", encoding="utf-8")
+    text = (
+        '[p](foo(bar).md) and [`code` label](installing.md "title")\n'
+        "[ref]: <a b.md>\n"
+        "an example](not-a-link.md) with no opening bracket\n"
+    )
+    assert scan_with(tree, text) == []
+    failures = scan_with(tree, "[p](gone(bar).md)\n[ref]: <gone b.md>\n")
+    assert [f.split(": ")[1] for f in failures] == ["gone(bar).md", "gone b.md"]
+
+
 def test_relative_links_are_read_in_markdown_only(tree):
     (tree / "docs" / "probe.py").write_text("x = a[i](evidence/none.md)\n", encoding="utf-8")
     assert mod.scan(tree, REPO) == []

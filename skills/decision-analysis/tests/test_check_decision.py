@@ -398,6 +398,12 @@ def test_sensitivity_only_named_in_a_source_cell_is_not_an_assignment():
     ok = replace_once(VALID_DECIDE, row, noted)
     assert not any("sensitivity-only" in msg for msg in check(ok))
     assert check(ok) == check(VALID_DECIDE)
+    quoted = replace_once(
+        VALID_DECIDE,
+        row,
+        row.rstrip().rstrip("|").rstrip() + "; unlike a `provenance: sensitivity-only` prior |",
+    )
+    assert not any("sensitivity-only" in msg for msg in check(quoted))
 
 
 def test_causal_claim_without_identification_basis_fails():
