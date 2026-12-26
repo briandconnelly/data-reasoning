@@ -24,6 +24,9 @@ ALLOW = [
     "LICENSE",
     "README.md",
     "CHANGELOG.md",
+    # Not runtime: Claude Code's review reads REVIEW.md from the default
+    # branch, which is the tree this script builds, never from `dev`.
+    "REVIEW.md",
     "docs/installing.md",
     "docs/record-validation.md",
     "docs/output-style.md",
