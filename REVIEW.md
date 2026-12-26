@@ -4,6 +4,7 @@ This repository's products are prose that instructs agents, a validator and hook
 Most changed lines in a pull request are archived evidence, not code.
 `AGENTS.md` and the files it points at own the project's rules, and this file restates none of them.
 It says where a reviewer's attention goes and how to grade what it finds.
+`AGENTS.md` § Purpose says what the skills are for: weigh a change to shipped behavior by which way it moves a user's result against that purpose, not only by whether it moves it.
 
 ## What ships
 
