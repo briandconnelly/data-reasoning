@@ -85,6 +85,61 @@ Saying so explicitly is what keeps the obligation credible in the cases where it
 Removing a paraphrase while leaving the authoritative statement untouched is the unsettled case.
 It owes one confirmation cell per rule removed — not a batch — and the reasoning goes in the artifact.
 
+### Subtractive edits
+
+A deletion, a compression, or a move of a rule is a change to agent-read prose, and it owes arms on the reachability rule above like any other.
+This section fixes what those arms must show, so that a cut is not held to a larger bar than the sentence it removes met when it shipped.
+The order above still applies in full, canary included; what is lighter is the batch.
+
+1. **Scope by reach, and nothing wider.**
+   The cells are the ones whose decision point traverses a removed, reworded, or moved sentence, settled and recorded before any arm.
+   A cut that reaches no cell is not thereby free: it is unmeasured, and the artifact says so.
+
+2. **Name a covering assertion for each rule cut.**
+   A covering assertion is one that fails when the behavior the rule instructs is absent.
+   A rule with none is unprotected, and a pass on its cell says nothing about it; `runs/artifacts/2026-11-simplification-prereg.md` found four wholly unprotected rules in one 175-word route, and two more protected only in part.
+   Write the assertion, and show it failing on an input that violates the rule before any scored arm: a hand-built record or transcript for a programmatic check, or one arm run with the rule's text absent.
+   A canary cannot show this, because on a cut that regresses nothing both conditions obey the rule and the assertion passes.
+   That demonstration is instrument validation, named as such and excluded from the scored artifact, as a canary is.
+   A cut with no such assertion may ship only as a clarification carrying no measured claim, and only when the rule is none of those named under **What three arms cannot show**; an unprotected rule of that kind stays until an assertion covers it.
+
+3. **Run two conditions, `current` and `candidate`, three arms each per reached cell.**
+   Each condition is pinned by the digest of every agent-read file that differs between the two — `SKILL.md`, a reference, the output style — and the host and model are named, because the result holds for those and no others.
+   No baseline arm is owed: the question is whether the cut changes behavior, not whether the skill does.
+
+4. **Score record validity separately from the behavioral assertions.**
+   Run the record each arm wrote through the checker its skill ships, and report that count beside the assertion counts.
+   DA-S9 is the reason: its row reads `measured, no lift` on behavior, while every pre record failed the base checker and every post record passed it.
+
+5. **A move into a reference file also scores the read.**
+   Each `candidate` arm records whether it opened the reference before the decision point the moved text governs; `current` has nothing to open, so the read is scored on `candidate` alone.
+   `decisions/004` measured arms that never opened one, so a moved rule that goes unread has been deleted for that arm, whatever the file tree says.
+
+6. **Preregister these verdict rows, and no softer ones.**
+   Each reached cell takes the first row that applies, so every outcome falls in exactly one.
+   *Uninformative:* `current` is below 3/3 on any covering assertion or on record validity.
+   The cell cannot show the cut preserved a behavior the current text does not reliably produce.
+   *Regressed:* `candidate` is below 3/3 on any covering assertion, on record validity, or on the read where step 5 applies.
+   *Clean:* every other case, which is 3/3 on all of them in both conditions.
+
+   The wave then takes the first of three verdicts.
+   *Held:* any cell regressed; the current text stays, and one more wave may test a narrower cut.
+   *Inconclusive:* no cell regressed and at least one is uninformative; the cut does not ship on the remaining cells, and a wave with no informative cell is this verdict too.
+   *No regression observed:* every reached cell is clean; the cut ships, recorded as such at n=3 on the named host and model.
+
+7. **One cut per candidate.**
+   A candidate that bundles unrelated cuts cannot say which one moved a cell.
+   The binding-rules hoist moved existing lines and added pointers to them, and still took S21 d3 from 3/3 to 1/3 (`runs/2026-11-08-binding-rules-hoist-wave.md`), so "it only moves text" is a hypothesis the arms test, not a premise.
+
+**What three arms cannot show.**
+A rule the cut weakens from always followed to followed seven times in ten still comes back 3/3 about a third of the time (0.7³ ≈ 0.34).
+That is an acceptable screen for an explanatory paragraph or a low-consequence clarification, and the artifact states it as a screen.
+It is not enough to cut or move the authorization gate, a rule whose failure is silent in the final answer (data validity, causal status, completeness semantics), or a distinct verdict or status path; those owe a larger n that their preregistration justifies before any arm.
+
+**Choosing what to cut.**
+A `measured, no lift` row in `docs/evidence-status.md` is a lead, not a licence.
+It compares a wording against the wording before it, not against the rule's absence, and step 4 names what else such a row can hide.
+
 Why this rule and not a stricter or looser one: [decisions/001-rerun-obligation.md](../decisions/001-rerun-obligation.md).
 
 ## Who scored it
