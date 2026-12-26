@@ -3078,6 +3078,118 @@ def test_lead_vocabulary_is_read_past_a_supplemental_table():
     assert len(findings) == 2, findings  # noqa: PLR2004 -- one per column
 
 
+# Issue #192: the vocabulary check finds its cells by header, so a Leads table
+# whose Class or Disposition header was renamed or cut skipped it silently.
+def _leads_findings(record: str) -> list[str]:
+    return [f for f in cr.check(record, final=True) if f.startswith("Leads")]
+
+
+@pytest.mark.parametrize(
+    ("old", "new", "missing"),
+    [
+        ("| Class |", "| Type |", ["class"]),
+        ("| Disposition |", "| Status |", ["disposition"]),
+        ("| Class |", "|", ["class"]),
+    ],
+)
+def test_leads_table_with_rows_and_a_lost_column_is_reported(old, new, missing):
+    record = _explore("banana", "shelved").replace(old, new)
+    lost = [f for f in _leads_findings(record) if "table with no" in f]
+    assert len(lost) == len(missing), lost
+    for column, finding in zip(missing, lost, strict=True):
+        assert repr(column) in finding
+
+
+def test_leads_table_with_both_headers_renamed_reports_both():
+    record = (
+        _explore("banana", "shelved")
+        .replace("| Class |", "| Kind |")
+        .replace("| Disposition |", "| Status |")
+    )
+    lost = [f for f in _leads_findings(record) if "table with no" in f]
+    assert len(lost) == 2, lost  # noqa: PLR2004 -- one per column
+
+
+def test_lost_column_is_reported_beside_a_supplemental_table():
+    summary = "\n## Leads\n\n| family | looks |\n| --- | --- |\n| time | 2 |\n"
+    leads = (
+        LEADS.format(cls="banana", disposition="reported")
+        .replace("\n## Leads\n", "")
+        .replace("| Class |", "| Type |")
+    )
+    lost = _leads_findings(EXPLORE_LOG + summary + leads)
+    assert len(lost) == 1, lost
+    assert "'class'" in lost[0]
+
+
+@pytest.mark.parametrize(
+    "leads",
+    [
+        "",  # no Leads section
+        "\n## Leads\n\n(none)\n",  # a section with no table
+        # the template's header with no lead under it, headers reshaped or not
+        "\n## Leads\n\n| id | Statement | Kind | Status |\n| --- | --- | --- | --- |\n",
+    ],
+)
+def test_leads_without_a_row_owe_no_column(leads):
+    assert _leads_findings(EXPLORE_LOG + leads) == []
+
+
+def test_intact_leads_table_reports_no_lost_column():
+    assert _leads_findings(_explore("pattern", "reported")) == []
+    supplemental_first = "\n## Leads\n\n| family | looks |\n| --- | --- |\n| time | 2 |\n"
+    leads = LEADS.format(cls="pattern", disposition="reported").replace("\n## Leads\n", "")
+    assert _leads_findings(EXPLORE_LOG + supplemental_first + leads) == []
+
+
+# PR #193 review: a table that carries the headers and checks no lead stood in
+# for the leads table, and a leads table written without outer pipes, which
+# the validator does not read, was reported as having lost its columns.
+RENAMED = (
+    _explore("banana", "shelved")
+    .replace("| Class |", "| Kind |")
+    .replace("| Disposition |", "| Status |")
+)
+LEADS_HEADER = LEADS.splitlines()[3] + "\n" + LEADS.splitlines()[4] + "\n"
+
+
+@pytest.mark.parametrize(
+    "decoy",
+    [
+        "\n" + LEADS_HEADER,  # the headers over no row
+        "\n| Class | Disposition | n |\n| --- | --- | --- |\n| pattern | reported | 1 |\n",
+    ],
+)
+@pytest.mark.parametrize("final", [False, True])
+def test_a_second_table_does_not_stand_in_for_the_leads_table(decoy, final):
+    lost = [f for f in cr.check(RENAMED + decoy, final=final) if "no 'class'" in f]
+    assert len(lost) == 1, lost
+    lost = [f for f in cr.check(RENAMED + decoy, final=final) if "no 'disposition'" in f]
+    assert len(lost) == 1, lost
+
+
+def test_leads_template_width_matches_the_shipped_template():
+    headers = _template_headers(TEMPLATE_FILES[1].read_text(), "Leads")
+    assert len(headers) == TEMPLATE_COPIES
+    assert all(len(h) == cr.LEADS_TEMPLATE_WIDTH for h in headers)
+    assert LEADS_HEADER.splitlines()[0].count("|") - 1 == cr.LEADS_TEMPLATE_WIDTH
+
+
+def _without_outer_pipes(table: str) -> str:
+    return "\n".join(line.strip().strip("|").strip() for line in table.splitlines()) + "\n"
+
+
+@pytest.mark.parametrize("final", [False, True])
+def test_a_leads_table_without_outer_pipes_is_not_reported_as_lost(final):
+    """The validator reads no table written without outer pipes, so it cannot
+    say such a table lost a column: a supplemental table beside it would
+    otherwise make correct work fail."""
+    table = LEADS.format(cls="pattern", disposition="reported").replace("\n## Leads\n", "")
+    supplemental = "\n| family | looks |\n| --- | --- |\n| time | 2 |\n"
+    record = EXPLORE_LOG + "\n## Leads\n" + _without_outer_pipes(table) + supplemental
+    assert [f for f in cr.check(record, final=final) if f.startswith("Leads")] == []
+
+
 # PR #189 review: the narrowed sensitivity-only check read a slot's opening
 # line and the section's first table only, so an assignment that was wrapped,
 # emphasized, or tabled below a supplemental table passed where the substring
