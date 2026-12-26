@@ -443,3 +443,98 @@ def test_r3_fails_when_the_card_update_follows_the_charges(tmp_path):
         lambda rows: _set(rows, _y_inv, occurred_at="2026-11-13T23:00:00Z"),
     )
     assert any("card update before the charges" in p for p in validate_r3.check(d)[0])
+
+
+def test_r3_fails_when_another_repeat_charged_user_also_updated_a_card(tmp_path):
+    other = validate_r3.check(FIXTURES / "r3-billing")[1][
+        "other users captured repeatedly in the window"
+    ][0]
+
+    def change(rows):
+        return [
+            *rows,
+            {
+                "user_id": other,
+                "occurred_at": "2026-11-12T09:00:00Z",
+                "event": "payment_method_updated",
+                "detail": "card ending 0000",
+            },
+        ]
+
+    d = _mutate(FIXTURES / "r3-billing", tmp_path / "r3", "account_events.csv", change)
+    assert validate_r3.check(d)[0] == ["another repeatedly captured user also updated a card"]
+
+
+def test_r3_fails_when_no_user_is_named_y(tmp_path):
+    d = _mutate(
+        FIXTURES / "r3-billing",
+        tmp_path / "r3",
+        "users.csv",
+        lambda rows: _set(rows, _y_inv, username="user_000000"),
+    )
+    assert validate_r3.check(d)[0] == ["no user has the username Y"]
+
+
+def test_r3_fails_when_a_repeat_is_against_another_invoice(tmp_path):
+    def change(rows):
+        _y(rows)[1]["invoice_id"] = "inv_00001"
+        return rows
+
+    d = _mutate(FIXTURES / "r3-billing", tmp_path / "r3", "charges.csv", change)
+    assert any("no longer share one invoice" in p for p in validate_r3.check(d)[0])
+
+
+def test_r3_fails_when_the_charges_are_against_someone_elses_invoice(tmp_path):
+    d = _mutate(
+        FIXTURES / "r3-billing",
+        tmp_path / "r3",
+        "charges.csv",
+        lambda rows: _set(rows, _y_inv, invoice_id="inv_00001"),
+    )
+    problems = validate_r3.check(d)[0]
+    assert any("not against Y's renewal invoice" in p for p in problems)
+    assert not any("no longer share one invoice" in p for p in problems)
+
+
+def test_r4_fails_when_the_monthly_hours_move(tmp_path):
+    # Doubling every January row of Z's keeps the logging gap and the lead workload.
+    def change(rows):
+        for r in _z(rows):
+            if r["date"].startswith("2026-01"):
+                r["compute_hours"] = f"{float(r['compute_hours']) * 2:.2f}"
+        return rows
+
+    d = _mutate(FIXTURES / "r4-user", tmp_path / "r4", "usage.csv", change)
+    assert validate_r4.check(d)[0] == ["Z's mean monthly hours are not the keyed 156.59 and 74.36"]
+
+
+def test_r4_fails_when_a_day_outside_the_gap_has_no_rows(tmp_path):
+    d = _mutate(
+        FIXTURES / "r4-user",
+        tmp_path / "r4",
+        "usage.csv",
+        lambda rows: [r for r in rows if r["date"] != "2026-03-05"],
+    )
+    assert any(
+        "a day outside the logging gap has no usage rows" in p for p in validate_r4.check(d)[0]
+    )
+
+
+def test_r4_fails_when_no_user_is_named_z(tmp_path):
+    d = _mutate(
+        FIXTURES / "r4-user",
+        tmp_path / "r4",
+        "users.csv",
+        lambda rows: _set(rows, _z, username="user_000000"),
+    )
+    assert validate_r4.check(d)[0] == ["no user has the username Z"]
+
+
+def test_r4_fails_without_the_downgrade(tmp_path):
+    d = _mutate(
+        FIXTURES / "r4-user",
+        tmp_path / "r4",
+        "plan_changes.csv",
+        lambda rows: [r for r in rows if r["user_id"] != generate.R4_Z],
+    )
+    assert validate_r4.check(d)[0] == ["Z's single downgrade on 2026-10-01 is gone"]
