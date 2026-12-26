@@ -99,5 +99,99 @@ def test_the_four_pre_fix_links_fail(tree):
         assert f"blob/main/skills/{skill}/tests/scenarios.md" in failure
 
 
+# The five links docs/evidence-status.md carried at 99806c7: each resolves on
+# `dev` and none does in the release tree, which omits tests/ and docs/evidence/.
+PRE_FIX_RELATIVE = (
+    "../skills/decision-analysis/tests/scenarios.md#da-s6--routing",
+    "evidence/integration/representative-v1/results.md",
+    "evidence/integration/representative-v1/forced-load/results.md",
+)
+
+
+@pytest.mark.parametrize("target", PRE_FIX_RELATIVE)
+def test_relative_link_to_an_unshipped_path_fails(tree, target):
+    failures = scan_with(tree, f"see [the record]({target}) for the arms\n")
+    assert len(failures) == 1
+    assert "docs/probe.md:1" in failures[0]
+    assert "is not in the release tree" in failures[0]
+
+
+def test_relative_link_to_a_shipped_path_passes(tree):
+    text = (
+        "[install](installing.md#verify-a-codex-install) and "
+        "[skill](../skills/decision-analysis/SKILL.md#routing) and [here](#context-cost) and "
+        "[dir](../skills/decision-analysis/decisions/) and [site](https://example.com/a.md) and "
+        "[mail](mailto:a@example.com)\n"
+    )
+    assert scan_with(tree, text) == []
+
+
+def test_reference_style_relative_link_is_checked(tree):
+    failures = scan_with(tree, "[results]: evidence/integration/representative-v1/results.md\n")
+    assert len(failures) == 1
+
+
+def test_relative_link_escaping_the_tree_fails(tree):
+    failures = scan_with(tree, "[x](../../outside.md)\n")
+    assert len(failures) == 1
+    assert "outside the release tree" in failures[0]
+
+
+def test_relative_link_in_code_is_not_a_link(tree):
+    text = (
+        "write `[results](evidence/none.md)` in the cell\n\n"
+        "```markdown\n[results](evidence/none.md)\n```\n\n"
+        "~~~~\n```\n[results](evidence/none.md)\n~~~~\n"
+    )
+    assert scan_with(tree, text) == []
+
+
+def test_relative_link_after_a_closed_fence_is_checked(tree):
+    text = "```\ncode\n```\n\n![chart](evidence/none.png) and `x` [r](evidence/none.md)\n"
+    failures = scan_with(tree, text)
+    assert [f.split(": ")[1] for f in failures] == ["evidence/none.png", "evidence/none.md"]
+
+
+def test_percent_escaped_relative_link_resolves(tree):
+    (tree / "docs" / "a b.md").write_text("x\n", encoding="utf-8")
+    assert scan_with(tree, "[x](a%20b.md) and [y](<a b.md>)\n") == []
+
+
+def test_markdown_destination_forms_are_read_whole(tree):
+    (tree / "docs" / "foo(bar).md").write_text("x\n", encoding="utf-8")
+    (tree / "docs" / "a b.md").write_text("x\n", encoding="utf-8")
+    text = (
+        '[p](foo(bar).md) and [`code` label](installing.md "title")\n'
+        "[ref]: <a b.md>\n"
+        "an example](not-a-link.md) with no opening bracket\n"
+    )
+    assert scan_with(tree, text) == []
+    failures = scan_with(tree, "[p](gone(bar).md)\n[ref]: <gone b.md>\n")
+    assert [f.split(": ")[1] for f in failures] == ["gone(bar).md", "gone b.md"]
+
+
+def test_relative_links_are_read_in_markdown_only(tree):
+    (tree / "docs" / "probe.py").write_text("x = a[i](evidence/none.md)\n", encoding="utf-8")
+    assert mod.scan(tree, REPO) == []
+
+
 def test_the_shipped_tree_passes():
     assert mod.main() == 0
+
+
+def test_backtick_run_with_an_info_string_backtick_is_not_a_fence(tree):
+    """PR #189 review: a line that opens with an inline triple-backtick span is
+    not a fence opener (CommonMark), and read as one it hid every later link."""
+    failures = scan_with(tree, "```code``` inline\n\n[broken](evidence/missing.md)\n")
+    assert [f.split(": ")[1] for f in failures] == ["evidence/missing.md"]
+    assert scan_with(tree, "~~~ a`b\n[in a tilde fence](evidence/missing.md)\n~~~\n") == []
+
+
+def test_link_label_holding_brackets_is_read(tree):
+    text = "[![alt](gone.png)](evidence/missing.md)\n[see [x]](evidence/other.md)\n"
+    failures = scan_with(tree, text)
+    assert sorted(f.split(": ")[1] for f in failures) == [
+        "evidence/missing.md",
+        "evidence/other.md",
+        "gone.png",
+    ]

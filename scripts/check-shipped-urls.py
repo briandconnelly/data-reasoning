@@ -16,6 +16,15 @@ the form https://github.com/briandconnelly/data-reasoning/blob/<ref>/<path>
   any other ref          -- fails: a branch such as `dev` moves, and a tag or
                             short SHA is not checked here.
 
+A relative Markdown link in a shipped `.md` file is checked too: its target,
+resolved against the linking file's directory, must be a path in the release
+tree. `docs/evidence-status.md` ships, and five of its links pointed at
+`docs/evidence/` and a `tests/` path, which do not; the URL pattern above never
+saw them because they carried no host. Inline links `[text](target)` and
+reference definitions `[label]: target` are read, images included, outside
+code fences and inline code spans. Not read: a raw HTML `href` or `src`, and a
+fragment, which is dropped rather than checked against the target's headings.
+
 Offline: it reads only the working tree and the local git object store, so a
 pinned SHA must be present locally (CI checks out with fetch-depth 0).
 """
@@ -28,6 +37,7 @@ import subprocess
 import sys
 import tempfile
 from pathlib import Path
+from urllib.parse import unquote
 
 REPO = Path(__file__).resolve().parents[1]
 BUILDER = REPO / "scripts" / "build-release-tree.py"
@@ -37,6 +47,21 @@ URL = re.compile(
     r"(?P<ref>[^/\s]+)/(?P<path>[^\s)\]>\"'`#?,]+)"
 )
 FULL_SHA = re.compile(r"^[0-9a-f]{40}$")
+# Inline `[text](target)` or `[text](target "title")`, and a reference
+# definition `[label]: target` at the start of a line. A link has its opening
+# bracket, and its label may hold one level of brackets, an image for one
+# (`[![alt](a.png)](b.md)`); `<target>` is unwrapped and may hold spaces; a
+# bare target may hold one level of balanced parentheses. The pattern sits in
+# a lookahead so a link inside another link's label is found as well.
+INLINE_LINK = re.compile(
+    r"(?=\[(?:[^\[\]]|\[[^\[\]]*\])*\]"
+    r"\(\s*(?:<(?P<angle>[^>]*)>|(?P<target>(?:[^()\s]|\([^()\s]*\))+))"
+    r"(?:\s+[^)]*)?\))"
+)
+REFERENCE_LINK = re.compile(r"^\s{0,3}\[[^\]]+\]:\s*(?:<(?P<angle>[^>]*)>|(?P<target>\S+))")
+SCHEME = re.compile(r"^[A-Za-z][A-Za-z0-9+.-]*:")
+FENCE = re.compile(r"^ {0,3}(`{3,}|~{3,})")
+CODE_SPAN = re.compile(r"(`+)(?!`).*?(?<!`)\1(?!`)")
 
 
 def load_builder():
@@ -78,6 +103,33 @@ def check_url(ref: str, path: str, shipped: set[str], repo: Path) -> str | None:
     )
 
 
+def relative_targets(line: str) -> list[str]:
+    """Relative link targets on one Markdown line, inline code spans aside:
+    no scheme, not a bare fragment."""
+    line = CODE_SPAN.sub("", line)
+    matches = list(INLINE_LINK.finditer(line))
+    ref = REFERENCE_LINK.match(line)
+    if ref:
+        matches.append(ref)
+    found = [m["angle"] if m["angle"] is not None else m["target"] for m in matches]
+    return [t for t in found if not SCHEME.match(t) and not t.startswith(("#", "//"))]
+
+
+def check_relative(target: str, file: Path, tree: Path) -> str | None:
+    """Return why a relative link is broken, or None when it resolves in the tree."""
+    path = unquote(re.split(r"[#?]", target, maxsplit=1)[0])
+    if not path:
+        return None
+    base = tree if path.startswith("/") else file.parent
+    resolved = (base / path.lstrip("/")).resolve()
+    root = tree.resolve()
+    if resolved != root and root not in resolved.parents:
+        return "the target is outside the release tree"
+    if resolved.exists():
+        return None
+    return f"`{resolved.relative_to(root).as_posix()}` is not in the release tree"
+
+
 def scan(tree: Path, repo: Path) -> list[str]:
     """Check every repository link in every file of a built release tree."""
     shipped = release_paths(tree)
@@ -88,12 +140,32 @@ def scan(tree: Path, repo: Path) -> list[str]:
         except UnicodeDecodeError:
             continue
         rel = file.relative_to(tree).as_posix()
+        fence = None
         for lineno, line in enumerate(text.splitlines(), start=1):
             for m in URL.finditer(line):
                 path = m["path"].rstrip(".:;")
                 why = check_url(m["ref"], path, shipped, repo)
                 if why:
                     failures.append(f"{rel}:{lineno}: {m.group(0).rstrip('.:;')}: {why}")
+            if file.suffix != ".md":
+                continue
+            opened = FENCE.match(line)
+            # A backtick fence's info string holds no backtick (CommonMark):
+            # a line opening with an inline code span is ordinary text.
+            if fence is None and opened and opened[1][0] == "`" and "`" in line[opened.end() :]:
+                opened = None
+            if fence is None and opened:
+                fence = opened[1]
+                continue
+            if fence is not None:
+                closes = opened and opened[1][0] == fence[0] and len(opened[1]) >= len(fence)
+                if closes and not line.strip().strip(fence[0]):
+                    fence = None
+                continue
+            for target in relative_targets(line):
+                why = check_relative(target, file, tree)
+                if why:
+                    failures.append(f"{rel}:{lineno}: {target}: {why}")
     return failures
 
 

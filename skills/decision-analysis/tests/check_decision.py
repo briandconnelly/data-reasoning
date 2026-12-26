@@ -419,6 +419,44 @@ def _table_rows(section_text: str) -> list[list[str]]:
     return rows
 
 
+_MARKERS = re.compile(r"[*`]|(?<![A-Za-z0-9])_+|_+(?![A-Za-z0-9])")
+
+
+def _assigns_sensitivity_only(evidence: str) -> bool:
+    """Whether Evidence and update gives a number the `sensitivity-only` class:
+    a `provenance: sensitivity-only` mention outside a table -- on a slot's
+    own line or a line its value wraps onto -- or a provenance cell that reads
+    it, in whichever of the section's tables has that column. A table row's
+    other cells are not read, so a source or conditioning cell that names the
+    class assigns nothing. Emphasis and code markers are presentation only.
+    Mirrors the function of the same name in instruments/check_record.py."""
+    blocks: list[list[str]] = []
+    in_table = False
+    for line in evidence.splitlines():
+        plain = _MARKERS.sub("", line.strip())
+        if not plain.startswith("|"):
+            in_table = False
+            if "sensitivity-only" in _PROVENANCE_MENTION.findall(plain):
+                return True
+            continue
+        if not in_table:
+            blocks.append([])
+        in_table = True
+        blocks[-1].append(plain)
+    for block in blocks:
+        rows = _table_rows("\n".join(block))
+        header = [c.strip().lower() for c in rows[0]] if rows else []
+        if "provenance" not in header:
+            continue
+        idx = header.index("provenance")
+        if any(
+            idx < len(r) and re.match(r"sensitivity-only(?![A-Za-z0-9-])", r[idx].strip())
+            for r in _data_rows(rows)
+        ):
+            return True
+    return False
+
+
 def _contentless(value: str) -> bool:
     """True when `value` fills its slot or cell without stating anything:
     `none`, `n/a`, `na`, `tbd`, or a run of dashes, read case-insensitively
@@ -588,7 +626,7 @@ def _check_decide(sections: dict[str, str]) -> list[str]:
     failures.extend(_check_structural_basis(model, None))
 
     evidence = sections["Evidence and update"]
-    if "sensitivity-only" in evidence:
+    if _assigns_sensitivity_only(evidence):
         failures.append(
             "sensitivity-only provenance may not appear in Evidence and update; "
             "it belongs in Robustness"

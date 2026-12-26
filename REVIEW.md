@@ -84,7 +84,7 @@ Everything else is Nit at most.
 
 - Follow a packaging change through `scripts/build-release-tree.py`, `scripts/test_build_release_tree.py`, both plugin manifests, and `.github/workflows/publish-runtime.yml`.
 - Apply the changelog and release rules in `AGENTS.md`, using the shipped and dev-only split above.
-- Nothing compares these pairs: the frozen-path `exclude` patterns in `prek.toml` against `FROZEN_DIRS` in `scripts/check-citations.py`, and `version` across the two plugin manifests.
+- Nothing compares the frozen-path `exclude` patterns in `prek.toml` against `FROZEN_DIRS` in `scripts/check-citations.py`.
 
 ### Measurement waves
 

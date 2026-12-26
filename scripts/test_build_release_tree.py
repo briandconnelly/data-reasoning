@@ -50,6 +50,19 @@ def test_release_marketplace_points_at_itself(tmp_path):
     assert mp["plugins"][0]["source"] == "./"
 
 
+def test_release_manifests_carry_one_version(tmp_path):
+    """A release bumps `version` in both plugin manifests (AGENTS.md); a bump
+    that reaches one host's manifest and not the other's ships two versions."""
+    out = tmp_path / "release"
+    assert build(out).returncode == 0
+    versions = {
+        d: json.loads((out / d / "plugin.json").read_text()).get("version")
+        for d in (".claude-plugin", ".codex-plugin")
+    }
+    assert all(versions.values()), versions
+    assert len(set(versions.values())) == 1, versions
+
+
 def test_builder_refuses_an_existing_directory_it_did_not_make(tmp_path):
     out = tmp_path / "precious"
     out.mkdir()

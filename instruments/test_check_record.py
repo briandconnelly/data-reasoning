@@ -97,7 +97,13 @@ CONCLUSION_BODY = (
 VOI_SLOTS = (
     "- Route: voi\n- Pending decision: ship vs wait\n- Signal model: a 2-week holdout\n"
     "- Value basis: signal-model\n- Value calculation: 0.4 x 3 = 1.2\n"
-    "- Upper bound: 1.5\n- Cost: 1.0\n"
+    "- Upper bound: not applicable\n- Cost: 1.0 incident-equivalents\n"
+)
+# The same record on the other Value basis, for the verdicts only it admits.
+VOI_BOUND_SLOTS = (
+    "- Route: voi\n- Pending decision: ship vs wait\n- Signal model: unavailable\n"
+    "- Value basis: upper-bound\n- Value calculation: no test characteristics supplied\n"
+    "- Upper bound: 50 incident-equivalents\n- Cost: none stated\n"
 )
 
 
@@ -108,7 +114,9 @@ def test_good_ledger_passes():
 
 def test_voi_upper_bound_only_verdict_is_accepted():
     record = (
-        "# VoI Record: price unknown\n\n## VoI\n\n" + VOI_SLOTS + "- Verdict: upper-bound-only\n"
+        "# VoI Record: price unknown\n\n## VoI\n\n"
+        + VOI_BOUND_SLOTS
+        + "- Verdict: upper-bound-only\n"
     )
     assert cr.check(record) == []
 
@@ -915,7 +923,7 @@ def test_voi_route_and_value_basis_are_closed_sets():
     assert bad_basis != good
     assert any("route 'nonsense'" in f for f in cr.check(bad_route))
     assert any("value basis 'invented'" in f for f in cr.check(bad_basis))
-    ok = good.replace("- Value basis: signal-model", "- Value basis: upper-bound")
+    ok = "# VoI Record: probe\n\n## VoI\n\n" + VOI_BOUND_SLOTS + "- Verdict: upper-bound-only\n"
     assert cr.check(ok) == []
 
 
@@ -1314,7 +1322,7 @@ def test_multiline_voi_prose_slot_is_read_as_filled():
         "- Signal model:\n\n  a 2-week holdout that reports the p95 gap with a 40 ms band\n\n"
         "- Value basis: signal-model\n- Value calculation:\n\n"
         "  0.4 probability of a flip times a loss of 3 is 1.2\n\n"
-        "- Upper bound: 1.5\n- Cost: 1.0\n- Verdict: worth-it\n"
+        "- Upper bound: not applicable\n- Cost: 1.0 incident-equivalents\n- Verdict: worth-it\n"
     )
     assert cr.check(rec) == []
     assert cr.check(rec, final=True) == []
@@ -1324,7 +1332,7 @@ def test_multiline_slot_with_no_continuation_is_still_empty():
     rec = (
         "# VoI Record: x\n\n## VoI\n\n- Route: voi\n- Pending decision: ship vs wait\n"
         "- Signal model:\n- Value basis: signal-model\n- Value calculation: 1.2\n"
-        "- Upper bound: 1.5\n- Cost: 1.0\n- Verdict: worth-it\n"
+        "- Upper bound: not applicable\n- Cost: 1.0 incident-equivalents\n- Verdict: worth-it\n"
     )
     assert any("required slot 'Signal model' is empty" in f for f in cr.check(rec))
 
@@ -2775,3 +2783,390 @@ def test_a_counts_table_before_the_summary_does_not_displace_it():
     assert not any("Conclusion: table has" in f for f in findings)
     narrow = rec.replace("  | H2 | data-artifact | UNRESOLVED | not tested |", "  | H2 |")
     assert "## Conclusion row 2: has 1 cells, header has 4" in cr.check(narrow)
+
+
+# External review, 2026-12-25: the VoI branch checked each slot's own closed
+# set and no pairing between them, so a record recommending a purchase from an
+# upper bound alone validated clean.
+def _voi(slots: str, verdict: str) -> str:
+    return "# VoI Record: probe\n\n## VoI\n\n" + slots + f"- Verdict: {verdict}\n"
+
+
+def _voi_findings(record: str, *, final: bool = True) -> list[str]:
+    return [f for f in cr.check(record, final=final) if f.startswith("## VoI:")]
+
+
+def test_the_review_voi_record_is_caught():
+    record = _voi(
+        VOI_BOUND_SLOTS.replace("no test characteristics supplied", "max loss"), "worth-it"
+    )
+    for final in (False, True):
+        findings = _voi_findings(record, final=final)
+        assert len(findings) == 1, findings
+        assert "'upper-bound' pairs only with" in findings[0]
+
+
+@pytest.mark.parametrize(
+    ("slots", "verdict"),
+    [
+        (VOI_SLOTS, "worth-it"),
+        (VOI_SLOTS, "not-worth-it"),
+        (VOI_SLOTS, "sensitive: crossover at 1.2"),
+        (
+            VOI_SLOTS.replace("- Cost: 1.0 incident-equivalents", "- Cost: none stated"),
+            "break-even-only",
+        ),
+        (VOI_BOUND_SLOTS, "upper-bound-only"),
+        (
+            VOI_BOUND_SLOTS.replace(
+                "- Upper bound: 50 incident-equivalents", "- Upper bound: unavailable"
+            ),
+            "upper-bound-only",
+        ),
+        (
+            VOI_BOUND_SLOTS.replace("- Cost: none stated", "- Cost: 80 incident-equivalents"),
+            "not-worth-it",
+        ),
+    ],
+)
+def test_legal_voi_pairings_pass(slots, verdict):
+    assert cr.check(_voi(slots, verdict), final=True) == []
+
+
+@pytest.mark.parametrize(
+    ("slots", "verdict", "needle"),
+    [
+        (VOI_BOUND_SLOTS, "sensitive", "'upper-bound' pairs only with"),
+        (VOI_BOUND_SLOTS, "break-even-only", "'upper-bound' pairs only with"),
+        (VOI_SLOTS, "upper-bound-only", "does not pair with verdict 'upper-bound-only'"),
+        (
+            VOI_SLOTS.replace("- Signal model: a 2-week holdout", "- Signal model: unavailable"),
+            "worth-it",
+            "Signal model 'unavailable' pairs only with",
+        ),
+        (
+            VOI_SLOTS.replace(
+                "- Upper bound: not applicable", "- Upper bound: 1.5 incident-equivalents"
+            ),
+            "worth-it",
+            "slot reads 'not applicable'",
+        ),
+        (
+            VOI_BOUND_SLOTS.replace(
+                "- Upper bound: 50 incident-equivalents", "- Upper bound: not applicable"
+            ),
+            "upper-bound-only",
+            "belongs to Value basis 'signal-model'",
+        ),
+        (
+            VOI_BOUND_SLOTS.replace(
+                "- Upper bound: 50 incident-equivalents", "- Upper bound: unavailable"
+            ).replace("- Cost: none stated", "- Cost: 80 incident-equivalents"),
+            "not-worth-it",
+            "needs a finite Upper bound",
+        ),
+        (VOI_BOUND_SLOTS, "not-worth-it", "needs a stated full Cost"),
+        (
+            VOI_SLOTS.replace("- Cost: 1.0 incident-equivalents", "- Cost: none stated"),
+            "worth-it",
+            "pairs only with verdict 'break-even-only'",
+        ),
+        (VOI_SLOTS, "break-even-only", "is for an unstated full cost"),
+    ],
+)
+def test_each_voi_pairing_is_caught_alone(slots, verdict, needle):
+    findings = _voi_findings(_voi(slots, verdict))
+    assert len(findings) == 1, findings
+    assert needle in findings[0]
+    assert "SKILL.md § The VoI Route" in findings[0]
+
+
+def test_voi_pairing_reads_emphasis_and_annotations():
+    record = _voi(
+        VOI_BOUND_SLOTS.replace(
+            "- Value basis: upper-bound", "- **Value basis:** upper-bound — no model"
+        ),
+        "worth-it — at this price",
+    ).replace("- Verdict:", "- **Verdict**:")
+    assert len(_voi_findings(record)) == 1
+
+
+def test_voi_pairing_waits_for_both_slots():
+    """The hook runs on every write: a pairing whose other slot is still the
+    template's placeholder, or `pending`, is not judged yet."""
+    for unfilled in ("<value>", "pending", "pending: awaiting the vendor quote"):
+        record = _voi(
+            VOI_BOUND_SLOTS.replace("- Value basis: upper-bound", f"- Value basis: {unfilled}"),
+            "worth-it",
+        )
+        assert _voi_findings(record, final=False) == []
+        record = _voi(VOI_BOUND_SLOTS, unfilled)
+        assert _voi_findings(record, final=False) == []
+
+
+def test_voi_pairing_is_judged_beside_an_unrelated_pending_slot():
+    record = _voi(
+        VOI_BOUND_SLOTS.replace("- Pending decision: ship vs wait", "- Pending decision: pending"),
+        "worth-it",
+    )
+    assert len(_voi_findings(record, final=False)) == 1
+
+
+def test_voi_pairing_leaves_prose_and_annotated_sentinels_alone():
+    """Only an exact sentinel or a number is read: a cost stated in prose is
+    not shown to be the full cost, and an annotated sentinel is the dev
+    checker's to judge."""
+    prose_cost = VOI_SLOTS.replace(
+        "- Cost: 1.0 incident-equivalents", "- Cost: the vendor's fee, delay unknown"
+    )
+    assert _voi_findings(_voi(prose_cost, "break-even-only")) == []
+    annotated = VOI_SLOTS.replace(
+        "- Signal model: a 2-week holdout", "- Signal model: unavailable for weekends; else 0.9/0.8"
+    )
+    assert _voi_findings(_voi(annotated, "worth-it")) == []
+    mentions = VOI_SLOTS.replace(
+        "- Signal model: a 2-week holdout",
+        "- Signal model: sensitivity 0.9, specificity 0.8 — provenance: externally-sourced; "
+        "a sensitivity-only sweep is in Value calculation",
+    )
+    assert _voi_findings(_voi(mentions, "worth-it")) == []
+
+
+def test_multiline_voi_slots_are_paired():
+    record = (
+        "# VoI Record: x\n\n## VoI\n\n- Route: voi\n- Pending decision: ship vs wait\n"
+        "- Signal model:\n  unavailable\n- Value basis: signal-model\n"
+        "- Value calculation: 0.4 x 3 = 1.2\n- Upper bound: not applicable\n"
+        "- Cost: 1.0 incident-equivalents\n- Verdict: worth-it\n"
+    )
+    assert len(_voi_findings(record)) == 1
+
+
+# Same review: an exploration log's Leads table took any Class and Disposition.
+EXPLORE_LOG = """\
+# Exploration: what does orders.csv suggest
+
+## Frame
+
+- Goal: leads worth confirming
+- Scope: orders.csv, one row = one order
+- Effort budget: 20 queries
+- Stop rule: stop at budget
+- Confirmation reservation: June rows untouched
+
+## Orientation record
+
+| id | Origin (file, query, system) | Acquired | Notes |
+| --- | --- | --- | --- |
+| S1 | orders.csv | 2026-08-08 | 41,213 rows |
+
+- Schema and grain: one row = one order
+- Quality: no duplicates
+- Coverage: matches the dashboard
+- Absence semantics: S1 UNKNOWN, no export contract checked
+- Instrument caveats: amounts are pre-refund
+"""
+LEADS = """
+## Leads
+
+| id | Statement (associational) | Class | Evidence | Search context | Alternatives noted | Cheapest confirming test | Disposition |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| D1 | NA orders rose while EU stayed flat | {cls} | L2 | 3 looks | seasonality | June holdout | {disposition} |
+"""
+
+
+def _explore(cls: str, disposition: str) -> str:
+    return EXPLORE_LOG + LEADS.format(cls=cls, disposition=disposition)
+
+
+def test_explore_log_without_looks_or_leads_passes():
+    """Zero looks and zero leads is a complete exploration (a budget spent in
+    Orient, a search that surfaced nothing), so neither section is required."""
+    assert cr.detect(EXPLORE_LOG) == "exploration"
+    assert cr.check(EXPLORE_LOG, final=True) == []
+
+
+@pytest.mark.parametrize(
+    ("cls", "disposition"),
+    [
+        ("pattern", "reported"),
+        ("`data-quality`", "**handed-off**"),
+        ("descriptive", "handed-off (hypothesis-driven-analysis)"),
+        ("pattern", "dropped — duplicate of D1"),
+        ("data-quality / descriptive", "reported"),
+        ("...", "<disposition>"),
+        ("", "pending"),
+    ],
+)
+def test_lead_vocabulary_accepts(cls, disposition):
+    assert cr.check(_explore(cls, disposition), final=True) == []
+
+
+@pytest.mark.parametrize(
+    ("cls", "disposition", "needle"),
+    [
+        ("proven-fact", "reported", "class 'proven-fact'"),
+        ("pattern", "certified", "disposition 'certified'"),
+        ("finding", "reported", "class 'finding'"),
+        ("pattern / root cause", "reported", "class 'pattern / root cause'"),
+        ("patterned", "reported", "class 'patterned'"),
+    ],
+)
+def test_lead_vocabulary_rejects(cls, disposition, needle):
+    for final in (False, True):
+        findings = cr.check(_explore(cls, disposition), final=final)
+        assert len(findings) == 1, findings
+        assert needle in findings[0]
+        assert "Leads row 1" in findings[0]
+
+
+def test_lead_vocabulary_sets_match_the_skill():
+    skill = (REPO / "skills/exploratory-data-analysis/SKILL.md").read_text(encoding="utf-8")
+    assert "its class (`pattern`, `data-quality`, or `descriptive`)" in skill
+    assert "a disposition (`reported`, `handed-off`, or `dropped`)" in skill
+    assert {"pattern", "data-quality", "descriptive"} == cr.LEAD_CLASSES
+    assert {"reported", "handed-off", "dropped"} == cr.LEAD_DISPOSITIONS
+
+
+def test_sensitivity_only_named_in_a_source_cell_is_not_an_assignment():
+    """Numeric Policy bars a sensitivity-only number as an update; a source
+    cell that says where a swept prior went assigns no number that class."""
+    cell = "| T1 consistent | 2 | estimated-from-data-in-hand |"
+    assert cell in GOOD_DECISION
+    row_start = GOOD_DECISION.index(cell)
+    row_end = GOOD_DECISION.index("\n", row_start)
+    noted = (
+        GOOD_DECISION[:row_end].rstrip("|").rstrip()
+        + "; the sensitivity-only prior class is swept in Robustness |"
+        + GOOD_DECISION[row_end:]
+    )
+    assert noted != GOOD_DECISION
+    assert not any("sensitivity-only" in f for f in cr.check(noted, final=True))
+
+
+# Codex review of this change, 2026-12-25: three ways the new checks misread.
+@pytest.mark.parametrize("unfilled", ["\u2026", "...", "TBD \u2026", "`...`"])
+def test_voi_pairing_skips_every_ellipsis_spelling(unfilled):
+    slots = VOI_SLOTS.replace("- Upper bound: not applicable", f"- Upper bound: {unfilled}")
+    assert _voi_findings(_voi(slots, "worth-it"), final=False) == []
+
+
+def test_voi_pairing_does_not_read_a_nested_bullet_as_the_value():
+    record = (
+        "# VoI Record: x\n\n## VoI\n\n- Route: voi\n- Pending decision: ship vs wait\n"
+        "- Signal model: a 2-week holdout\n- Value basis: signal-model\n"
+        "- Value calculation: 0.4 x 3 = 1.2\n- Upper bound:\n"
+        "  - Cost: 1.0 incident-equivalents\n- Verdict: worth-it\n"
+    )
+    assert _voi_findings(record, final=False) == []
+
+
+def test_sensitivity_only_marker_quoted_in_a_source_cell_is_not_an_assignment():
+    cell = "| T1 consistent | 2 | estimated-from-data-in-hand | ledger T1; checkout p95; US |"
+    assert cell in GOOD_DECISION
+    quoted = GOOD_DECISION.replace(
+        cell,
+        cell[:-2] + "; contrast with the Robustness label `provenance: sensitivity-only` |",
+    )
+    assert not any("sensitivity-only" in f for f in cr.check(quoted, final=True))
+
+
+def test_lead_vocabulary_is_read_past_a_supplemental_table():
+    summary = "\n## Leads\n\n| family | looks |\n| --- | --- |\n| time | 2 |\n"
+    leads = LEADS.format(cls="root cause", disposition="certified").replace("\n## Leads\n", "")
+    findings = cr.check(EXPLORE_LOG + summary + leads, final=True)
+    assert len(findings) == 2, findings  # noqa: PLR2004 -- one per column
+
+
+# PR #189 review: the narrowed sensitivity-only check read a slot's opening
+# line and the section's first table only, so an assignment that was wrapped,
+# emphasized, or tabled below a supplemental table passed where the substring
+# test it replaced had caught it.
+SENSITIVITY_FINDING = "sensitivity-only provenance may not appear here"
+
+
+@pytest.mark.parametrize(
+    "slot",
+    [
+        "- Prior odds:\n  1:1 — provenance: sensitivity-only",
+        "- Prior odds:\n1:1 — provenance: sensitivity-only",
+        "- Prior odds: 1:1 — **provenance:** sensitivity-only",
+        "- Prior odds: 1:1 — provenance: **sensitivity-only**",
+        "- Prior odds: 1:1 — _provenance:_ `sensitivity-only`",
+    ],
+)
+def test_sensitivity_only_assignment_is_caught_however_the_slot_is_written(slot):
+    bad = GOOD_DECISION.replace("- Prior odds: 1:1 — provenance: user-elicited", slot)
+    assert bad != GOOD_DECISION
+    for final in (False, True):
+        assert any(SENSITIVITY_FINDING in f for f in cr.check(bad, final=final))
+
+
+@pytest.mark.parametrize(
+    "cell", ["**sensitivity-only** (swept)", "`sensitivity-only` — swept", "*sensitivity-only*"]
+)
+def test_sensitivity_only_provenance_cell_is_caught_through_emphasis(cell):
+    bad = GOOD_DECISION.replace(
+        "| T1 consistent | 2 | estimated-from-data-in-hand |", f"| T1 consistent | 2 | {cell} |"
+    )
+    assert bad != GOOD_DECISION
+    assert any(SENSITIVITY_FINDING in f for f in cr.check(bad, final=True))
+
+
+def test_sensitivity_only_cell_below_a_supplemental_table_is_caught():
+    bad = GOOD_DECISION.replace(
+        "| T1 consistent | 2 | estimated-from-data-in-hand |",
+        "| T1 consistent | 2 | sensitivity-only |",
+    ).replace(
+        "- Prior odds: 1:1",
+        "| batch | rows |\n| --- | --- |\n| b1 | 10 |\n\n- Prior odds: 1:1",
+    )
+    assert "| batch | rows |" in bad
+    assert any(SENSITIVITY_FINDING in f for f in cr.check(bad, final=True))
+
+
+def test_wrapped_provenance_mention_is_held_to_the_closed_set():
+    bad = GOOD_DECISION.replace(
+        "- Prior odds: 1:1 — provenance: user-elicited",
+        "- Prior odds:\n  1:1 — provenance: **made-up**",
+    )
+    assert any("provenance 'made-up' is not in the closed set" in f for f in cr.check(bad))
+
+
+@pytest.mark.parametrize(
+    ("cls", "disposition"),
+    [
+        ("pattern", "**handed-off** (hypothesis-driven-analysis)"),
+        ("pattern", "`handed-off` (hypothesis-driven-analysis)"),
+        ("**pattern** — strong", "reported"),
+        ("_data-quality_ / `descriptive`", "__dropped__; out of scope"),
+    ],
+)
+def test_lead_vocabulary_reads_through_emphasis_beside_an_annotation(cls, disposition):
+    assert cr.check(_explore(cls, disposition), final=True) == []
+
+
+def test_lead_vocabulary_still_rejects_an_emphasized_value_outside_the_set():
+    findings = cr.check(_explore("pattern", "**certified** (by me)"), final=True)
+    assert any("Leads row 1: disposition" in f for f in findings), findings
+
+
+@pytest.mark.parametrize("cost", ["None stated", "none stated.", "**None stated.**"])
+def test_voi_cost_sentinel_is_read_through_case_and_a_terminal_period(cost):
+    slots = VOI_SLOTS.replace("Cost: 1.0 incident-equivalents", f"Cost: {cost}")
+    assert slots != VOI_SLOTS
+    assert any("Cost 'none stated'" in f for f in _voi_findings(_voi(slots, "worth-it")))
+    assert _voi_findings(_voi(slots, "break-even-only")) == []
+
+
+def test_voi_signal_and_bound_sentinels_are_read_through_case_and_a_period():
+    unavailable = VOI_SLOTS.replace("Signal model: a 2-week holdout", "Signal model: Unavailable.")
+    assert any(
+        "Signal model 'unavailable'" in f for f in _voi_findings(_voi(unavailable, "worth-it"))
+    )
+    capital = VOI_SLOTS.replace("Upper bound: not applicable", "Upper bound: Not applicable.")
+    assert _voi_findings(_voi(capital, "worth-it")) == []
+    no_bound = VOI_BOUND_SLOTS.replace(
+        "Upper bound: 50 incident-equivalents", "Upper bound: Unavailable"
+    ).replace("Cost: none stated", "Cost: 2 incident-equivalents")
+    assert any("needs a finite" in f for f in _voi_findings(_voi(no_bound, "not-worth-it")))
