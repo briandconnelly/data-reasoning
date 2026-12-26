@@ -60,7 +60,7 @@ def test_clean_record_is_silent(tmp_path):
         "# VoI Record: is the pull worth it?\n\n## VoI\n\n- Route: voi\n"
         "- Pending decision: ship vs wait\n- Signal model: a 2-week holdout\n"
         "- Value basis: signal-model\n- Value calculation: 0.4 x 3 = 1.2\n"
-        "- Upper bound: 1.5\n- Cost: 1.0\n- Verdict: break-even-only\n"
+        "- Upper bound: not applicable\n- Cost: none stated\n- Verdict: break-even-only\n"
     )
     r = run_hook({"tool_input": {"file_path": str(f)}})
     assert r.returncode == 0

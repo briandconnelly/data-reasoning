@@ -419,6 +419,32 @@ def _table_rows(section_text: str) -> list[list[str]]:
     return rows
 
 
+def _assigns_sensitivity_only(evidence: str) -> bool:
+    """Whether Evidence and update gives a number the `sensitivity-only` class:
+    a `provenance: sensitivity-only` mention on a slot or table line, or an
+    Evidence table provenance cell that reads it. A source or conditioning
+    cell that only names the class assigns nothing. Mirrors the function of
+    the same name in instruments/check_record.py."""
+    for line in evidence.splitlines():
+        stripped = line.strip()
+        if stripped.startswith(("- ", "|")) and "sensitivity-only" in _PROVENANCE_MENTION.findall(
+            stripped
+        ):
+            return True
+    rows = _table_rows(evidence)
+    if not rows:
+        return False
+    header = [c.strip().strip("`*").strip().lower() for c in rows[0]]
+    if "provenance" not in header:
+        return False
+    idx = header.index("provenance")
+    return any(
+        idx < len(r)
+        and r[idx].strip().strip("`*").split(" ", 1)[0].strip("`*") == "sensitivity-only"
+        for r in _data_rows(rows)
+    )
+
+
 def _contentless(value: str) -> bool:
     """True when `value` fills its slot or cell without stating anything:
     `none`, `n/a`, `na`, `tbd`, or a run of dashes, read case-insensitively
@@ -588,7 +614,7 @@ def _check_decide(sections: dict[str, str]) -> list[str]:
     failures.extend(_check_structural_basis(model, None))
 
     evidence = sections["Evidence and update"]
-    if "sensitivity-only" in evidence:
+    if _assigns_sensitivity_only(evidence):
         failures.append(
             "sensitivity-only provenance may not appear in Evidence and update; "
             "it belongs in Robustness"

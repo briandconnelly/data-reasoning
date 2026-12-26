@@ -15,6 +15,11 @@ The version is the `version` field of the plugin manifests; installs track the `
 
 - The record validator no longer accepts a completed ledger whose tests carry no evidence (#167).
   It now reports a ledger table, or an exploration log's orientation table, that has lost a column, a Tests table with no Evidence column, and in `--final` mode an untested row whose evidence is empty or still the template's placeholder, however its ellipsis is written; [Record validation](docs/record-validation.md) states the rule.
+- The record validator no longer accepts a VoI record whose slots contradict each other, such as a `worth-it` verdict on an `upper-bound` value basis; it checks the pairings between Value basis, Signal model, Upper bound, Cost, and Verdict as exact tokens, without parsing or comparing any quantity.
+- The record validator reports a Class or Disposition outside its closed set in an exploration log's Leads table.
+- The record validator no longer reports a decision record whose Evidence and update only mentions `sensitivity-only`, in a source cell for instance; the finding is now for a number given that class.
+- Five links on the evidence page pointed at files the installed plugin does not carry; they now point at the pinned commit.
+- The evidence page's context-cost word counts are current as of 2026-12-25 and include the computation-checks reference and the optional output style.
 
 ## [0.6.0] - 2026-12-07
 

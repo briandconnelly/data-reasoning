@@ -370,6 +370,36 @@ def test_sensitivity_only_in_evidence_block_fails():
     assert any("sensitivity-only" in msg for msg in check(bad))
 
 
+def test_sensitivity_only_in_an_evidence_provenance_cell_fails():
+    row = next(
+        ln
+        for ln in VALID_DECIDE.splitlines()
+        if ln.lstrip().startswith("|") and "estimated-from-data-in-hand" in ln
+    )
+    bad = replace_once(
+        VALID_DECIDE, row, row.replace("estimated-from-data-in-hand", "sensitivity-only")
+    )
+    assert any("sensitivity-only provenance may not appear" in msg for msg in check(bad))
+
+
+def test_sensitivity_only_named_in_a_source_cell_is_not_an_assignment():
+    """External review, 2026-12-25: the check was a substring test over the
+    whole section, so a source cell saying where a swept prior went failed a
+    record that assigned no number that class (SKILL.md § Numeric Policy)."""
+    row = next(
+        ln
+        for ln in VALID_DECIDE.splitlines()
+        if ln.lstrip().startswith("|") and "estimated-from-data-in-hand" in ln
+    )
+    noted = (
+        row.rstrip().rstrip("|").rstrip()
+        + "; the sensitivity-only prior class is swept in Robustness |"
+    )
+    ok = replace_once(VALID_DECIDE, row, noted)
+    assert not any("sensitivity-only" in msg for msg in check(ok))
+    assert check(ok) == check(VALID_DECIDE)
+
+
 def test_causal_claim_without_identification_basis_fails():
     bad = replace_once(VALID_DECIDE, "- Claim class: descriptive", "- Claim class: causal")
     assert any("Identification basis" in msg for msg in check(bad))
