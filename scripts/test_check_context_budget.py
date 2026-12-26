@@ -87,6 +87,23 @@ def test_a_new_reference_file_fails_until_budgeted(tmp_path, capsys):
     assert ccb.run(fake, update=False) == 0
 
 
+def test_a_nested_reference_or_output_style_is_counted(tmp_path, capsys):
+    # build-release-tree.py ships these directories recursively.
+    fake = make_fake_repo(tmp_path)
+    nested = (
+        fake / "skills/decision-analysis/references/sub/nested.md",
+        fake / "output-styles/sub/nested.md",
+    )
+    for path in nested:
+        path.parent.mkdir()
+        path.write_text("some moved prose\n", encoding="utf-8")
+    counts = ccb.agent_read_files(fake)
+    for path in nested:
+        assert counts[path.relative_to(fake).as_posix()] == len(["some", "moved", "prose"])
+    assert ccb.run(fake, update=False) == ccb.FAIL_CODE
+    assert capsys.readouterr().err.count("UNBUDGETED") == len(nested)
+
+
 def test_a_removed_file_leaves_a_stale_entry(tmp_path, capsys):
     fake = make_fake_repo(tmp_path)
     (fake / REFERENCE).unlink()

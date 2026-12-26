@@ -32,7 +32,9 @@ from pathlib import Path
 BUDGET = "scripts/context-budget.toml"
 # Every shipped file an agent reads as instruction. A new skill, reference, or
 # output style matches one of these and so owes a ceiling from its first commit.
-GLOBS = ("skills/*/SKILL.md", "skills/*/references/*.md", "output-styles/*.md")
+# The reference and output-style globs recurse, because build-release-tree.py
+# ships those directories whole and the prek hook triggers at any depth.
+GLOBS = ("skills/*/SKILL.md", "skills/*/references/**/*.md", "output-styles/**/*.md")
 
 FAIL_CODE = 1
 FAULT_CODE = 2
@@ -54,6 +56,7 @@ def agent_read_files(repo: Path) -> dict[str, int]:
         path.relative_to(repo).as_posix(): count_words(path)
         for pattern in GLOBS
         for path in sorted(repo.glob(pattern))
+        if path.is_file()
     }
 
 
