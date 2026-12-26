@@ -1,0 +1,17 @@
+# Word ceilings for shipped agent-read files; scripts/check-context-budget.py
+# owns the rule and this file's format. A file may sit under its ceiling, never
+# over it. Raise a number only in the pull request that adds the words, and
+# lower it (`--update`) in the one that cuts them.
+
+[max_words]
+"output-styles/data-answer.md" = 1420
+"skills/causal-identification-review/SKILL.md" = 3262
+"skills/causal-identification-review/references/identification-review-template.md" = 558
+"skills/decision-analysis/SKILL.md" = 4862
+"skills/decision-analysis/references/decision-record-template.md" = 1578
+"skills/exploratory-data-analysis/SKILL.md" = 2841
+"skills/exploratory-data-analysis/references/exploration-log-template.md" = 843
+"skills/hypothesis-driven-analysis/SKILL.md" = 6915
+"skills/hypothesis-driven-analysis/references/computation-checks.md" = 750
+"skills/hypothesis-driven-analysis/references/ledger-template.md" = 3180
+"skills/hypothesis-driven-analysis/references/subagent-briefs.md" = 700
