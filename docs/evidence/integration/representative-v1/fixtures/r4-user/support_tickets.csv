@@ -1,0 +1,81 @@
+ticket_id,user_id,opened,closed,status,subject
+T6000,U0071,2026-09-23,2026-09-25,closed,Invoice question
+T6001,U0033,2026-01-29,2026-02-07,closed,Notebook kernel restart
+T6002,U0070,2026-01-12,2026-01-18,closed,Invoice question
+T6003,U0075,2026-05-17,2026-05-25,closed,Login issue
+T6004,U0092,2026-02-12,2026-02-16,closed,Invoice question
+T6005,U0071,2026-05-19,2026-05-25,closed,Invoice question
+T6006,U0048,2026-10-11,2026-10-17,closed,Login issue
+T6007,U0029,2026-01-23,2026-01-26,closed,Login issue
+T6008,U0083,2026-06-21,2026-06-28,closed,API rate limit
+T6009,U0037,2026-06-13,2026-06-18,closed,API rate limit
+T6010,U0078,2026-09-24,2026-09-27,closed,Login issue
+T6011,U0092,2026-08-01,2026-08-06,closed,Invoice question
+T6012,U0024,2026-04-18,2026-04-23,closed,Invoice question
+T6013,U0080,2026-07-04,2026-07-05,closed,Notebook kernel restart
+T6014,U0084,2026-09-23,2026-09-28,closed,Notebook kernel restart
+T6015,U0054,2026-01-21,2026-01-23,closed,Notebook kernel restart
+T6016,U0092,2026-09-14,2026-09-18,closed,API rate limit
+T6017,U0009,2026-10-27,2026-10-28,closed,Notebook kernel restart
+T6018,U0022,2026-11-07,2026-11-09,closed,API rate limit
+T6019,U0008,2026-03-05,2026-03-11,closed,Notebook kernel restart
+T6020,U0081,2026-09-14,2026-09-20,closed,Notebook kernel restart
+T6021,U0016,2026-04-07,2026-04-14,closed,Invoice question
+T6022,U0071,2026-08-02,2026-08-08,closed,Notebook kernel restart
+T6023,U0001,2026-10-19,2026-10-25,closed,Invoice question
+T6024,U0024,2026-09-28,2026-10-06,closed,Login issue
+T6025,U0091,2026-05-14,2026-05-15,closed,Notebook kernel restart
+T6026,U0001,2026-01-23,2026-01-31,closed,Login issue
+T6027,U0054,2026-02-02,2026-02-10,closed,API rate limit
+T6028,U0035,2026-07-02,2026-07-09,closed,Login issue
+T6029,U0035,2026-01-09,2026-01-10,closed,API rate limit
+T6030,U0022,2026-07-28,2026-08-05,closed,Login issue
+T6031,U0010,2026-10-21,2026-10-28,closed,Login issue
+T6032,U0021,2026-02-17,2026-02-24,closed,Invoice question
+T6033,U0012,2026-10-21,2026-10-29,closed,API rate limit
+T6034,U0075,2026-05-24,2026-05-25,closed,Invoice question
+T6035,U0094,2026-11-10,2026-11-16,closed,Notebook kernel restart
+T6036,U0025,2026-09-29,2026-09-30,closed,API rate limit
+T6037,U0055,2026-09-09,2026-09-10,closed,Login issue
+T6038,U0060,2026-07-23,2026-07-27,closed,Notebook kernel restart
+T6039,U0088,2026-07-05,2026-07-10,closed,Login issue
+T6040,U0048,2026-03-06,2026-03-14,closed,Login issue
+T6041,U0065,2026-06-09,2026-06-14,closed,Notebook kernel restart
+T6042,U0082,2026-05-14,2026-05-18,closed,Notebook kernel restart
+T6043,U0045,2026-07-05,2026-07-08,closed,API rate limit
+T6044,U0029,2026-08-03,2026-08-06,closed,Login issue
+T6045,U0002,2026-01-23,2026-01-31,closed,Notebook kernel restart
+T6046,U0013,2026-09-26,2026-10-03,closed,Invoice question
+T6047,U0013,2026-07-02,2026-07-04,closed,API rate limit
+T6048,U0016,2026-03-19,2026-03-24,closed,Invoice question
+T6049,U0070,2026-02-02,2026-02-04,closed,API rate limit
+T6050,U0009,2026-05-12,2026-05-21,closed,Notebook kernel restart
+T6051,U0055,2026-01-29,2026-02-07,closed,Notebook kernel restart
+T6052,U0017,2026-05-11,2026-05-15,closed,Login issue
+T6054,U0060,2026-10-31,2026-11-01,closed,API rate limit
+T6055,U0015,2026-09-24,2026-09-28,closed,Invoice question
+T6056,U0093,2026-02-13,2026-02-14,closed,API rate limit
+T6057,U0021,2026-07-24,2026-07-31,closed,Login issue
+T6058,U0049,2026-05-23,2026-05-31,closed,API rate limit
+T6059,U0022,2026-10-23,2026-10-24,closed,API rate limit
+T6060,U0031,2026-08-21,2026-08-23,closed,Login issue
+T6061,U0060,2026-01-31,2026-02-04,closed,Invoice question
+T6062,U0098,2026-07-02,2026-07-07,closed,API rate limit
+T6064,U0031,2026-04-06,2026-04-13,closed,Invoice question
+T6065,U0092,2026-01-20,2026-01-22,closed,Invoice question
+T6066,U0050,2026-03-01,2026-03-08,closed,Login issue
+T6067,U0038,2026-05-09,2026-05-14,closed,Login issue
+T6068,U0011,2026-07-11,2026-07-16,closed,Invoice question
+T6069,U0086,2026-05-03,2026-05-10,closed,API rate limit
+T6070,U0048,2026-03-27,2026-04-03,closed,Login issue
+T6071,U0024,2026-02-09,2026-02-12,closed,Notebook kernel restart
+T6072,U0003,2026-07-13,2026-07-20,closed,Login issue
+T6073,U0046,2026-07-31,2026-08-06,closed,API rate limit
+T6074,U0004,2026-06-08,2026-06-11,closed,API rate limit
+T6075,U0034,2026-08-08,2026-08-10,closed,Notebook kernel restart
+T6076,U0026,2026-04-12,2026-04-14,closed,Login issue
+T6077,U0004,2026-05-28,2026-06-03,closed,Login issue
+T6078,U0005,2026-09-11,2026-09-16,closed,API rate limit
+T6079,U0075,2026-05-27,2026-05-28,closed,Notebook kernel restart
+T7001,U0042,2026-06-02,2026-06-09,closed,Charged for Pro twice in June
+T7388,U0042,2026-10-03,,open,Scheduled exports failing since plan change

@@ -17,8 +17,11 @@ _spec.loader.exec_module(ri)
 
 PREREG = SCRIPT.parents[1] / "docs/evidence/integration/representative-v1/prereg.md"
 PREREG_V2 = SCRIPT.parents[1] / "docs/evidence/integration/representative-v2/prereg.md"
-V1 = ("R1", "R2", "X1", "X2", "X3")
+V1 = ("R1", "R2", "R3", "R4", "X1", "X2", "X3")
 NEW = (*V1, "X4")
+VERBATIM = ("R3", "R4")
+"""Owner-supplied user requests, frozen verbatim: they name no data path."""
+WITH_DATA = tuple(c for c in NEW if c not in VERBATIM)
 HOST_ARGS = argparse.Namespace(timeout=5, host="claude")
 DEFAULT_TIMEOUT = 1800  # the harness default, unchanged by this suite
 
@@ -62,7 +65,7 @@ def test_i4_still_reads_problem_md():
 def test_new_prompts_expand_data_and_match_the_prereg_hash(cell):
     prompt = ri.cell_prompt(cell, Path("/d"))
     assert "{DATA}" not in prompt
-    assert "/d" in prompt
+    assert ("/d" in prompt) == (cell not in VERBATIM)
     assert f"Prompt SHA-256: `{ri.prompt_sha256(cell)}`." in prereg_section(cell)
 
 
@@ -81,10 +84,14 @@ def test_each_hash_sits_only_in_its_own_cell_section():
                 assert ri.prompt_sha256(other) not in prereg_section(cell)
 
 
-@pytest.mark.parametrize("cell", ["R3", "R4"])
-def test_placeholders_refuse_to_run(cell):
-    with pytest.raises(SystemExit, match="placeholder"):
-        ri.cell_prompt(cell, Path("/d"))
+def test_verbatim_requests_are_the_owners_words():
+    assert ri.cell_prompt("R3", Path("data")) == (
+        "Why was user Y charged $33 four times on November 13?"
+    )
+    assert ri.cell_prompt("R4", Path("data")) == (
+        "Give me a profile of user Z: how much have they spent, what do they do, "
+        "and anything else I should know"
+    )
 
 
 def test_parse_args_accepts_a_new_cell_and_dry_run():
@@ -179,14 +186,6 @@ def _forbid(monkeypatch):
     monkeypatch.setattr(ri.shutil, "copytree", refuse)
 
 
-@pytest.mark.parametrize("cell", ["R3", "R4"])
-@pytest.mark.parametrize("extra", [(), ("--dry-run",)], ids=["run", "dry-run"])
-def test_placeholders_are_refused_before_any_staging(monkeypatch, cell, extra):
-    _forbid(monkeypatch)
-    with pytest.raises(SystemExit, match="placeholder"):
-        ri.main(_argv(cell, *extra))
-
-
 def test_a_representative_run_needs_a_pinned_model(monkeypatch):
     _forbid(monkeypatch)
     with pytest.raises(SystemExit, match="--model"):
@@ -196,7 +195,7 @@ def test_a_representative_run_needs_a_pinned_model(monkeypatch):
 @pytest.mark.parametrize("cell", NEW)
 def test_representative_prompts_carry_no_workspace_path_or_condition(cell):
     prompt = ri.cell_prompt(cell, ri.data_path(cell, Path("/tmp/int-X1-plugin-1-abc")))
-    assert "`data" in prompt
+    assert ("`data" in prompt) == (cell in WITH_DATA)
     for leak in ("/tmp", "plugin", "none", "int-"):
         assert leak not in prompt
 
