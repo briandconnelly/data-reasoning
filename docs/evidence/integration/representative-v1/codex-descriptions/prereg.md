@@ -27,10 +27,11 @@ It can show whether loading is observed with the descriptions present; it cannot
   Each manifest's `skills_ref` records HEAD, the revision of the harness and of this file; `<name>.skills-listing.json` records the runtime revision.
 - The differences from the archived comparison arms are therefore two: `--disable omit_skill_descriptions` on the `codex exec` command line, and the time at which the arms run.
   The prompt, the fixture, their hash checks, staging, manifests, and archiving are `scripts/run_integration.py`'s, unchanged.
-- Before each arm, `described.py` checks that this file and itself match HEAD, then renders the prompt Codex would send, from the same home, flag, model, and working directory, with `codex debug prompt-input` and no model call.
-  The arm does not start unless each of the plugin's four skills is listed exactly once, from the plugin's own skill root, with a description equal after whitespace normalization to the one frozen in `scripts/frontmatter-descriptions/` at the runtime revision.
+- `described.py` refuses any arm but a Codex plugin arm of R3 or R4, and refuses to run unless this file and itself match HEAD.
+  Before each arm it renders the prompt Codex would send, from the same home, flag, model, and working directory, with `codex debug prompt-input` and no model call.
+  The arm does not start unless each of the plugin's four skills is listed exactly once, from the plugin's skill root under the arm's own `CODEX_HOME`, with a description equal after whitespace normalization to the one frozen in `scripts/frontmatter-descriptions/` at the runtime revision.
   It archives `<name>.skills-listing.json`: the runtime revision, the four verified entries, and the names of the other skills listed, without their descriptions or paths.
-  Before this file was written the check was shown to reject a default 0.180.0 render and listings with a description truncated, substituted, duplicated, omitted, or read from another root, and to accept a flag-disabled render.
+  Before any arm the check was shown to reject a default 0.180.0 render and listings with a description truncated, substituted, duplicated, omitted, read from another root, or read from a copy of the plugin outside the arm's home, and to accept a flag-disabled render.
   Those checks were run by hand and are not a test suite.
 - A failed preflight starts no arm, removes the temporary home with its credential copy, and is an invalid execution; the operator archives the launcher output as `<name>.launcher.log`.
 - Run order, by `../prereg.md` § Run order's rule over these two slots, `random.Random(20261124 + replicate).shuffle(sorted(slots))`:

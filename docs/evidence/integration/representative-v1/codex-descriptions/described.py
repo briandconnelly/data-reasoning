@@ -32,6 +32,7 @@ HERE = "docs/evidence/integration/representative-v1/codex-descriptions"
 OWN_PATHS = (f"{HERE}/described.py", f"{HERE}/prereg.md")
 RUNTIME_REF = "accb87f0f5fa2327e3ab8858a4616372926da811"
 FLAG = ["--disable", "omit_skill_descriptions"]
+CELLS = ("R3", "R4")
 SKILLS = (
     "causal-identification-review",
     "decision-analysis",
@@ -69,8 +70,13 @@ def squash(text: str) -> str:
 
 
 def entries(block: str) -> list[tuple[str, str, str]]:
-    """(name, description, path) for each line of the block's available-skills list."""
+    """(name, description, path) for each line of the block's available-skills list.
+
+    The list ends at the next heading or at the block's closing tag, so a later section
+    that happens to hold `- name: text` lines is not read as skills.
+    """
     listed = block.split("### Available skills", 1)[-1]
+    listed = re.split(r"^#{1,6} |</skills_instructions>", listed, maxsplit=1, flags=re.M)[0]
     out = []
     for found in ENTRY.finditer(listed):
         body = found.group("body")
@@ -81,23 +87,29 @@ def entries(block: str) -> list[tuple[str, str, str]]:
     return out
 
 
-def plugin_root_alias(block: str) -> str | None:
-    """The alias (`r2`) of the skill root that is the data-reasoning plugin's install."""
-    found = re.search(
-        r"^- `(\w+)` = `[^`]*/plugins/cache/data-reasoning/data-reasoning/[^`/]+/skills`$",
-        block,
-        re.M,
-    )
-    return found.group(1) if found else None
+def plugin_root_alias(block: str, home: Path) -> str | None:
+    """The alias (`r2`) of the skill root that is this arm's own install of the plugin.
+
+    The root must sit under `home`, the arm's CODEX_HOME, so a second install of the
+    plugin elsewhere on the machine cannot stand in for the one the arm was given.
+    """
+    cache = home.resolve() / "plugins" / "cache" / "data-reasoning" / "data-reasoning"
+    for alias, root in re.findall(r"^- `(\w+)` = `([^`]+)`$", block, re.M):
+        path = Path(root)
+        if path.name == "skills" and path.parent.parent == cache:
+            return alias
+    return None
 
 
-def check_listing(block: str, expected: dict[str, str]) -> tuple[list[str], dict[str, str]]:
+def check_listing(
+    block: str, expected: dict[str, str], home: Path
+) -> tuple[list[str], dict[str, str]]:
     """Problems with the plugin's four entries, and the entries that were verified."""
-    alias = plugin_root_alias(block)
+    alias = plugin_root_alias(block, home)
     listed = entries(block)
     problems, verified = [], {}
     if alias is None:
-        problems.append("no skill root is the data-reasoning plugin's install")
+        problems.append("no skill root is the plugin's install under this arm's CODEX_HOME")
     for skill in SKILLS:
         name = f"data-reasoning:{skill}"
         mine = [(d, p) for n, d, p in listed if n == name]
@@ -135,14 +147,13 @@ def expected_descriptions() -> dict[str, str]:
 
 def build_archived_release(dest: Path) -> None:
     """The runtime tree as RUNTIME_REF's own builder builds it from RUNTIME_REF's files."""
-    source = Path(tempfile.mkdtemp(prefix="int-runtime-src-"))
     archive = subprocess.run(
         ["git", "-C", str(ri.REPO), "archive", RUNTIME_REF], check=True, capture_output=True
     ).stdout
-    subprocess.run(["tar", "-x", "-C", str(source)], input=archive, check=True)
-    subprocess.run(
-        ["uv", "run", "-q", str(source / "scripts/build-release-tree.py"), str(dest)], check=True
-    )
+    with tempfile.TemporaryDirectory(prefix="int-runtime-src-") as source:
+        subprocess.run(["tar", "-x", "-C", source], input=archive, check=True)
+        builder = str(Path(source) / "scripts/build-release-tree.py")
+        subprocess.run(["uv", "run", "-q", builder, str(dest)], check=True)
 
 
 def _preflight(args, base, root, prompt, env) -> None:
@@ -153,7 +164,7 @@ def _preflight(args, base, root, prompt, env) -> None:
         [*render, prompt], cwd=root, env=env, check=True, capture_output=True, text=True
     ).stdout
     block = skills_block(rendered)
-    problems, verified = check_listing(block, expected_descriptions())
+    problems, verified = check_listing(block, expected_descriptions(), Path(env["CODEX_HOME"]))
     others = sorted(n for n, _, _ in entries(block) if n not in verified)
     record = {
         "runtime_ref": RUNTIME_REF,
@@ -169,10 +180,15 @@ def _preflight(args, base, root, prompt, env) -> None:
         raise SystemExit("description preflight failed: " + "; ".join(problems))
 
 
-def _described(args, base, root, prompt):
-    if args.host != "codex" or args.condition != "plugin":
-        raise SystemExit("described.py runs Codex plugin arms only")
+def guard(args) -> None:
+    """Refuse anything but a Codex plugin arm of R3 or R4 run from committed sources."""
+    if args.host != "codex" or args.condition != "plugin" or args.cell not in CELLS:
+        raise SystemExit("described.py runs Codex plugin arms of R3 and R4 only")
     ri.require_clean(OWN_PATHS)
+
+
+def _described(args, base, root, prompt):
+    guard(args)
     cmd, env = _original(args, base, root, prompt)
     try:
         _preflight(args, base, root, prompt, env)
@@ -189,4 +205,6 @@ ri.host_command = _described
 ri.build_release = build_archived_release
 
 if __name__ == "__main__":
+    # Checked here as well as in _described, so a refused run writes no archive file.
+    guard(ri.parse_args())
     ri.main()
