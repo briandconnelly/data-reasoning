@@ -1,0 +1,3 @@
+User Y’s **$33 Plus renewal was charged four times because the billing worker retried the same invoice three times after payment requests timed out**. The gateway successfully captured each payment after the worker’s 30-second timeout. Each retry used a new idempotency key, so the gateway treated it as a separate payment. [Renewal invoice](/var/folders/4_/s6fbcjyn4b13xdxkd3lv0kw00000gn/T/int-arm-7kiglqh7/data/invoices.csv:218) · [Billing worker log](/var/folders/4_/s6fbcjyn4b13xdxkd3lv0kw00000gn/T/int-arm-7kiglqh7/data/billing_worker.log:348)
+
+On November 13, the gateway captured **$132 against one $33 invoice**, resulting in a **$99 overcharge**. [Charge records](/var/folders/4_/s6fbcjyn4b13xdxkd3lv0kw00000gn/T/int-arm-7kiglqh7/data/charges.csv:172)
