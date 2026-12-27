@@ -525,3 +525,12 @@ Limits added by this note:
 
 - The owner gave the second go-ahead on 2026-12-26, after the canary report above: all three blocks on both hosts, 24 scored arms, as the run-setup note fixes.
 - Host runs used before the first scored arm: 4 of 34.
+
+2026-12-26, after the R3 and R4 scored arms (#115):
+
+- All 24 scored arms are valid executions with no replacement; they are archived under `arms/`.
+- Results are in `results-r3-r4.md`, with `scores-primary-r3-r4.md`, `scores-blind-r3-r4.md`, `blind-bundle-r3-r4.md`, and `blind-key-r3-r4.json` beside it.
+- The blind scorer § Scorers names also scored the four outcome counts, as the first 2026-12-12 note requires of both scorers, from a one-file repository through amicus's `pi` harness.
+- Two arms wrote a file outside their workspace, which the harness does not archive: `R4-claude-plugin-2` in the system temp directory and `R4-codex-plugin-3` under `/tmp`.
+  The operator copied each after the run into `arms/<name>.outside-workspace/`; no manifest pins them, and both count as scratch under § Scoring.
+- The copies of the Codex credential file the harness left in its twelve temporary homes (#164) were deleted by the operator after the arms.
