@@ -520,3 +520,8 @@ Limits added by this note:
 - An earlier launch of the four canaries the same day failed in the operator's shell loop before the harness parsed its arguments: no host was called, no manifest or archive was written, and it counts against no cap.
 - The copies of the Codex credential file the harness left in its two temporary homes (#164) were deleted by the operator after the canaries.
 - Scored arms wait for the owner's second go-ahead.
+
+2026-12-26, second go-ahead for R3 and R4 (#115):
+
+- The owner gave the second go-ahead on 2026-12-26, after the canary report above: all three blocks on both hosts, 24 scored arms, as the run-setup note fixes.
+- Host runs used before the first scored arm: 4 of 34.
