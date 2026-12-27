@@ -22,6 +22,36 @@ To make sure a skill loads, invoke it explicitly:
 For the other three skills, use the same forms with that skill's name.
 How often an explicit invocation leads to a completed analysis has not been measured on either host.
 
+## Codex 0.180.0 lists skills without their descriptions
+
+Codex chooses a skill from a list in its prompt.
+On codex-cli 0.180.0 that list gives each skill's name and path and no description, because the feature `omit_skill_descriptions` is on by default; on 0.172.0 it was off.
+`codex features list` shows the setting for the version you run.
+
+On two representative requests, Codex 0.180.0 loaded the designed skill in 1 of 6 runs with the default, and in 6 of 6 with the feature disabled on the command line.
+Both sets ran the plugin as built at `accb87f` with `gpt-6.2-sol`, three runs per request, about 100 minutes apart and not interleaved, so the comparison is directional and does not show that the default caused the first count.
+Loading the skill did not change the scored answers on either request.
+The runs are reported in `docs/evidence/integration/representative-v1/codex-descriptions/results.md` on the `dev` branch ([pinned copy](https://github.com/briandconnelly/data-reasoning/blob/a4f4e101a1bb0c123566bdd4e8b20f4a405035a7/docs/evidence/integration/representative-v1/codex-descriptions/results.md)), which an install does not carry.
+
+To have Codex see the descriptions, disable the feature for a run or a session:
+
+```bash
+codex --disable omit_skill_descriptions
+codex exec --disable omit_skill_descriptions "your request"
+```
+
+Or set it in the `config.toml` in Codex's home directory, which is `.codex` in your own home directory unless `CODEX_HOME` says otherwise:
+
+```toml
+[features]
+omit_skill_descriptions = false
+```
+
+The measured runs used the `codex exec` form.
+The configuration file was checked only by rendering the prompt with `codex debug prompt-input`, where it restores the descriptions; no run measured it.
+The setting applies to every installed skill, not only this plugin's.
+[Invoking a skill explicitly](#invoke-a-skill-explicitly) works whatever the setting.
+
 ## Verify a Codex install
 
 Codex runs a plugin hook only after the user has reviewed and trusted its definition: open `/hooks`, select the data-reasoning hook, and review/trust it.

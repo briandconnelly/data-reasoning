@@ -11,6 +11,7 @@ The version is the `version` field of the plugin manifests; installs track the `
 - The README describes the skills' safeguards as what they are designed to do, not as a guarantee of model behavior, and gains an Evidence section that points at the evidence page for what has been measured and what it costs (#172).
 - The evidence page reports the survey-to-population row as measured: on a survey with a known account list, Claude Code and Codex each kept the respondents apart from the accounts in their plugin arms without loading a skill, so no survey-method reference is added (#155).
 - The evidence page reports the two representative requests as run: on a real billing question and a real user-profile request, 24 arms across Claude Code and Codex show no difference between the plugin and no plugin, and no arm in either condition reported the profile data's nine-day logging gap (#115).
+- [Installing](docs/installing.md) says that Codex 0.180.0 lists skills without their descriptions by default, reports the six runs in which restoring them brought the designed skill back, and shows how to turn the default off (#200).
 
 ### Fixed
 
