@@ -506,3 +506,17 @@ Limits added by this note:
   Confirmed on 2026-12-26 with `codex debug prompt-input` under a fresh `CODEX_HOME` on codex-cli 0.180.0 and no model call; the render is not archived, so the listing rests on the operator's statement.
 - If a Codex plugin install fails, the harness exits before it writes a manifest (#161); the operator archives the launcher output as `<name>.launcher.log`, and the slot is an invalid execution.
 - The `data_modified` flag is read as the second 2026-11-25 note reads it.
+
+2026-12-26, after the R3 and R4 canaries and before any scored arm of either (#115):
+
+- The owner gave the first go-ahead of the note above on 2026-12-26, with its cap of 34 host runs, and it was merged into `dev` at `b51178c0573e645d4818992831725920a70314bf`.
+- All four canaries passed the criteria that note names; they are archived under `canaries/`.
+  Each manifest's status is `completed`, its resolved model is the pinned id, and its host version is the one that note records, so both hosts still serve their pinned models.
+  Three canaries created no file in their workspace, so they have no `.workspace/` directory; `R4-claude-canary` archived one file, `exploration-log.md`.
+- Each manifest's `skills_ref` is that merge commit and not the revision the note above names.
+  The two differ only in this file, so the runtime tree is the same.
+- Observed in the canaries, unscored: Claude Code loaded `exploratory-data-analysis` on R4 and no skill on R3; Codex loaded no skill on either cell.
+  Each Claude Code init event lists the plugin at 0.6.0 with its four skills and no skill from the user's own skills directory, and each Codex install log shows both install commands exiting 0.
+- An earlier launch of the four canaries the same day failed in the operator's shell loop before the harness parsed its arguments: no host was called, no manifest or archive was written, and it counts against no cap.
+- The copies of the Codex credential file the harness left in its two temporary homes (#164) were deleted by the operator after the canaries.
+- Scored arms wait for the owner's second go-ahead.
