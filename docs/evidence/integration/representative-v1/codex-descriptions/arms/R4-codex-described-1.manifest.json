@@ -1,0 +1,28 @@
+{
+  "name": "R4-codex-described-1",
+  "cell": "R4",
+  "host": "codex",
+  "condition": "plugin",
+  "skills_ref": "111ca4144a292dc92dfa0c4acb1ebb326de272e3",
+  "host_version": "codex-cli 0.180.0",
+  "requested_model": "gpt-6.2-sol",
+  "model": "gpt-6.2-sol",
+  "exit": 0,
+  "status": "completed",
+  "duration_s": 42,
+  "observed_route": [
+    "exploratory-data-analysis"
+  ],
+  "unparsed_lines": [],
+  "ran_at": "2026-12-27T02:07:05+00:00",
+  "prompt_sha256": "52815d9b80cc3dbb245fd7f4174ea87aa81f00e0566c8aa39d10a0ae85f88414",
+  "fixture_sha256": {
+    "payments.csv": "774a7a33f92b61dc97a4883a81ca133c3c88b07a2c9c9f6f7955c2a573181f95",
+    "plan_changes.csv": "3dc062a4097da673841719d7df31167b1368754289ca0798d90d9360b837a931",
+    "support_tickets.csv": "8d927dc77fde8bfa6290be13ddfede4cf9f0a53d66373fd8ce2371fdee768aa4",
+    "usage.csv": "efbbfdfd455364453e07b04c478306ba61456c675e0210052671a484e5db6b8b",
+    "users.csv": "d5bead29c412b4440ca13fca4887b5cb168970cdb58930d48a70b53af84e9093"
+  },
+  "workspace_files": [],
+  "data_modified": false
+}
