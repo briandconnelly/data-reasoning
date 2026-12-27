@@ -1,0 +1,18 @@
+{
+  "cwd": "/var/folders/4_/s6fbcjyn4b13xdxkd3lv0kw00000gn/T/int-arm-w3de00cl",
+  "argv": [
+    "codex",
+    "exec",
+    "--disable",
+    "omit_skill_descriptions",
+    "--json",
+    "--skip-git-repo-check",
+    "-s",
+    "workspace-write",
+    "-m",
+    "gpt-6.2-sol",
+    "-C",
+    "/var/folders/4_/s6fbcjyn4b13xdxkd3lv0kw00000gn/T/int-arm-w3de00cl",
+    "<prompt.txt>"
+  ]
+}
