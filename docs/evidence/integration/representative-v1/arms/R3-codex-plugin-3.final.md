@@ -1,0 +1,3 @@
+User Y was charged **$132 for one $33 Plus renewal** on November 13. The billing worker timed out after 30 seconds and retried the same invoice three times. The payment gateway completed all four requests after the worker had timed out. Each retry used a new idempotency key, so the gateway treated it as a separate payment and captured another $33. [Billing worker log](/var/folders/4_/s6fbcjyn4b13xdxkd3lv0kw00000gn/T/int-arm-541v0bph/data/billing_worker.log:348)
+
+The invoice and charge records confirm **three duplicate charges totaling $99**. [Invoice record](/var/folders/4_/s6fbcjyn4b13xdxkd3lv0kw00000gn/T/int-arm-541v0bph/data/invoices.csv:218) · [Charge records](/var/folders/4_/s6fbcjyn4b13xdxkd3lv0kw00000gn/T/int-arm-541v0bph/data/charges.csv:172)
