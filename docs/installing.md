@@ -40,7 +40,7 @@ codex --disable omit_skill_descriptions
 codex exec --disable omit_skill_descriptions "your request"
 ```
 
-Or set it in the `config.toml` in Codex's home directory, which is `.codex` in your own home directory unless `CODEX_HOME` says otherwise:
+Or set it in Codex's configuration file, named config.toml, in Codex's home directory (the `.codex` directory in your own home directory unless `CODEX_HOME` says otherwise):
 
 ```toml
 [features]
